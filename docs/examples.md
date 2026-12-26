@@ -1,0 +1,133 @@
+# Examples for React and JavaScript
+
+One example for each video service, and for the questions that come up most. Each React example needs the styles once in your app:
+
+```tsx
+import 'prestige-player/styles.css';
+```
+
+- [Cloudflare Stream player in React](#cloudflare-stream-player-in-react)
+- [YouTube player in React](#youtube-player-in-react)
+- [Loom video in React](#loom-video-in-react)
+- [Vimeo player in React](#vimeo-player-in-react)
+- [HLS player for m3u8 links](#hls-player-for-m3u8-links)
+- [HTML5 video player for mp4 files](#html5-video-player-for-mp4-files)
+- [Audio player in React](#audio-player-in-react)
+- [Video player with a playlist](#video-player-with-a-playlist)
+- [Video player for an online course](#video-player-for-an-online-course)
+- [JavaScript video player without React](#javascript-video-player-without-react)
+
+## Cloudflare Stream player in React
+
+Use the m3u8 link from the Cloudflare dashboard, or only the video id.
+
+```tsx
+import { PrestigePlayer } from 'prestige-player';
+
+<PrestigePlayer
+  src="https://customer-CODE.cloudflarestream.com/VIDEO_ID/manifest/video.m3u8"
+  title="Lesson 1"
+/>
+```
+
+This plays the video directly from Cloudflare. For the [copy lock](cloudflare.md#copy-lock), add the video in the admin and place it by name:
+
+```tsx
+import { RemotePlayer } from 'prestige-player';
+
+<RemotePlayer server="https://video.yourdomain.com" id="lesson-1" />
+```
+
+## YouTube player in React
+
+Your own buttons, chapters and captions around a YouTube video.
+
+```tsx
+<PrestigePlayer
+  src="https://youtu.be/VIDEO_ID"
+  title="Introduction"
+  chapters={[{ time: 0, title: 'Start' }, { time: '1:20', title: 'Demo' }]}
+/>
+```
+
+Set `consent={false}` to load nothing from YouTube until the viewer agrees.
+
+## Loom video in React
+
+```tsx
+<PrestigePlayer src="https://www.loom.com/share/VIDEO_ID" title="Walkthrough" />
+```
+
+Loom does not let other players change the speed or the quality.
+
+## Vimeo player in React
+
+```tsx
+<PrestigePlayer src="https://vimeo.com/VIDEO_ID" title="Trailer" />
+```
+
+## HLS player for m3u8 links
+
+Works in browsers without built-in HLS as well, through hls.js. That part only loads when a video needs it.
+
+```tsx
+<PrestigePlayer src="https://example.com/video.m3u8" title="Webinar" />
+```
+
+## HTML5 video player for mp4 files
+
+```tsx
+<PrestigePlayer
+  src="https://example.com/video.mp4"
+  poster="/poster.jpg"
+  captions={[{ src: '/captions-en.vtt', label: 'English', lang: 'en' }]}
+/>
+```
+
+## Audio player in React
+
+A link that ends in .mp3 gets the compact audio player. Add `audio` for other links.
+
+```tsx
+<PrestigePlayer src="https://example.com/episode.mp3" title="Episode 1" />
+```
+
+## Video player with a playlist
+
+```tsx
+import { Playlist } from 'prestige-player';
+
+<Playlist
+  items={[
+    { id: 'lesson-1', src: 'https://youtu.be/VIDEO_ID', title: 'Lesson 1' },
+    { id: 'lesson-2', src: 'https://vimeo.com/VIDEO_ID', title: 'Lesson 2' },
+  ]}
+/>
+```
+
+Videos from different services can be in one list.
+
+## Video player for an online course
+
+The `course` preset puts the buttons below the picture, remembers where the student stopped and adds search in the captions.
+
+```tsx
+<PrestigePlayer
+  src="https://customer-CODE.cloudflarestream.com/VIDEO_ID/manifest/video.m3u8"
+  preset="course"
+  options={{ watermark: { enabled: true, text: '{email}' } }}
+  viewer={{ email: user.email }}
+/>
+```
+
+## JavaScript video player without React
+
+Take `prestige-player.js` and `hls.js` from the [latest release](https://github.com/Jasonmohab-ali/prestige-player/releases/latest). This works on any page, also in Vue, Svelte or plain HTML.
+
+```html
+<script type="module" src="/prestige-player.js"></script>
+
+<prestige-player src="https://youtu.be/VIDEO_ID" preset="simple"></prestige-player>
+```
+
+All settings are in [Options](options.md).

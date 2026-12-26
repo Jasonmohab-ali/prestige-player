@@ -1,18 +1,34 @@
 {
   "name": "prestige-player",
   "version": "0.1.0",
-  "description": "Video player for React and JavaScript with its own admin: Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4",
+  "description": "React video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4. Open source, with its own admin, analytics and copy lock.",
   "license": "MIT",
+  "author": {
+    "name": "Jason Mohab-Ali",
+    "url": "https://jasonmohabali.nl"
+  },
   "keywords": [
+    "react-video-player",
     "video-player",
+    "react-player",
     "react",
+    "typescript",
+    "javascript",
+    "html5-video-player",
+    "hls",
+    "hls-player",
+    "hls.js",
     "cloudflare-stream",
-    "youtube",
+    "cloudflare-workers",
+    "youtube-player",
     "loom",
     "vimeo",
-    "hls",
+    "audio-player",
+    "playlist",
+    "video-analytics",
     "copy-protection",
-    "video-analytics"
+    "web-components",
+    "online-course"
   ],
   "repository": {
     "type": "git",
