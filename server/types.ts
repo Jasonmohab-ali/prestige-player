@@ -1,0 +1,30 @@
+/** Alleen de onderdelen van Cloudflare die deze Worker gebruikt. */
+export interface Statement {
+  bind(...values: unknown[]): Statement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+}
+
+export interface Env {
+  DB: { prepare(sql: string): Statement };
+  /** Levert de losse spelerbestanden aan de instant videopagina. */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
+  LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Cloudflare Stream, voor kijktokens en automatische ondertitels. */
+  STREAM?: {
+    video(id: string): {
+      generateToken(options: { expiresAt: number }): Promise<string>;
+      captions: { generate(language: string): Promise<unknown> };
+    };
+  };
+  ADMIN_TOKEN: string;
+  /** Websites die mogen meten en e-mails versturen, gescheiden door komma's. */
+  ALLOWED_ORIGINS: string;
+  /** Adres dat elk nieuw e-mailadres krijgt, bijvoorbeeld een Make- of n8n-webhook. */
+  EMAIL_WEBHOOK?: string;
+}
+
+export interface Context {
+  waitUntil(promise: Promise<unknown>): void;
+}

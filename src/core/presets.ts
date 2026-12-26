@@ -1,0 +1,67 @@
+import type { ControlsConfig, PresetConfig, PresetInput } from './types';
+
+const ALL_CONTROLS: ControlsConfig = {
+  largePlay: true, play: true, rewind: true, forward: true, progress: true, time: true, volume: true,
+  speed: true, quality: true, chapters: true, captions: true, pip: true, fullscreen: true,
+};
+
+const BASE: PresetConfig = {
+  skin: 'modern',
+  controls: ALL_CONTROLS,
+  behavior: {
+    autoHide: true, timeDisplay: 'remaining', savePosition: false, captionsOnByDefault: false,
+    focusMode: false, stickyOnScroll: false, onEnd: 'stop', hideYoutubeUi: false,
+  },
+  style: { hideLogo: false, radius: 8, captionStyle: 'default', captionBackground: '#000000' },
+  emailCapture: {
+    enabled: false, at: 0, allowSkip: false, headline: 'Vul je e-mailadres in om te kijken',
+    bottomText: '', buttonText: 'Afspelen', radius: 6,
+  },
+  callToAction: {
+    enabled: false, at: 100, showRewatch: true, headline: 'Meer weten?', bottomText: '', openInNewTab: false,
+    showButton: true, buttonText: 'Bekijk het aanbod', buttonRadius: 6, backgroundOpacity: 75,
+  },
+  actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Lees verder', buttonRadius: 6 },
+  watermark: {
+    enabled: false, text: '{email}', position: 'alternate', color: '#ffffff', background: '#000000', opacity: 60,
+  },
+  search: { enabled: false, placeholder: 'Zoek in ondertitels', minLength: 2, threshold: 0.3 },
+};
+
+export const builtInPresets: Record<string, PresetInput> = {
+  default: {},
+  course: { skin: 'stacked', behavior: { savePosition: true }, search: { enabled: true } },
+  simple: { controls: { rewind: false, forward: false, speed: false, quality: false, pip: false, chapters: false } },
+  minimal: {
+    controls: {
+      play: false, rewind: false, forward: false, progress: false, time: false, volume: false, speed: false,
+      quality: false, chapters: false, captions: false, pip: false, fullscreen: false,
+    },
+  },
+  youtube: { behavior: { hideYoutubeUi: true }, controls: { quality: false, pip: false } },
+};
+
+/** Legt presetlagen over elkaar; de laatste wint per instelling. */
+export function mergePresets(...layers: Array<PresetInput | undefined>): PresetConfig {
+  const result: PresetConfig = { ...BASE };
+  for (const layer of layers) {
+    if (!layer) continue;
+    result.skin = layer.skin ?? result.skin;
+    result.controls = { ...result.controls, ...layer.controls };
+    result.behavior = { ...result.behavior, ...layer.behavior };
+    result.style = { ...result.style, ...layer.style };
+    result.emailCapture = { ...result.emailCapture, ...layer.emailCapture };
+    result.callToAction = { ...result.callToAction, ...layer.callToAction };
+    result.actionBar = { ...result.actionBar, ...layer.actionBar };
+    result.watermark = { ...result.watermark, ...layer.watermark };
+    result.search = { ...result.search, ...layer.search };
+  }
+  return result;
+}
+
+export function resolvePreset(preset: string | PresetInput | undefined, custom: Record<string, PresetInput> = {}): PresetInput {
+  if (typeof preset !== 'string') return preset ?? {};
+  const found = custom[preset] ?? builtInPresets[preset];
+  if (!found) throw new Error(`Preset "${preset}" bestaat niet.`);
+  return found;
+}
