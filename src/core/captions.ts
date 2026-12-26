@@ -7,7 +7,7 @@ export function cleanCueText(text: string): string {
   return text.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (entity) => ENTITIES[entity] ?? entity).trim();
 }
 
-/** Leest WebVTT en SRT. Blokken zonder leesbare tijden worden overgeslagen. */
+/** Reads WebVTT and SRT. Blocks without readable times are skipped. */
 export function parseCaptions(content: string): Cue[] {
   const cues: Cue[] = [];
   for (const block of content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/)) {
@@ -29,7 +29,7 @@ export function cueAt(cues: Cue[], time: number): string {
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim();
 
-/** Kleinste aantal tikfouten waarmee `needle` ergens in `text` voorkomt (Sellers-algoritme). */
+/** Smallest number of typos with which `needle` occurs anywhere in `text` (Sellers algorithm). */
 function closestDistance(needle: string, text: string): number {
   let row = Array.from({ length: needle.length + 1 }, (_, index) => index);
   let best = needle.length;

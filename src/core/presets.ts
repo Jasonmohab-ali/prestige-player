@@ -1,4 +1,4 @@
-import type { ControlsConfig, PresetConfig, PresetInput } from './types';
+import type { ControlsConfig, Language, PresetConfig, PresetInput } from './types';
 
 const ALL_CONTROLS: ControlsConfig = {
   largePlay: true, play: true, rewind: true, forward: true, progress: true, time: true, volume: true,
@@ -21,19 +21,31 @@ const BASE: PresetConfig = {
     captionStyle: 'default', captionBackground: '#000000', captionColor: '#ffffff', captionSize: 100,
   },
   emailCapture: {
-    enabled: false, at: 0, allowSkip: false, headline: 'Vul je e-mailadres in om te kijken',
-    bottomText: '', buttonText: 'Afspelen', radius: 6,
+    enabled: false, at: 0, allowSkip: false, headline: 'Enter your email address to watch',
+    bottomText: '', buttonText: 'Play', radius: 6,
   },
   callToAction: {
-    enabled: false, at: 100, showRewatch: true, headline: 'Meer weten?', bottomText: '', openInNewTab: false,
-    showButton: true, buttonText: 'Bekijk het aanbod', buttonRadius: 6, backgroundOpacity: 75,
+    enabled: false, at: 100, showRewatch: true, headline: 'Want to know more?', bottomText: '', openInNewTab: false,
+    showButton: true, buttonText: 'See the offer', buttonRadius: 6, backgroundOpacity: 75,
   },
-  actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Lees verder', buttonRadius: 6 },
+  actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Read more', buttonRadius: 6 },
   watermark: {
     enabled: false, text: '{email}', position: 'alternate', interval: 10, size: 100, color: '#ffffff', background: '#000000', opacity: 60,
   },
-  search: { enabled: false, placeholder: 'Zoek in ondertitels', minLength: 2, threshold: 0.3 },
+  search: { enabled: false, placeholder: 'Search captions', minLength: 2, threshold: 0.3 },
 };
+
+/** Default texts in another language than English. */
+const TEXTS: Partial<Record<Language, PresetInput>> = {
+  nl: {
+    emailCapture: { headline: 'Vul je e-mailadres in om te kijken', buttonText: 'Afspelen' },
+    callToAction: { headline: 'Meer weten?', buttonText: 'Bekijk het aanbod' },
+    actionBar: { buttonText: 'Lees verder' },
+    search: { placeholder: 'Zoek in ondertitels' },
+  },
+};
+
+export const defaultTexts = (language: Language | undefined): PresetInput | undefined => language && TEXTS[language];
 
 export const builtInPresets: Record<string, PresetInput> = {
   default: {},
@@ -48,7 +60,7 @@ export const builtInPresets: Record<string, PresetInput> = {
   youtube: { behavior: { hideYoutubeUi: true }, controls: { quality: false, pip: false } },
 };
 
-/** Legt presetlagen over elkaar; de laatste wint per instelling. */
+/** Stacks preset layers; the last one wins for each setting. */
 export function mergePresets(...layers: Array<PresetInput | undefined>): PresetConfig {
   const result: PresetConfig = { ...BASE };
   for (const layer of layers) {
@@ -69,6 +81,6 @@ export function mergePresets(...layers: Array<PresetInput | undefined>): PresetC
 export function resolvePreset(preset: string | PresetInput | undefined, custom: Record<string, PresetInput> = {}): PresetInput {
   if (typeof preset !== 'string') return preset ?? {};
   const found = custom[preset] ?? builtInPresets[preset];
-  if (!found) throw new Error(`Preset "${preset}" bestaat niet.`);
+  if (!found) throw new Error(`Preset "${preset}" does not exist.`);
   return found;
 }

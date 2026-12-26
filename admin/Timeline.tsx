@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { parseTime, type Chapter, type PlayerController, type PresetConfig, type TimedOverlay } from '../src';
 
-type Group = 'Hoofdstukken' | 'Lagen' | 'E-mailformulier' | 'Aanbod' | 'Balk eronder';
+type Group = 'Chapters' | 'Overlays' | 'Email form' | 'Offer' | 'Bar below';
 
-/** Iets wat op een bepaald moment in de video gebeurt, in procenten van de lengte. */
+/** Something that happens at a certain point in the video, in percent of its length. */
 interface Moment {
   id: string;
   label: string;
   group: Group;
   from: number;
-  /** Ontbreekt bij iets wat op één moment verschijnt. */
+  /** Missing for something that appears at a single moment. */
   to?: number;
 }
 
@@ -21,17 +21,17 @@ interface TimelineProps {
   onOpen: (group: Group, percent: number) => void;
 }
 
-/** Zo breed is een blokje minstens, in procenten: smaller is de tekst niet te lezen. */
+/** A block is at least this wide, in percent: any narrower and the text cannot be read. */
 const LEAST = 17;
 const nothing = () => () => undefined;
 
 function chapterMoments(chapters: Chapter[], duration: number): Moment[] {
   const starts = chapters.flatMap(({ time, title }, index) => {
     const seconds = parseTime(time);
-    return seconds === null || seconds >= duration ? [] : [{ id: `${index}`, seconds, label: title || 'Zonder titel' }];
+    return seconds === null || seconds >= duration ? [] : [{ id: `${index}`, seconds, label: title || 'Untitled' }];
   }).sort((a, b) => a.seconds - b.seconds);
   return starts.map(({ id, seconds, label }, index) => ({
-    id, label, group: 'Hoofdstukken', from: (seconds / duration) * 100, to: ((starts[index + 1]?.seconds ?? duration) / duration) * 100,
+    id, label, group: 'Chapters', from: (seconds / duration) * 100, to: ((starts[index + 1]?.seconds ?? duration) / duration) * 100,
   }));
 }
 
@@ -40,11 +40,11 @@ function overlayMoments(overlays: TimedOverlay[], duration: number): Moment[] {
     const start = from === undefined ? 0 : (parseTime(from) ?? 0);
     if (start >= duration) return [];
     const end = to === undefined ? null : parseTime(to);
-    return [{ id, label: text || 'Afbeelding', group: 'Lagen', from: (start / duration) * 100, to: (Math.min(end ?? duration, duration) / duration) * 100 }];
+    return [{ id, label: text || 'Image', group: 'Overlays', from: (start / duration) * 100, to: (Math.min(end ?? duration, duration) / duration) * 100 }];
   });
 }
 
-/** Verdeelt momenten over zo min mogelijk regels, zonder dat ze elkaar bedekken. */
+/** Spreads moments over as few rows as possible without covering each other. */
 export function lanes(moments: Moment[]): Moment[][] {
   const rows: Array<{ end: number; items: Moment[] }> = [];
   for (const moment of [...moments].sort((a, b) => left(a) - left(b))) {
@@ -63,7 +63,7 @@ export function lanes(moments: Moment[]): Moment[][] {
 const width = ({ from, to = from }: Moment) => Math.max(LEAST, to - from);
 const left = (moment: Moment) => Math.min(moment.from, 100 - width(moment));
 
-/** Laat onder het voorbeeld zien wat wanneer in beeld komt. Een klik opent de instellingen en springt naar dat moment. */
+/** Shows below the preview what appears when. A click opens the settings and jumps to that moment. */
 export function Timeline({ controller, chapters, overlays, config, onOpen }: TimelineProps) {
   const subscribe = controller?.subscribe ?? nothing;
   const duration = useSyncExternalStore(subscribe, () => controller?.getState().duration ?? 0);
@@ -72,15 +72,15 @@ export function Timeline({ controller, chapters, overlays, config, onOpen }: Tim
   const parts = duration > 0 ? chapterMoments(chapters, duration) : [];
   const moments: Moment[] = [
     ...(duration > 0 ? overlayMoments(overlays, duration) : []),
-    ...(emailCapture.enabled ? [{ id: 'email', label: 'E-mailformulier', group: 'E-mailformulier', from: emailCapture.at } as const] : []),
-    ...(callToAction.enabled ? [{ id: 'aanbod', label: 'Aanbod', group: 'Aanbod', from: callToAction.at } as const] : []),
-    ...(actionBar.enabled ? [{ id: 'balk', label: 'Balk eronder', group: 'Balk eronder', from: actionBar.at, to: 100 } as const] : []),
+    ...(emailCapture.enabled ? [{ id: 'email', label: 'Email form', group: 'Email form', from: emailCapture.at } as const] : []),
+    ...(callToAction.enabled ? [{ id: 'aanbod', label: 'Offer', group: 'Offer', from: callToAction.at } as const] : []),
+    ...(actionBar.enabled ? [{ id: 'balk', label: 'Bar below', group: 'Bar below', from: actionBar.at, to: 100 } as const] : []),
   ];
   const waiting = duration <= 0 && chapters.length + overlays.length > 0;
   const empty = !waiting && parts.length + moments.length === 0;
 
   return (
-    <section className="timeline" aria-label="Tijdlijn">
+    <section className="timeline" aria-label="Timeline">
       {(parts.length > 0 || moments.length > 0) && (
         <div className="timeline-track">
           {parts.length > 0 && (
@@ -100,8 +100,8 @@ export function Timeline({ controller, chapters, overlays, config, onOpen }: Tim
           {duration > 0 && <span className="timeline-now" aria-hidden="true" style={{ left: `${Math.min(100, (time / duration) * 100)}%` }} />}
         </div>
       )}
-      {waiting && <p>Speel de video af. Dan staan je hoofdstukken en lagen hier op hun plek.</p>}
-      {empty && <p>Voeg je een hoofdstuk, laag of formulier toe, dan zie je hier wanneer het in beeld komt.</p>}
+      {waiting && <p>Play the video to see your chapters and overlays in place here.</p>}
+      {empty && <p>Add a chapter, overlay or form, and you will see here when it appears.</p>}
     </section>
   );
 }

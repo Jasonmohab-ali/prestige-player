@@ -1,14 +1,14 @@
-/* Een donkere filmzaal. Warm projectorlicht wijst aan wat gekozen is, karmijn is er alleen voor de ene knop die het werk afmaakt. */
+/* A dark movie theater. Warm projector light points out what is chosen; crimson is only for the one button that finishes the job. */
 :root {
   color-scheme: dark;
   --ink: #f8eff5; --soft: #c6aebf; --hall: #1f0c1b; --wall: #2b1026; --seat: #45203d; --line: #4c2b45; --edge: #94748b; --field: #1f0c1b; --beam: #ffdf9e; --velvet: #ab1f45; --velvet-deep: #c42a54; --alarm: #ffb1bd;
   --bar: 68px;
   --pp-brand: #96193a;
 }
-/* De speler ziet er hier uit zoals op een gewone website. */
+/* The player looks the way it does on a normal website. */
 .pp { color-scheme: light; }
 * { box-sizing: border-box; }
-/* Houdt een veld met focus vrij van de balken. */
+/* Keeps a focused field clear of the bars. */
 html { scroll-padding-block: calc(var(--bar) + 12px) 96px; }
 body { margin: 0; color: var(--ink); background: var(--hall); font: 1rem/1.5 'Instrument Sans Variable', system-ui, sans-serif; }
 h1, h2 { margin: 0; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
@@ -20,7 +20,7 @@ small { color: var(--soft); font-size: .875rem; }
 a { color: var(--beam); text-underline-offset: 3px; }
 :where(a, button, input, select, textarea, summary, pre):focus-visible { outline: 3px solid var(--beam); outline-offset: 2px; }
 
-/* Knoppen en velden */
+/* Buttons and fields */
 :where(.page, .panel, .login, .editor-bar) button, .primary, .upload {
   display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 7px;
   background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
@@ -68,7 +68,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .choice[data-drawn] label { flex-direction: column; gap: 6px; padding: 6px 6px 8px; }
 .drawing { position: relative; display: block; width: 100%; height: 58px; border-radius: 4px; overflow: hidden; background: var(--hall); container: pp / inline-size; }
 .choice[data-drawn] label > span:last-child { font-size: .875rem; line-height: 1.25; text-align: center; }
-/* Beeldverhouding en plaats van de knoppen, getekend in plaats van uitgelegd. */
+/* Aspect ratio and button placement, drawn instead of explained. */
 .ratio, .skin { position: absolute; inset: 0; margin: auto; border: 1.5px solid currentColor; border-radius: 2px; }
 .ratio { width: auto; height: 34px; max-width: 70%; }
 .skin { width: 62px; height: 38px; }
@@ -91,10 +91,10 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .stack > .primary { justify-self: start; }
 .hint { color: var(--soft); }
 
-/* Indeling: links de smalle strook van de cabine, rechts het werk */
+/* Layout: the narrow strip of the booth on the left, the work on the right */
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .login { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 24px; overflow: hidden; background: var(--hall); }
-/* De lichtbundel van de projector valt op het inlogvenster. */
+/* The projector beam falls on the sign-in window. */
 .beam { position: absolute; inset: 0; background: linear-gradient(100deg, var(--beam), rgb(255 223 158 / .1) 62%); clip-path: polygon(0 0, 0 5%, calc(50% + 190px) calc(50% + 160px), calc(50% + 190px) calc(50% - 160px)); opacity: .5; }
 .login form { position: relative; display: grid; gap: 22px; width: min(380px, 100%); min-height: 320px; align-content: center; padding: 36px 32px; background: #fff6e2; color: var(--ink); color-scheme: light; --ink: #21141c; --field: #fff; --edge: #8c7c89; --beam: #96193a; }
 .login .pending { color: #fff; }
@@ -119,7 +119,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .empty { display: grid; justify-items: start; gap: 12px; padding: clamp(32px, 7vw, 88px) clamp(20px, 6vw, 72px); background: var(--wall); }
 .empty h2 { font-size: 2rem; }
 
-/* Video's: per rij hoeveel kijkers er overblijven, onder elkaar te vergelijken */
+/* Videos: how many viewers are left per row, stacked so they can be compared */
 .video-list { margin: 0 -14px; padding: 0; list-style: none; }
 .video-list li + li { border-top: 1px solid var(--line); }
 .video-row { display: grid; grid-template-columns: 144px minmax(150px, 3fr) minmax(200px, 5fr) 104px 148px; align-items: center; gap: 8px 24px; padding: 16px 14px; color: inherit; text-decoration: none; }
@@ -137,7 +137,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .video-state { display: grid; font-weight: 600; font-size: .9375rem; }
 .video-state small { font-weight: 400; }
 
-/* Losse posters, bij het kiezen uit Cloudflare */
+/* Separate posters, when choosing from Cloudflare */
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 28px 24px; margin: 0; padding: 0; list-style: none; }
 .wall > li { min-width: 0; }
 .poster { display: grid; gap: 3px; }
@@ -154,7 +154,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 :is(.locked, .unlocked) .icon { width: 1.125rem; height: 1.125rem; stroke-width: 2; }
 .locked .icon { color: var(--beam); }
 
-/* Stijlen */
+/* Styles */
 .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px 24px; }
 .style-card { min-width: 0; display: grid; align-content: start; gap: 10px; color: inherit; text-decoration: none; }
 .style-look { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; aspect-ratio: 4 / 3; min-width: 0; min-height: 0; padding: 24px; overflow: hidden; background: var(--wall); pointer-events: none; }
@@ -163,7 +163,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .style-name { display: flex; justify-content: space-between; gap: 12px; }
 .style-name span { color: var(--soft); }
 
-/* Bewerken: de zaal met het voorbeeld, daaronder de tijdlijn, ernaast de instellingen */
+/* Editing: the hall with the preview, the timeline below it, the settings beside it */
 .editor { display: grid; grid-template: var(--bar) minmax(0, 1fr) auto / minmax(0, 1fr) 400px; height: 100dvh; }
 .editor-bar { grid-column: 1 / -1; position: relative; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 0 20px 0 12px; background: var(--wall); }
 .editor-bar h1 { min-width: 0; font-size: 1.5rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -215,11 +215,11 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .copy > div { display: flex; align-items: center; justify-content: space-between; }
 .copy pre { margin: 0; padding: 12px 14px; max-height: 180px; overflow: auto; border-radius: 7px; background: var(--hall); font-size: .8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Beveiliging */
+/* Security */
 .page .find-code { grid-template-columns: minmax(0, 1fr) minmax(220px, 360px); align-items: center; gap: 28px 48px; padding: 32px clamp(20px, 3vw, 40px); background: var(--wall); }
 .find-code > div { display: grid; gap: 14px; }
 .find-code form { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-/* Eén veld dat eruitziet als zes vakjes, zodat plakken en schermlezers gewoon werken. */
+/* One field that looks like six boxes, so pasting and screen readers just work. */
 .code { --cell: 46px; position: relative; width: calc(6 * var(--cell)); height: 54px; overflow: hidden; border-radius: 7px; background: repeating-linear-gradient(90deg, var(--field) 0 calc(var(--cell) - 6px), transparent 0 var(--cell)); }
 .code:focus-within { outline: 3px solid var(--beam); outline-offset: 3px; }
 .page .code input { width: calc(7 * var(--cell)); height: 100%; padding: 0 0 0 calc((var(--cell) - 6px - 1ch) / 2); border: 0; background: none; font: 600 1.5rem/1 ui-monospace, 'Cascadia Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace; letter-spacing: calc(var(--cell) - 1ch); text-transform: uppercase; }
@@ -241,7 +241,26 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .limits div:last-child ul { list-style-type: '\2013\00a0\00a0'; }
 .limits div:last-child li::marker { color: var(--alarm); }
 
-/* Kijkcijfers en tabellen */
+/* Playlists: the order, with buttons to change it */
+.order { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.order li { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 8px; border-radius: 7px; background: var(--hall); }
+.order li > span:nth-child(2) { display: grid; overflow-wrap: anywhere; font-weight: 600; line-height: 1.3; }
+.order small { font-weight: 400; }
+.order-moves { grid-column: 2; display: flex; align-items: center; margin-left: -8px; }
+.hall .empty h2 { font-size: 1.5rem; }
+/* The list keeps the look of a normal website, just like the player. */
+.hall .pp-playlist { color-scheme: light; }
+
+/* Viewers */
+.page-head .back { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; border-radius: 7px; color: inherit; }
+.page-head .back:hover { background: var(--seat); }
+.page-head .viewer-name { min-width: 0; font-size: clamp(1.5rem, 3vw, 2.25rem); overflow-wrap: anywhere; }
+.seen { display: grid; grid-template-columns: minmax(120px, 340px) 3.5ch; align-items: center; gap: 12px; }
+.seen svg { width: 100%; height: 22px; border-radius: 3px; background: var(--seat); }
+.seen rect { fill: var(--beam); }
+.seen b { color: var(--beam); font-weight: 600; }
+
+/* Analytics and tables */
 .page .pp-report { padding: 28px clamp(20px, 3vw, 36px); background: var(--wall); --pp-brand: var(--beam); }
 .page .pp-report figcaption strong { font-size: 1.5rem; font-stretch: 85%; line-height: 1.2; }
 .page .pp-chart svg { height: clamp(160px, 26vw, 280px); border-color: rgb(255 255 255 / .35); }
@@ -260,7 +279,7 @@ tr[data-current] th button { font-weight: 700; text-decoration-thickness: 2px; }
   .video-row { grid-template-columns: 112px minmax(130px, 3fr) minmax(170px, 4fr) 100px 148px; column-gap: 18px; }
 }
 @media (max-width: 1000px) {
-  /* Op telefoon en tablet staat het menu onderaan, binnen bereik van de duim. */
+  /* On phones and tablets the menu sits at the bottom, within reach of the thumb. */
   .shell { grid-template-columns: minmax(0, 1fr); padding-bottom: 66px; }
   .shell nav { position: fixed; inset: auto 0 0; z-index: 6; flex-direction: row; gap: 2px; height: 66px; padding: 5px; }
   .shell nav ul { display: flex; gap: 0; }

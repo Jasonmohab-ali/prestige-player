@@ -19,7 +19,7 @@ function readMessage(data: unknown): LoomMessage | null {
   }
 }
 
-/** Loom luistert naar het open Player.js-protocol via postMessage. Snelheid kan daarmee niet worden ingesteld. */
+/** Loom listens to the open Player.js protocol via postMessage. Speed cannot be set with it. */
 export const createLoom: ProviderFactory = (container, options) => {
   const { source, onChange } = options;
   const frame = document.createElement('iframe');
@@ -73,7 +73,7 @@ export const createLoom: ProviderFactory = (container, options) => {
     };
     const timeout = window.setTimeout(() => {
       destroy();
-      reject(new Error('Loom reageert niet. Staat de video op openbaar?'));
+      reject(new Error('Loom does not respond. Is the video public?'));
     }, READY_TIMEOUT);
 
     const provider = {

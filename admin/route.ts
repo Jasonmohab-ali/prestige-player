@@ -5,7 +5,7 @@ const subscribe = (onChange: () => void) => {
   return () => window.removeEventListener('hashchange', onChange);
 };
 
-/** Leest het adres na het hekje: #/videos/les-1 wordt ['videos', 'les-1']. */
+/** Reads the address after the hash: #/videos/lesson-1 becomes ['videos', 'lesson-1']. */
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
@@ -13,9 +13,9 @@ export function useRoute(): string[] {
 
 export const go = (path: string) => { window.location.hash = `/${path}`; };
 
-const LEAVE = 'Je wijzigingen zijn nog niet opgeslagen. Toch weggaan?';
+const LEAVE = 'Your changes have not been saved. Leave anyway?';
 
-/** Waarschuwt bij het verlaten van een scherm met niet opgeslagen wijzigingen. */
+/** Warns when leaving a screen with unsaved changes. */
 export function useUnsavedGuard(dirty: boolean): void {
   useEffect(() => {
     if (!dirty) return;

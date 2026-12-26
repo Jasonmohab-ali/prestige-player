@@ -1,105 +1,146 @@
-# De Worker
+# The Worker
 
-De Worker bewaart e-mailadressen en kijkgedrag in een D1-database, levert video's met kopieerslot versleuteld aan de speler, toont per video een deelbare pagina en bevat het beheer.
+The Worker stores email addresses and watch behavior in a D1 database, delivers locked videos and audio to the player in encrypted form, shows a shareable page for each video and playlist, and contains the admin.
 
-## Online zetten
+## Put it online
 
 ```bash
-npx wrangler d1 create prestige-player        # zet het id in wrangler.jsonc
+npx wrangler d1 create prestige-player        # put the id in wrangler.jsonc
 npx wrangler d1 migrations apply prestige-player --remote
-npx wrangler secret put ADMIN_TOKEN           # kies een lang willekeurig wachtwoord
+npx wrangler secret put ADMIN_TOKEN           # choose a long random password
 npm run build && npx wrangler deploy
 ```
 
-Open daarna `/beheer` en log in met het wachtwoord van `ADMIN_TOKEN`. Vul bij Instellingen de websites in waar de speler op staat. `ALLOWED_ORIGINS` in `wrangler.jsonc` werkt ook en telt erbij op. Wil je elk nieuw e-mailadres doorsturen naar je mailprogramma, zet het webhookadres dan in de secret `EMAIL_WEBHOOK`.
+Then open `/admin` and sign in with the password from `ADMIN_TOKEN`. Under Settings, enter the websites the player will be on. `ALLOWED_ORIGINS` in `wrangler.jsonc` works too and is added to that list.
 
-De koppeling `STREAM` vereist dat Cloudflare Stream aanstaat in je account. Zonder die koppeling kan geen enkele video op slot. Gebruik je alleen YouTube of Loom, haal die regel dan weg.
-
-## Beheer
-
-| Scherm | Doet |
-| --- | --- |
-| Video's | Toevoegen met een link, uit Cloudflare of door te uploaden (tot 200 MB). Hoofdstukken, ondertitels, teksten in beeld, e-mailformulier, aanbod en de code om te plaatsen |
-| Stijlen | Vorm, kleur, startknop, laadsymbool, bedieningsbalk, knoppen, logo en watermerk, met direct voorbeeld |
-| Beveiliging | Welke video's op slot zitten, en een kijkcode uit een gelekte opname opzoeken |
-| Kijkcijfers | Per video en per periode, met het punt waar kijkers afhaken |
-| E-mailadressen | Zoeken, downloaden als CSV en verwijderen |
-| Instellingen | Toegestane websites en de standaardstijl |
-
-Er is één wachtwoord voor iedereen die het beheer gebruikt. Inloggen blijft twaalf uur geldig. Wijzig je `ADMIN_TOKEN`, dan is iedereen meteen uitgelogd. `LOGIN_LIMITER` in `wrangler.jsonc` remt het raden van wachtwoorden.
-
-Geüploade afbeeldingen en ondertitels mogen 1 MB zijn, staan in D1 en zijn voor iedereen met de link te openen.
-
-## Adressen
-
-| Adres | Wie | Doet |
+| Connection | Needed for | Without it |
 | --- | --- | --- |
-| `POST /api/views` | speler | Kijkrapport opslaan |
-| `POST /api/emails` | speler | E-mailadres opslaan |
-| `GET /api/player/:id` | iedereen | Gepubliceerde video met zijn stijl |
-| `GET /embed/:id` | iedereen | Alleen de speler, voor een iframe |
-| `GET /files/:id` | iedereen | Geüploade afbeelding of ondertitels |
-| `POST /api/play/:id` | kijker met toegang | Video met kopieerslot openen: ticket van tien minuten, kijkcode |
-| `POST /api/part` | speler met ticket | Eén versleuteld stukje video |
-| `GET /poster/:id` | iedereen | Stilstaand beeld van een gepubliceerde video met kopieerslot |
-| `GET /api/plays/:code` | beheer | Wie er bij een kijkcode hoort |
-| `GET /v/:id` | iedereen | Deelbare videopagina |
-| `GET /api/stats?videoId=&from=&to=` | beheer | Kijkcijfers, past in `VideoReport` |
-| `GET /api/emails`, `/api/emails.csv` | beheer | E-mailadressen |
-| `GET`, `PUT`, `DELETE /api/media/:id` | beheer | Mediabibliotheek |
-| `GET`, `PUT`, `DELETE /api/styles/:id` | beheer | Stijlen |
-| `GET`, `PUT /api/settings` | beheer | Instellingen |
-| `POST /api/files` | beheer | Afbeelding of ondertitels uploaden |
-| `GET`, `POST /api/stream` | beheer | Video's in Cloudflare bekijken of uploaden |
-| `DELETE /api/emails` | beheer | E-mailadres verwijderen |
-| `POST /api/captions/:id` | beheer | Ondertitels laten maken: `{ "language": "nl" }` |
+| `STREAM`, with Cloudflare Stream turned on in your account | Uploading, locking and captioning videos | Remove the line; no video can be locked |
+| `AUDIO`, an R2 bucket | Uploading and locking mp3 files | Audio only works as an open link |
+| `WEBHOOK_URL` | Passing on emails and watch progress | Everything stays in the admin |
 
-Beheer werkt met de inlog van `/beheer` of, vanaf een server, met de kop `Authorization: Bearer ADMIN_TOKEN`. Zet dat token nooit in de code van een website.
+For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the slashes in front of `r2_buckets` in `wrangler.jsonc`. Stream, R2 and D1 are paid by use after their free allowance; check the current prices at Cloudflare.
+
+## Admin
+
+| Screen | Does |
+| --- | --- |
+| Videos | Add by link, from Cloudflare or by uploading (video up to 200 MB, mp3 up to 60 MB). Chapters, captions, overlays, email form, offer and the code to place it |
+| Playlists | Put videos in order, set the countdown and get the code to place it |
+| Styles | Shape, color, start button, loading indicator, control bar, buttons, logo and watermark, with a live preview |
+| Security | Which videos are locked, and looking up a viewer code from a leaked recording |
+| Analytics | Per video and per period, with the point where viewers drop off |
+| Viewers | Who left an email address or was recognized, what they watched, CSV download, and forgetting someone |
+| Settings | Allowed websites, default style, language of the player and whether to keep what each viewer watches |
+
+There is one password for everyone who uses the admin. Signing in lasts twelve hours. Change `ADMIN_TOKEN` and everyone is signed out at once. `LOGIN_LIMITER` in `wrangler.jsonc` slows down password guessing.
+
+Uploaded images and captions can be 1 MB, are stored in D1 and can be opened by anyone with the link.
+
+## Viewers
+
+By default the admin only knows who filled in the email form, not what they watched. Turn on "Keep what each viewer watches" under Settings to see, per person, which parts of which video they saw. A person is recognized when:
+
+1. your website confirms who is watching a members-only video (`authorize`, see below),
+2. they filled in the email form on that page, or
+3. your code passes `viewer={{ email }}` to the player.
+
+The first one is certain. The other two come from the browser and can be made up, so do not base certificates or payments on them.
+
+This is personal data. Mention it in your privacy statement and check whether you need permission. "Forget this viewer" removes the email address and the link with what they watched; the anonymous counts stay.
+
+## Webhook
+
+Set the address with `npx wrangler secret put WEBHOOK_URL`. The Worker then sends a `POST` with JSON for each event, for example to Make, Zapier or n8n, where you connect your email program.
+
+| `type` | When | Fields |
+| --- | --- | --- |
+| `email` | Someone fills in the email form | `email`, `videoId` |
+| `start` | A view begins | `videoId`, `title`, `sessionId`, `viewer`, `percent` |
+| `progress` | 25, 50 and 75 percent really watched; skipping ahead does not count | same |
+| `complete` | 95 percent really watched | same, with `percent: 100` |
+
+Every message also has `at`, the time. `viewer` is `null` unless you keep what each viewer watches. A message can arrive twice when two reports cross; use `sessionId`, `type` and `percent` together to skip doubles. A message that fails is not sent again.
+
+Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: the HMAC-SHA256 of the body in hexadecimal. Compare it to be sure the message came from your Worker.
+
+## Search engines
+
+`/sitemap.xml` lists every published video that is not for members only. Submit it in Google Search Console for the domain of the Worker. Google only shows a video that has an image, so give audio and plain files a poster image if you want them listed. The iframe page itself stays out of the search results; the page you put it on can be shown with the video.
+
+## Addresses
+
+| Address | Who | Does |
+| --- | --- | --- |
+| `POST /api/views` | player | Store a view report |
+| `POST /api/emails` | player | Store an email address |
+| `GET /api/player/:id` | everyone | Published video with its style |
+| `GET /api/playlist/:id` | everyone | Published playlist, with only the videos this viewer may see |
+| `GET /v/:id`, `/list/:id` | everyone | Shareable page |
+| `GET /embed/:id`, `/embed-list/:id` | everyone | Only the player, for an iframe |
+| `GET /files/:id` | everyone | Uploaded image or captions |
+| `GET /poster/:id` | everyone | Still image of a published locked video |
+| `GET /sitemap.xml`, `/robots.txt` | everyone | For search engines |
+| `POST /api/play/:id` | viewer with access | Open a locked video: ticket for ten minutes, viewer code |
+| `POST /api/part` | player with a ticket | One encrypted piece |
+| `GET /api/plays/:code` | admin | Who belongs to a viewer code |
+| `GET /api/stats?videoId=&from=&to=` | admin | Analytics, fits `VideoReport` |
+| `GET`, `DELETE /api/viewers`, `GET /api/viewers?viewer=` | admin | Viewers, one viewer, forgetting a viewer |
+| `GET /api/emails`, `/api/emails.csv` | admin | Email addresses |
+| `GET`, `PUT`, `DELETE /api/media/:id` | admin | Media library |
+| `GET /api/playlists`, `PUT`, `DELETE /api/playlists/:id` | admin | Playlists |
+| `GET /api/styles`, `PUT`, `DELETE /api/styles/:id` | admin | Styles |
+| `GET`, `PUT /api/settings` | admin | Settings |
+| `POST /api/files`, `POST /api/audio` | admin | Upload an image, captions or an mp3 |
+| `GET`, `POST /api/stream` | admin | List or upload videos in Cloudflare |
+| `POST /api/captions/:id` | admin | Have captions created: `{ "language": "en" }` |
+
+Admin addresses work with the sign-in from `/admin` or, from a server, with the header `Authorization: Bearer ADMIN_TOKEN`. Never put that token in the code of a website.
 
 ```bash
-curl -X PUT https://video.jouwdomein.nl/api/media/les-1 -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -d '{"title":"Les 1","published":true,"protected":true,"config":{"src":"CLOUDFLARE_VIDEO_ID"}}'
+curl -X PUT https://video.yourdomain.com/api/media/lesson-1 -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -d '{"title":"Lesson 1","published":true,"protected":true,"config":{"src":"CLOUDFLARE_VIDEO_ID"}}'
 ```
 
-## Kopieerslot
+## Copy lock
 
-Een Cloudflare-video krijgt bij het toevoegen meteen het kopieerslot. Aan- en uitzetten kan bij de video onder Beveiliging.
+A Cloudflare video gets the copy lock as soon as you add it. Turn it on or off under Security in the video's settings. Uploaded audio is always locked.
 
-Zo werkt het:
+How it works:
 
-1. De Worker zet bij Cloudflare "Require signed URLs" aan. De gewone link naar de video werkt daarna niet meer.
-2. Speler en Worker spreken per kijker een sleutel af. De browser kan die sleutel gebruiken maar niet uitlezen.
-3. Elk stukje video van een paar seconden komt versleuteld binnen via `POST /api/part`. In de netwerktab staat dus geen m3u8, geen mp4 en geen adres van Cloudflare.
-4. In beeld staat altijd de kijker (als je website die doorgeeft) met een kijkcode van zes tekens. Haalt iemand dat watermerk weg, dan stopt de video.
-5. `PART_LIMITER` in `wrangler.jsonc` laat ruim genoeg stukjes door om op dubbele snelheid te kijken en te spoelen, en remt wie de hele video in één keer wil ophalen.
+1. The Worker turns on "Require signed URLs" at Cloudflare. The ordinary link to the video stops working. Uploaded audio has no ordinary link at all.
+2. Player and Worker agree on a key for each viewer. The browser can use that key but cannot read it out.
+3. Every piece of a few seconds arrives encrypted through `POST /api/part`. The network tab shows no m3u8, no mp4 or mp3 and no Cloudflare address.
+4. The picture always shows the viewer (if your website passes that on) and a six-character viewer code. If someone removes that watermark, the video stops. Audio has no picture, so there a leak cannot be traced from the recording.
+5. `PART_LIMITER` in `wrangler.jsonc` lets through enough pieces to watch at double speed and skip around, and slows down anyone who tries to fetch the whole video at once.
 
-### Wat het niet tegenhoudt
+### What it does not stop
 
-- Een schermopname of een camera voor het scherm. Het watermerk laat dan zien van wie de opname komt.
-- Speciale software die de speler nabootst of de ontsleutelde video uit het geheugen van de browser haalt. Alleen DRM (Widevine en FairPlay) maakt dat moeilijker, en Cloudflare Stream biedt dat niet.
-- YouTube, Loom, Vimeo en losse mp4- of m3u8-links. Die dienst geeft de video zelf vrij.
+- A screen or sound recording, or a camera in front of the screen. The watermark then shows whose copy it is.
+- Software written to imitate the player, or to take the decrypted video from the browser's memory. Only DRM (Widevine and FairPlay) makes that harder, and Cloudflare Stream does not offer it. Because this project is open source, assume that people can read how the player works. The lock does not depend on that being secret: the keys stay on your server.
+- YouTube, Loom, Vimeo and plain mp4 or m3u8 links. Those services hand out the video themselves.
 
-Het slot kost extra verzoeken aan de Worker: ongeveer 30 per bekeken minuut. Oude browsers zonder Media Source Extensions en iPhones met iOS 17.0 of ouder kunnen een video met kopieerslot niet afspelen.
+The lock costs extra requests to the Worker: about 30 per minute watched for video, about 6 for audio. Old browsers without Media Source Extensions and iPhones with iOS 17.0 or older cannot play locked videos.
 
-De tabel `plays` bewaart per keer kijken de code, de video, de tijd en wat jij als `viewer` doorgeeft. Is dat een e-mailadres, noem dit dan in je privacyverklaring. Verwijder je dat adres bij E-mailadressen, dan verdwijnt het ook hier.
+The `plays` table stores the code, the video, the time and what you pass as `viewer` for each time someone watches. If that is an email address, mention it in your privacy statement. Forgetting the viewer removes it here too.
 
-### Alleen voor leden
+### Members only
 
-Zet bij de video ook Alleen voor leden aan en vertel in `server/entry.ts` wie mag kijken. Zolang dat niet is ingevuld krijgt niemand toegang.
+Also turn on Members only for the video, and tell `server/entry.ts` who may watch. Until you do, nobody gets access.
 
 ```ts
 export default createWorker({
   authorize: async (request) => {
-    const antwoord = await fetch('https://jouwdomein.nl/api/ik', { headers: { Cookie: request.headers.get('Cookie') ?? '' } });
-    if (!antwoord.ok) return false;
-    const { email } = await antwoord.json();
+    const answer = await fetch('https://yourdomain.com/api/me', { headers: { Cookie: request.headers.get('Cookie') ?? '' } });
+    if (!answer.ok) return false;
+    const { email } = await answer.json();
     return { viewer: email };
   },
 });
 ```
 
-`viewer` komt in het watermerk en bij de kijkcode te staan. `return true` mag ook; dan staat alleen de code in beeld.
+`viewer` appears in the watermark and with the viewer code. `return true` works too; then only the code is in the picture.
 
-Op je website gebruik je `RemotePlayer`, `<prestige-player media="…">` of het iframe. Die regelen het slot zelf. Je website moet bij Instellingen staan, ook voor het iframe.
+On your website use `RemotePlayer`, `<prestige-player media="…">` or the iframe. They handle the lock. Your website has to be listed under Settings, also for the iframe.
 
-`getToken` en `signStreamToken` bestaan nog voor wie zonder deze Worker werkt. Let op: een token stopt alleen het doorsturen van links. Wie mag kijken, kan met dat token de video ook downloaden.
+`getToken` and `signStreamToken` still exist for those who work without this Worker. A token only stops people from passing on links. Anyone who may watch can also download the video with that token.

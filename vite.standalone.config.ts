@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-// De losse build gebruikt Preact in plaats van React, zodat een gewone webpagina geen React hoeft te laden.
+// The standalone build uses Preact instead of React, so a plain web page does not have to load React.
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
   resolve: {

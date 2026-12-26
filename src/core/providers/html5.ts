@@ -5,19 +5,19 @@ import { openLockedStream } from './locked-stream';
 import type { ProviderFactory } from './types';
 
 const MEDIA_ERRORS: Record<number, string> = {
-  2: 'De verbinding viel weg tijdens het laden.',
-  3: 'Deze video kan niet worden afgespeeld.',
-  4: 'Deze video is niet gevonden of wordt niet ondersteund.',
+  2: 'The connection was lost while loading.',
+  3: 'This video cannot be played.',
+  4: 'This video was not found or is not supported.',
 };
 
-/** Cloudflare Stream, HLS, mp4/webm en audio via het eigen videoelement van de browser. */
+/** Cloudflare Stream, HLS, mp4/webm and audio through the browser's own video element. */
 export const createHtml5: ProviderFactory = async (container, options) => {
   const { source, onChange } = options;
   const isLocked = source.type === 'protected';
   const isHls = isLocked || source.type === 'cloudflare' || source.type === 'hls';
   const locked = isLocked ? await openLockedStream(new URL(source.id, window.location.href).href) : null;
   const url = locked?.manifest ?? (source.type === 'cloudflare' ? `${cloudflareBase(source, options.token)}/manifest/video.m3u8` : source.id);
-  // Een los venster en een ander scherm laten het watermerk weg.
+  // A separate window or another screen leaves out the watermark.
   const canPip = !isLocked && source.type !== 'audio' && document.pictureInPictureEnabled === true;
 
   const video = document.createElement('video');
@@ -44,7 +44,7 @@ export const createHtml5: ProviderFactory = async (container, options) => {
 
   const reportCaptions = () => {
     const nativeCaptions: CaptionOption[] = captionTracks().map((track, index) => ({
-      id: `native-${index}`, label: track.label || track.language || `Ondertitels ${index + 1}`, lang: track.language,
+      id: `native-${index}`, label: track.label || track.language || `Captions ${index + 1}`, lang: track.language,
     }));
     onChange({ nativeCaptions });
   };
@@ -65,7 +65,7 @@ export const createHtml5: ProviderFactory = async (container, options) => {
   on('volumechange', () => onChange({ volume: video.volume, muted: video.muted }));
   on('ratechange', () => onChange({ rate: video.playbackRate }));
   on('error', () => {
-    // Bij HLS beslist hls.js zelf over herstel.
+    // With HLS, hls.js itself decides about recovery.
     if (!hls && video.error) onChange({ error: MEDIA_ERRORS[video.error.code] ?? MEDIA_ERRORS[3]!, playing: false });
   });
   for (const type of ['addtrack', 'removetrack']) {
@@ -100,14 +100,14 @@ export const createHtml5: ProviderFactory = async (container, options) => {
         }
         const denied = data.response?.code === 401 || data.response?.code === 403;
         onChange({
-          error: denied ? 'Je hebt geen toegang tot deze video, of de link is verlopen.' : MEDIA_ERRORS[data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR ? 2 : 3]!,
+          error: denied ? 'You do not have access to this video, or the link has expired.' : MEDIA_ERRORS[data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR ? 2 : 3]!,
           playing: false,
         });
       });
       instance.loadSource(url);
       instance.attachMedia(video);
     } else if (isLocked) {
-      throw new Error('Deze browser is te oud voor beveiligde video. Werk hem bij, of gebruik iOS 17.1 of nieuwer.');
+      throw new Error('This browser is too old for protected video. Update it, or use iOS 17.1 or newer.');
     } else {
       video.src = url;
     }

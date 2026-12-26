@@ -1,6 +1,6 @@
 import type { Loader, LoaderCallbacks, LoaderConfiguration, LoaderContext, LoaderStats } from 'hls.js';
 
-/** Vernieuwt ruim voor het verlopen, zodat een traag stukje niet halverwege wordt geweigerd. */
+/** Renews well before expiry, so a slow piece is not refused halfway. */
 const RENEW_MARGIN = 60_000;
 const TIMEOUT = 20_000;
 
@@ -33,10 +33,10 @@ async function post(url: string, body: unknown, signal?: AbortSignal): Promise<R
   });
   if (response.ok) return response;
   const { error } = (await response.json().catch(() => ({}))) as { error?: string };
-  throw new LoadFailure(response.status, error ?? 'De video kon niet worden geladen.');
+  throw new LoadFailure(response.status, error ?? 'The video could not be loaded.');
 }
 
-/** De sleutel is niet uit te lezen, ook niet door scripts op de pagina. */
+/** The key cannot be read, not even by scripts on the page. */
 async function requestTicket(url: string, previous?: string): Promise<Ticket> {
   const algorithm = { name: 'ECDH', namedCurve: 'P-256' } as const;
   const pair = await crypto.subtle.generateKey(algorithm, false, ['deriveKey']);
@@ -47,7 +47,7 @@ async function requestTicket(url: string, previous?: string): Promise<Ticket> {
   return { ticket: answer.ticket, manifest: answer.manifest, mark: answer.mark, key, renewAt: Date.now() + answer.seconds * 1000 - RENEW_MARGIN };
 }
 
-/** Opent een video met kopieerslot. Het adres eindigt op /api/play/<id>. */
+/** Opens a video with a copy lock. The address ends in /api/play/<id>. */
 export async function openLockedStream(url: string): Promise<LockedStream> {
   const partUrl = new URL('../part', url).href;
   let current = await requestTicket(url);

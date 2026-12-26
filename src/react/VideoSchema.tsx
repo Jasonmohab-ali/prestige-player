@@ -4,7 +4,7 @@ import type { MediaItem, VideoSource } from '../core/types';
 
 export interface VideoSchemaInput extends MediaItem {
   title: string;
-  /** Datum als 2026-12-31. */
+  /** Date like 2026-12-31. */
   uploadDate: string;
   durationSeconds?: number;
   pageUrl?: string;
@@ -16,13 +16,13 @@ function urls(source: VideoSource): { embedUrl?: string; contentUrl?: string } {
     case 'vimeo': return { embedUrl: `https://player.vimeo.com/video/${source.id}` };
     case 'loom': return { embedUrl: `https://www.loom.com/embed/${source.id}` };
     case 'cloudflare': return { embedUrl: `${cloudflareBase(source)}/iframe`, contentUrl: `${cloudflareBase(source)}/manifest/video.m3u8` };
-    // Een beveiligd adres zegt Google niets en hoort niet in de pagina.
+    // A protected address tells Google nothing and does not belong in the page.
     case 'protected': return {};
     default: return { contentUrl: source.id };
   }
 }
 
-/** VideoObject volgens schema.org, met hoofdstukken als losse fragmenten. */
+/** VideoObject according to schema.org, with chapters as separate clips. */
 export function videoSchema(video: VideoSchemaInput): Record<string, unknown> {
   const source = parseSource(video.src);
   const thumbnail = video.poster ?? defaultPoster(source);
@@ -48,9 +48,9 @@ export function videoSchema(video: VideoSchemaInput): Record<string, unknown> {
   };
 }
 
-/** Zet de gegevens voor Google op de pagina. */
+/** Puts the data for Google on the page. */
 export function VideoSchema(video: VideoSchemaInput) {
-  // "<" wordt omgezet, zodat een titel het script-element niet kan afsluiten.
+  // "<" is converted, so a title cannot close the script element.
   const json = JSON.stringify(videoSchema(video)).replace(/</g, '\\u003c');
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
 }

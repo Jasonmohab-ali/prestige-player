@@ -24,75 +24,82 @@ afterEach(cleanup);
 const email = { emailCapture: { enabled: true, at: 0 } };
 
 describe('PrestigePlayer', () => {
-  it('laadt niets van de videodienst zonder toestemming', async () => {
-    render(<PrestigePlayer src="/film.mp4" title="Film" consent={false} />);
+  it('loads nothing from the video service without consent', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" consent={false} />);
     expect(providers.file).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Accepteren en laden' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and load' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
     await waitFor(() => expect(providers.file).toHaveBeenCalled());
   });
 
-  it('vraagt een geldig e-mailadres en geeft het door', async () => {
+  it('asks for a valid email address and passes it on', async () => {
     const onEmail = vi.fn();
-    render(<StrictMode><PrestigePlayer src="/film.mp4" title="Film" videoId="les-1" options={email} onEmail={onEmail} /></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
-    const input = await screen.findByLabelText('E-mailadres');
-    fireEvent.change(input, { target: { value: 'fout' } });
+    render(<StrictMode><PrestigePlayer src="/movie.mp4" title="Movie" videoId="lesson-1" options={email} onEmail={onEmail} /></StrictMode>);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
+    const input = await screen.findByLabelText('Email address');
+    fireEvent.change(input, { target: { value: 'wrong' } });
     fireEvent.submit(input);
-    expect(screen.getByRole('alert').textContent).toContain('geldig e-mailadres');
-    fireEvent.change(input, { target: { value: 'kijker@voorbeeld.nl' } });
+    expect(screen.getByRole('alert').textContent).toContain('valid email address');
+    fireEvent.change(input, { target: { value: 'viewer@example.com' } });
     fireEvent.submit(input);
-    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('kijker@voorbeeld.nl', 'les-1'));
-    await waitFor(() => expect(screen.queryByLabelText('E-mailadres')).toBeNull());
+    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('viewer@example.com', 'lesson-1'));
+    await waitFor(() => expect(screen.queryByLabelText('Email address')).toBeNull());
   });
 
-  it('houdt het formulier open als opslaan mislukt', async () => {
+  it('speaks Dutch when the video asks for it', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Film" language="nl" options={email} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+    expect(await screen.findByLabelText('E-mailadres')).toBeTruthy();
+    expect(screen.getByText('Vul je e-mailadres in om te kijken')).toBeTruthy();
+  });
+
+  it('keeps the form open when saving fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    render(<PrestigePlayer src="/film.mp4" title="Film" options={email} onEmail={() => Promise.reject(new Error('stuk'))} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
-    const input = await screen.findByLabelText('E-mailadres');
-    fireEvent.change(input, { target: { value: 'kijker@voorbeeld.nl' } });
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" options={email} onEmail={() => Promise.reject(new Error('stuk'))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
+    const input = await screen.findByLabelText('Email address');
+    fireEvent.change(input, { target: { value: 'viewer@example.com' } });
     fireEvent.submit(input);
-    expect((await screen.findByRole('alert')).textContent).toContain('lukte niet');
+    expect((await screen.findByRole('alert')).textContent).toContain('failed');
   });
 
-  it('slaat het formulier over bij een bekende kijker', async () => {
-    render(<PrestigePlayer src="/film.mp4" title="Film" options={email} viewer={{ email: 'bekend@voorbeeld.nl' }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+  it('skips the form for a known viewer', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" options={email} viewer={{ email: 'bekend@example.com' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
     await waitFor(() => expect(providers.file).toHaveBeenCalled());
-    expect(screen.queryByLabelText('E-mailadres')).toBeNull();
+    expect(screen.queryByLabelText('Email address')).toBeNull();
   });
 
-  it('toont een aanbod zonder een gevaarlijke link door te laten', async () => {
-    render(<PrestigePlayer src="/film.mp4" title="Film" options={{ callToAction: { enabled: true, at: 100, headline: 'Aanbod', link: 'javascript:alert(1)' } }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+  it('shows an offer without letting a dangerous link through', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" options={{ callToAction: { enabled: true, at: 100, headline: 'Offer', link: 'javascript:alert(1)' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
     await waitFor(() => expect(send).toBeDefined());
-    await waitFor(() => { send({ ready: true, duration: 10, playing: true }); send({ currentTime: 10, playing: false, ended: true }); expect(screen.getByText('Aanbod')).toBeTruthy(); });
+    await waitFor(() => { send({ ready: true, duration: 10, playing: true }); send({ currentTime: 10, playing: false, ended: true }); expect(screen.getByText('Offer')).toBeTruthy(); });
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('haalt de video uit de mediabibliotheek en meldt een onbekend id', () => {
-    const { rerender } = render(<PrestigeProvider media={{ intro: { src: '/film.mp4', title: 'Introductie' } }}><PrestigePlayer mediaId="intro" /></PrestigeProvider>);
-    expect(screen.getByRole('region', { name: 'Introductie' })).toBeTruthy();
+  it('takes the video from the media library and reports an unknown id', () => {
+    const { rerender } = render(<PrestigeProvider media={{ intro: { src: '/movie.mp4', title: 'Introduction' } }}><PrestigePlayer mediaId="intro" /></PrestigeProvider>);
+    expect(screen.getByRole('region', { name: 'Introduction' })).toBeTruthy();
     rerender(<PrestigeProvider media={{}}><PrestigePlayer mediaId="intro" /></PrestigeProvider>);
     expect(screen.getByRole('alert').textContent).toContain('intro');
   });
 });
 
 describe('uiterlijk', () => {
-  it('toont het gekozen laadsymbool en watermerk', async () => {
-    const { container } = render(<PrestigePlayer src="/film.mp4" title="Film" viewer={{ email: 'kijker@voorbeeld.nl' }}
+  it('shows the chosen loading indicator and watermark', async () => {
+    const { container } = render(<PrestigePlayer src="/movie.mp4" title="Movie" viewer={{ email: 'viewer@example.com' }}
       options={{ style: { loader: 'dots', playShape: 'wide' }, watermark: { enabled: true, image: '/merk.svg', position: 'center' } }} />);
     expect(container.querySelector('.pp-start')?.getAttribute('data-shape')).toBe('wide');
-    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
     await waitFor(() => expect(container.querySelectorAll('.pp-loader[data-kind="dots"] i')).toHaveLength(3));
     const mark = container.querySelector('.pp-watermark');
     expect(mark?.getAttribute('data-position')).toBe('center');
     expect(mark?.querySelector('img')?.getAttribute('src')).toBe('/merk.svg');
-    expect(mark?.textContent).toBe('kijker@voorbeeld.nl');
+    expect(mark?.textContent).toBe('viewer@example.com');
   });
-  it('herhaalt alleen het gekozen stuk als voorproefje', async () => {
-    render(<PrestigePlayer src="/film.mp4" title="Film" mutedPreview previewSeconds={5} />);
+  it('repeats only the chosen part as a preview', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" mutedPreview previewSeconds={5} />);
     await waitFor(() => expect(providers.file).toHaveBeenCalled());
     const provider = await vi.mocked(providers.file).mock.results[0]!.value;
     send({ ready: true, duration: 60, playing: true, currentTime: 4 });
@@ -103,28 +110,28 @@ describe('uiterlijk', () => {
 });
 
 describe('RemotePlayer', () => {
-  const server = 'https://video.voorbeeld.nl';
-  it('toont de video met de stijl uit het beheer', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'les', title: 'Les', private: false, config: { src: '/film.mp4', preset: { style: { radius: 30 } } } }));
-    render(<RemotePlayer server={`${server}/`} id="les" />);
-    const region = await screen.findByRole('region', { name: 'Les' });
+  const server = 'https://video.example.com';
+  it('shows the video with the style from the admin', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'lesson', title: 'Lesson', private: false, config: { src: '/movie.mp4', preset: { style: { radius: 30 } } } }));
+    render(<RemotePlayer server={`${server}/`} id="lesson" />);
+    const region = await screen.findByRole('region', { name: 'Lesson' });
     expect(region.style.getPropertyValue('--pp-radius')).toBe('30px');
-    expect(fetchMock.mock.calls[0]![0]).toBe(`${server}/api/player/les`);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${server}/api/player/lesson`);
   });
-  it('laat opnieuw proberen na een fout', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Video niet gevonden.' }, { status: 404 }))
-      .mockResolvedValue(Response.json({ id: 'les', title: 'Les', private: false, config: { src: '/film.mp4' } }));
-    render(<RemotePlayer server={server} id="les" />);
-    expect((await screen.findByRole('alert')).textContent).toContain('Video niet gevonden.');
-    fireEvent.click(screen.getByRole('button', { name: 'Opnieuw proberen' }));
-    expect(await screen.findByRole('region', { name: 'Les' })).toBeTruthy();
+  it('lets viewers try again after an error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Video not found.' }, { status: 404 }))
+      .mockResolvedValue(Response.json({ id: 'lesson', title: 'Lesson', private: false, config: { src: '/movie.mp4' } }));
+    render(<RemotePlayer server={server} id="lesson" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Video not found.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('region', { name: 'Lesson' })).toBeTruthy();
   });
 });
 
 describe('VideoReport', () => {
-  it('noemt het punt waar de meeste kijkers afhaken', () => {
+  it('names the point where most viewers drop off', () => {
     const retention = Array.from({ length: 100 }, (_, index) => (index < 40 ? 10 : 4));
-    const { container } = render(<VideoReport stats={{ videoId: 'a', title: 'Les', views: 10, secondsWatched: 600, duration: 100, averagePercent: 64, retention }} />);
+    const { container } = render(<VideoReport stats={{ videoId: 'a', title: 'Lesson', views: 10, secondsWatched: 600, duration: 100, averagePercent: 64, retention }} />);
     expect(container.textContent).toMatch(/40|0:40/);
   });
 });

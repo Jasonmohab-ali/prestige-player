@@ -1,4 +1,4 @@
 import { createWorker } from './worker';
 
-// Afgeschermde video's blijven dicht totdat hier staat wie ze mag zien. Voorbeeld in docs/cloudflare.md.
+// Private videos stay closed until this says who may watch them. See docs/cloudflare.md for an example.
 export default createWorker();

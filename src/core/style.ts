@@ -25,13 +25,13 @@ function luminance(color: string): number | null {
   return parts ? 0.2126 * parts[0]! + 0.7152 * parts[1]! + 0.0722 * parts[2]! : null;
 }
 
-/** Kiest zwart of wit, afhankelijk van wat het best leesbaar is op de achtergrond. */
+/** Chooses black or white, whichever reads best on the background. */
 export function readableOn(background: string): string {
   const light = luminance(background);
   return light !== null && (light + 0.05) / 0.05 > 1.05 / (light + 0.05) ? '#000000' : '#ffffff';
 }
 
-/** Zet de stijl om naar CSS-variabelen. Wat niet is ingesteld, houdt de waarde uit styles.css. */
+/** Turns the style into CSS variables. Anything not set keeps its value from styles.css. */
 export function styleVariables(style: StyleConfig): Record<string, string> {
   const border = style.borderWidth > 0 ? `0 0 0 ${style.borderWidth}px ${style.borderColor}` : null;
   const frame = [border, SHADOWS[style.shadow]].filter(Boolean).join(', ');

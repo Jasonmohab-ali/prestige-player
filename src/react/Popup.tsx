@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { usePrestigeSettings } from './context';
+import { useLabels, usePrestigeSettings } from './context';
 import { CloseIcon, PlayIcon } from './icons';
 import { fill } from './labels';
 import { PrestigePlayer, type PrestigePlayerProps } from './PrestigePlayer';
 
 export interface PopupProps extends PrestigePlayerProps {
-  /** Tekst voor een gewone knop. */
+  /** Text for a regular button. */
   buttonText?: string;
-  /** Afbeelding als knop, met een startsymbool erover. */
+  /** Image as a button, with a start icon over it. */
   imageUrl?: string;
-  /** Eigen inhoud als knop. Zet hier geen links of knoppen in. */
+  /** Own content as a button. Do not put links or buttons in it. */
   children?: ReactNode;
 }
 
 export function Popup({ buttonText, imageUrl, children, ...player }: PopupProps) {
-  const { labels, media } = usePrestigeSettings();
+  const { media } = usePrestigeSettings();
+  const labels = useLabels(player.language);
   const [open, setOpen] = useState(false);
   const title = player.title ?? (player.mediaId ? media[player.mediaId]?.title : undefined) ?? '';
   const label = title ? fill(labels.playVideo, { title }) : labels.play;

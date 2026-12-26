@@ -21,9 +21,9 @@ export interface Provider {
   setMuted(muted: boolean): void;
   setRate(rate: number): void;
   setQuality(id: number): void;
-  /** Kiest een ondertiteling die in de video zelf zit. De tekst komt binnen via onCueText. */
+  /** Chooses a caption track inside the video itself. The text arrives through onCueText. */
   setNativeCaption(id: string | null): void;
-  /** Alleen bij eigen video's; YouTube, Vimeo en Loom geven dit element niet prijs. */
+  /** Only for your own videos; YouTube, Vimeo and Loom do not expose this element. */
   readonly video: HTMLVideoElement | null;
   destroy(): void;
 }

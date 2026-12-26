@@ -1,6 +1,6 @@
 import type { Viewer } from './types';
 
-/** Vult {email}, {name}, {id}, {date} en {domain} in. Onbekende gegevens vallen weg. */
+/** Fills in {email}, {name}, {id}, {date} and {domain}. Unknown details are left out. */
 export function fillTemplate(template: string, viewer: Viewer | undefined, now = new Date()): string {
   const values: Record<string, string | undefined> = {
     email: viewer?.email,

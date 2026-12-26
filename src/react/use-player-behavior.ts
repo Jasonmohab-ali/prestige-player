@@ -3,7 +3,7 @@ import type { PlayerController } from '../core/controller';
 
 const HIDE_DELAY = 2000;
 
-/** Pauzeert als het tabblad of de speler uit beeld is, en gaat verder zodra de kijker terug is. */
+/** Pauses when the tab or the player is out of view, and continues once the viewer is back. */
 export function useFocusMode(controller: PlayerController, slot: RefObject<HTMLElement | null>, enabled: boolean, ignoreScroll: boolean) {
   useEffect(() => {
     const element = slot.current;
@@ -33,7 +33,7 @@ export function useFocusMode(controller: PlayerController, slot: RefObject<HTMLE
   }, [controller, slot, enabled, ignoreScroll]);
 }
 
-/** Zet de speler in de hoek zodra hij tijdens het afspelen uit beeld scrolt. */
+/** Puts the player in the corner once it scrolls out of view while playing. */
 export function useSticky(controller: PlayerController, slot: RefObject<HTMLElement | null>, enabled: boolean) {
   const [sticky, setSticky] = useState(false);
   const dismissed = useRef(false);
@@ -74,7 +74,7 @@ interface WebkitVideo extends HTMLVideoElement {
   webkitEnterFullscreen?: () => void;
 }
 
-/** Volledig scherm via de browser, op iPhone via het videoelement en anders over de hele pagina. */
+/** Fullscreen through the browser, on iPhone through the video element and otherwise across the whole page. */
 export function useFullscreen(controller: PlayerController, root: RefObject<HTMLElement | null>) {
   const [mode, setMode] = useState<'off' | 'native' | 'page'>('off');
   useEffect(() => {
@@ -102,7 +102,7 @@ export function useFullscreen(controller: PlayerController, root: RefObject<HTML
     else if (root.current?.requestFullscreen) root.current.requestFullscreen().catch(() => setMode('page'));
     else {
       const video = controller.video as WebkitVideo | null;
-      // Het volledige scherm van de iPhone zelf toont geen watermerk.
+      // The iPhone's own fullscreen shows no watermark.
       if (video?.webkitEnterFullscreen && !controller.getState().mark) video.webkitEnterFullscreen();
       else setMode('page');
     }
@@ -110,7 +110,7 @@ export function useFullscreen(controller: PlayerController, root: RefObject<HTML
   return { mode, toggle };
 }
 
-/** Geeft aan of de knoppen verborgen mogen zijn: na twee seconden zonder beweging tijdens het afspelen. */
+/** Tells whether the buttons may be hidden: after two seconds without movement during playback. */
 export function useIdle(enabled: boolean) {
   const [idle, setIdle] = useState(false);
   const timer = useRef<number | undefined>(undefined);

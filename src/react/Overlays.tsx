@@ -10,7 +10,7 @@ export const EMAIL_INTERRUPT = 'email';
 export const CTA_INTERRUPT = 'cta';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** Laat alleen gewone links door, dus geen javascript:-adressen uit een database. */
+/** Only lets regular links through, so no javascript: addresses from a database. */
 export function safeHref(link: string | undefined): string | undefined {
   return link && /^(https?:|mailto:|tel:|\/|#|\.)/i.test(link.trim()) ? link.trim() : undefined;
 }
@@ -47,9 +47,10 @@ export function EmailCapture({ onEmail }: { onEmail: ((email: string, videoId: s
     setStatus('sending');
     setError(null);
     try {
-      if (!onEmail) throw new Error('Stel onEmail in om e-mailadressen te ontvangen.');
+      if (!onEmail) throw new Error('Set onEmail to receive email addresses.');
       await onEmail(email, controller.videoId);
       rememberEmailGiven();
+      controller.identify(email);
       controller.emit('email', email);
       controller.resolveInterrupt(EMAIL_INTERRUPT);
     } catch (cause) {
@@ -123,11 +124,11 @@ export function ActionBar() {
   );
 }
 
-/** Een verplicht watermerk blijft leesbaar, ook als de stijl het bijna doorzichtig maakt. */
+/** A mandatory watermark stays readable, even if the style makes it almost transparent. */
 const MIN_MARK_OPACITY = 40;
 const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
 
-/** Stopt de video zodra iemand een verplicht watermerk verwijdert of onzichtbaar maakt. */
+/** Stops the video as soon as someone removes or hides a mandatory watermark. */
 function useGuardedMark(element: RefObject<HTMLDivElement | null>, mark: string | null) {
   const { controller, labels } = usePlayer();
   useEffect(() => {

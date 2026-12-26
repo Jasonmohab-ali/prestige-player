@@ -2,14 +2,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 interface MenuProps {
   label: string;
-  /** Tekst of pictogram op de knop. */
+  /** Text or icon on the button. */
   icon: ReactNode;
   pressed?: boolean;
   wide?: boolean;
   children: (close: () => void) => ReactNode;
 }
 
-/** Knop met uitklapvenster. Sluit met Escape, een klik ernaast of een keuze. */
+/** Button with a panel. Closes on Escape, a click outside or a choice. */
 export function Menu({ label, icon, pressed, wide, children }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

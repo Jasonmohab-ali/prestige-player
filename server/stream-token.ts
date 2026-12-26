@@ -1,21 +1,21 @@
 export interface StreamKey {
-  /** "id" uit het antwoord van POST /accounts/{account}/stream/keys. */
+  /** "id" from the response to POST /accounts/{account}/stream/keys. */
   id: string;
-  /** "jwk" uit hetzelfde antwoord, ongewijzigd (base64). */
+  /** "jwk" from the same response, unchanged (base64). */
   jwk: string;
 }
 
 export interface TokenOptions {
-  /** Geldigheid in seconden. Standaard een uur. */
+  /** Validity in seconds. One hour by default. */
   expiresIn?: number;
-  /** Landcodes waar de video mag spelen. Leeg betekent overal. */
+  /** Country codes where the video may play. Empty means everywhere. */
   countries?: string[];
 }
 
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 
-/** Ondertekent een kijktoken voor Cloudflare Stream. Draai dit alleen op de server. */
+/** Signs a viewing token for Cloudflare Stream. Run this only on the server. */
 export async function signStreamToken(videoId: string, key: StreamKey, options: TokenOptions = {}): Promise<string> {
   const encoder = new TextEncoder();
   const encode = (value: unknown) => base64Url(encoder.encode(JSON.stringify(value)));

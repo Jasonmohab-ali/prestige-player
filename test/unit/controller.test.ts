@@ -36,7 +36,7 @@ const watch = (from: number, to: number) => {
 };
 
 describe('PlayerController', () => {
-  it('stopt voor het e-mailformulier en speelt daarna verder', async () => {
+  it('stops for the email form and then continues', async () => {
     const { controller } = await start({ interrupts: [{ id: 'email', at: 20, repeats: false }] });
     void controller.play();
     send({ playing: true });
@@ -51,7 +51,7 @@ describe('PlayerController', () => {
     expect(provider.play).toHaveBeenCalledTimes(2);
   });
 
-  it('laat het formulier niet omzeilen door vooruit te spoelen', async () => {
+  it('does not let viewers bypass the form by seeking ahead', async () => {
     const { controller } = await start({ interrupts: [{ id: 'email', at: 20, repeats: false }] });
     void controller.play();
     send({ playing: true });
@@ -59,7 +59,7 @@ describe('PlayerController', () => {
     expect(controller.getState().interrupt).toBe('email');
   });
 
-  it('toont het aanbod pas aan het echte einde, en opnieuw na nog eens kijken', async () => {
+  it('shows the offer only at the real end, and again after rewatching', async () => {
     const { controller, types } = await start({ interrupts: [{ id: 'cta', at: 100, repeats: true }] });
     void controller.play();
     send({ playing: true });
@@ -74,7 +74,7 @@ describe('PlayerController', () => {
     expect(controller.getState().interrupt).toBe('cta');
   });
 
-  it('meldt elke tien procent één keer', async () => {
+  it('reports every ten percent once', async () => {
     const { controller, events } = await start();
     void controller.play();
     send({ playing: true });
@@ -84,7 +84,7 @@ describe('PlayerController', () => {
     expect(events.filter((event) => event.type === 'milestone').map((event) => event.detail)).toEqual(['10', '20', '30']);
   });
 
-  it('onthoudt de positie en gaat daar verder', async () => {
+  it('remembers the position and resumes there', async () => {
     const first = await start({ savePosition: true });
     void first.controller.play();
     send({ playing: true });
@@ -94,23 +94,23 @@ describe('PlayerController', () => {
     expect(vi.mocked(providers.file).mock.lastCall?.[1].startAt).toBe(42);
   });
 
-  it('stuurt bij het weggaan een kijkrapport', async () => {
-    const { controller, reports } = await start({ title: 'Les' });
+  it('sends a view report when leaving', async () => {
+    const { controller, reports } = await start({ title: 'Lesson' });
     void controller.play();
     send({ playing: true });
     watch(0, 10);
     controller.detach();
     expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({ title: 'Les', duration: 100, secondsWatched: 10, percentReached: 10 });
+    expect(reports[0]).toMatchObject({ title: 'Lesson', duration: 100, secondsWatched: 10, percentReached: 10 });
     expect(provider.destroy).toHaveBeenCalled();
   });
 
-  it('meldt een fout bij het laden en kan opnieuw proberen', async () => {
-    vi.mocked(providers.file).mockRejectedValueOnce(new Error('Video niet gevonden'));
+  it('reports a loading error and can try again', async () => {
+    vi.mocked(providers.file).mockRejectedValueOnce(new Error('Video not found'));
     const controller = new PlayerController({ source: { type: 'file', id: '/weg.mp4' } });
     controller.attach(document.createElement('div'));
     await controller.load();
-    expect(controller.getState().error).toBe('Video niet gevonden');
+    expect(controller.getState().error).toBe('Video not found');
     controller.retry();
     await controller.load();
     expect(controller.getState().error).toBeNull();

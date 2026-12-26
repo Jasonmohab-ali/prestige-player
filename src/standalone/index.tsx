@@ -6,6 +6,7 @@ import { Playlist, type PlaylistProps } from '../react/Playlist';
 import { Popup, type PopupProps } from '../react/Popup';
 import { PrestigePlayer, type PrestigePlayerProps } from '../react/PrestigePlayer';
 import { RemotePlayer, type RemotePlayerProps } from '../react/RemotePlayer';
+import { RemotePlaylist, type RemotePlaylistProps } from '../react/RemotePlaylist';
 import { VideoReport } from '../react/VideoReport';
 import styles from '../styles.css?inline';
 
@@ -16,13 +17,13 @@ function addStyles(): void {
   const element = document.createElement('style');
   element.id = 'prestige-player-styles';
   element.textContent = styles;
-  // Vooraan, zodat eigen stijlen van de pagina voorrang houden.
+  // At the front, so the page's own styles keep priority.
   document.head.prepend(element);
 }
 
 function render<P extends object>(target: Element | string, component: ComponentType<P>, props: P): () => void {
   const element = typeof target === 'string' ? document.querySelector(target) : target;
-  if (!element) throw new Error(`Geen element gevonden voor ${String(target)}`);
+  if (!element) throw new Error(`No element found for ${String(target)}`);
   addStyles();
   const root = roots.get(element) ?? createRoot(element);
   roots.set(element, root);
@@ -36,16 +37,18 @@ function render<P extends object>(target: Element | string, component: Component
 export const mount = (target: Element | string, props: PrestigePlayerProps) => render(target, PrestigePlayer, props);
 export const mountRemote = (target: Element | string, props: RemotePlayerProps) => render(target, RemotePlayer, props);
 export const mountPlaylist = (target: Element | string, props: PlaylistProps) => render(target, Playlist, props);
+export const mountRemotePlaylist = (target: Element | string, props: RemotePlaylistProps) => render(target, RemotePlaylist, props);
 export const mountPopup = (target: Element | string, props: Omit<PopupProps, 'children'>) => render(target, Popup, props);
 export const mountReport = (target: Element | string, props: Parameters<typeof VideoReport>[0]) => render(target, VideoReport, props);
 export { findPlayer, googleAnalytics, reportTo };
 
 /**
- * Leest <prestige-player src="..." preset="course" autoplay>. Uitgebreide instellingen mogen als JSON in "config".
- * <prestige-player media="les-1"> haalt de video uit het beheer op de server waar dit bestand vandaan komt.
+ * Reads <prestige-player src="..." preset="course" autoplay>. Detailed settings may be JSON in "config".
+ * <prestige-player media="lesson-1"> fetches the video from the admin on the server this file comes from.
+ * <prestige-player playlist="course"> does the same for a whole playlist.
  */
 class PrestigePlayerElement extends HTMLElement {
-  static observedAttributes = ['media', 'server', 'src', 'title', 'poster', 'preset', 'aspect-ratio', 'config'];
+  static observedAttributes = ['media', 'playlist', 'server', 'src', 'title', 'poster', 'preset', 'aspect-ratio', 'config'];
   private stop: (() => void) | null = null;
 
   connectedCallback() {
@@ -71,19 +74,21 @@ class PrestigePlayerElement extends HTMLElement {
     const preset = text('preset');
     const aspectRatio = text('aspect-ratio');
     const media = text('media');
+    const playlist = text('playlist');
+    const server = text('server') ?? new URL(import.meta.url).origin;
     const props: PrestigePlayerProps = {
       ...(config && (JSON.parse(config) as PrestigePlayerProps)),
       ...(src && { src }), ...(title && { title }), ...(poster && { poster }), ...(preset && { preset }), ...(aspectRatio && { aspectRatio }),
       ...(this.hasAttribute('autoplay') && { autoplay: true }),
       ...(this.hasAttribute('muted-preview') && { mutedPreview: true }),
     };
-    this.stop = media ? mountRemote(this, { ...props, id: media, server: text('server') ?? new URL(import.meta.url).origin }) : mount(this, props);
+    this.stop = playlist ? mountRemotePlaylist(this, { id: playlist, server }) : media ? mountRemote(this, { ...props, id: media, server }) : mount(this, props);
   }
 }
 
 if (!customElements.get('prestige-player')) customElements.define('prestige-player', PrestigePlayerElement);
 
-// Tijdlinks in gewone HTML: <a href="#" data-prestige-seek="1:20">1:20</a>
+// Timestamps in plain HTML: <a href="#" data-prestige-seek="1:20">1:20</a>
 document.addEventListener('click', (event) => {
   const link = (event.target as Element | null)?.closest<HTMLElement>('[data-prestige-seek]');
   if (!link) return;

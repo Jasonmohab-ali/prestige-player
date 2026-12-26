@@ -10,10 +10,10 @@ const load = async (signal: AbortSignal) => {
   return { media, canLock: settings.connections.stream };
 };
 
-/** Wat open staat en op slot kan eerst, dan wat niet op slot kan, dan wat al op slot zit. */
+/** Unlocked videos that can be locked come first, then those that cannot, then the locked ones. */
 const urgency = (media: Media) => (media.protected ? 2 : parseSource(media.config.src).type === 'cloudflare' ? 0 : 1);
 
-/** Overzicht van wat er wel en niet op slot zit, en het opzoeken van een kijkcode uit een gelekte opname. */
+/** Shows which videos are locked, and looks up a viewer code from a leaked recording. */
 export function Security() {
   const { data, error, reload, set } = useLoad(load);
   const [busy, setBusy] = useState<string | null>(null);
@@ -32,14 +32,14 @@ export function Security() {
   };
   return (
     <main className="page">
-      <h1>Beveiliging</h1>
+      <h1>Security</h1>
       <FindCode example={data?.media.find((item) => item.protected)} />
-      <section aria-labelledby="sloten">
-        <h2 id="sloten">Welke video's op slot zitten</h2>
+      <section aria-labelledby="locks">
+        <h2 id="locks">Which videos are locked</h2>
         {failed && <Notice>{failed}</Notice>}
-        {!data ? <Pending error={error} onRetry={reload} /> : data.media.length === 0 ? <p>Je hebt nog geen video's.</p> : (
+        {!data ? <Pending error={error} onRetry={reload} /> : data.media.length === 0 ? <p>You have no videos yet.</p> : (
           <>
-            {!data.canLock && <Notice tone="info">Het kopieerslot werkt pas als de koppeling met Cloudflare Stream aanstaat. In de handleiding staat hoe.</Notice>}
+            {!data.canLock && <Notice tone="info">The copy lock needs a connection to Cloudflare Stream. The guide explains how to set it up.</Notice>}
             <ul className="locks">
               {[...data.media].sort((a, b) => urgency(a) - urgency(b)).map((media) => {
                 const { type } = parseSource(media.config.src);
@@ -48,10 +48,10 @@ export function Security() {
                     <Thumb config={playable(media)} />
                     <a href={`#/videos/${media.id}`}>{media.title}</a>
                     {media.protected
-                      ? <span className="locked"><Icon name="beveiliging" />{media.private ? 'Op slot, alleen voor leden' : 'Op slot'}</span>
+                      ? <span className="locked"><Icon name="security" />{media.private ? 'Locked, members only' : 'Locked'}</span>
                       : type === 'cloudflare'
-                        ? <><span className="unlocked"><Icon name="open" />Te downloaden</span>{data.canLock && <button type="button" disabled={busy !== null} aria-label={`${media.title} op slot zetten`} onClick={() => void lock(media)}>{busy === media.id ? 'Bezig' : 'Op slot zetten'}</button>}</>
-                        : <span className="unlocked"><Icon name="open" />Te downloaden, kan niet op slot via {SERVICES[type]}</span>}
+                        ? <><span className="unlocked"><Icon name="open" />Can be downloaded</span>{data.canLock && <button type="button" disabled={busy !== null} aria-label={`Lock ${media.title}`} onClick={() => void lock(media)}>{busy === media.id ? 'Working' : 'Lock'}</button>}</>
+                        : <span className="unlocked"><Icon name="open" />Can be downloaded, cannot be locked on {SERVICES[type]}</span>}
                   </li>
                 );
               })}
@@ -59,15 +59,15 @@ export function Security() {
           </>
         )}
       </section>
-      <section aria-labelledby="grens" className="limits">
-        <h2 id="grens">Wat het kopieerslot doet</h2>
+      <section aria-labelledby="limits" className="limits">
+        <h2 id="limits">What the copy lock does</h2>
         <div>
-          <h3>Dit houdt het tegen</h3>
-          <ul><li>Rechtsklikken en opslaan</li><li>De videolink uit de ontwikkelaarstools halen</li><li>Download-extensies die zoeken naar een videobestand of stream</li><li>De link doorsturen, als de video alleen voor leden is</li><li>Het watermerk weghalen: de video stopt dan</li></ul>
+          <h3>What it stops</h3>
+          <ul><li>Right-click and save</li><li>Copying the video link from the developer tools</li><li>Download extensions that look for a video file or stream</li><li>Passing the link on, if the video is for members only</li><li>Removing the watermark: the video then stops</li></ul>
         </div>
         <div>
-          <h3>Dit houdt het niet tegen</h3>
-          <ul><li>Het scherm opnemen of filmen. Het watermerk laat dan wel zien wie het was.</li><li>Speciale software die het beeld uit de speler zelf aftapt. Daartegen helpt alleen betaalde DRM.</li></ul>
+          <h3>What it does not stop</h3>
+          <ul><li>Recording or filming the screen. The watermark does show who it was.</li><li>Special software that captures the picture from the player itself. Only paid DRM helps against that.</li></ul>
         </div>
       </section>
     </main>
@@ -92,20 +92,20 @@ function FindCode({ example }: { example: Media | undefined }) {
     setBusy(false);
   };
   return (
-    <section className="find-code" aria-labelledby="lek">
+    <section className="find-code" aria-labelledby="leak">
       <div>
-        <h2 id="lek">Video gelekt? Zoek op wie er keek</h2>
-        <p>In elke beveiligde video staat een code van zes tekens. Vul hem in zoals hij in de opname te zien is.</p>
+        <h2 id="leak">Video leaked? Find out who watched it</h2>
+        <p>Every protected video shows a six-character code. Enter it as you see it in the recording.</p>
         <form onSubmit={(event) => void submit(event)}>
-          <span className="code"><input aria-label="Kijkcode" placeholder="K7PQ2M" value={code} onChange={(event) => setCode(event.currentTarget.value.toUpperCase())} required maxLength={6} autoComplete="off" spellCheck={false} /></span>
-          <button type="submit" className="primary" disabled={busy}>Opzoeken</button>
+          <span className="code"><input aria-label="Viewer code" placeholder="K7PQ2M" value={code} onChange={(event) => setCode(event.currentTarget.value.toUpperCase())} required maxLength={6} autoComplete="off" spellCheck={false} /></span>
+          <button type="submit" className="primary" disabled={busy}>Look up</button>
         </form>
         {error && <Notice>{error}</Notice>}
-        {found && <p className="found" role="status"><strong>{found.viewer ?? 'Een kijker zonder account'}</strong> opende "{found.title ?? 'een verwijderde video'}" op {when(found.created_at)}.</p>}
+        {found && <p className="found" role="status"><strong>{found.viewer ?? 'A viewer without an account'}</strong> opened "{found.title ?? 'a deleted video'}" on {when(found.created_at)}.</p>}
       </div>
       <figure>
         {example ? <Thumb config={playable(example)}><b>{code || 'K7PQ2M'}</b></Thumb> : <span className="thumb"><b>{code || 'K7PQ2M'}</b></span>}
-        <figcaption>Zo staat de code in beeld.</figcaption>
+        <figcaption>This is how the code appears.</figcaption>
       </figure>
     </section>
   );

@@ -11,7 +11,7 @@ import { chapterAt, Progress, type ResolvedChapter } from './Progress';
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
-/** optional: de knop verdwijnt als de speler smal is. */
+/** optional: the button disappears when the player is narrow. */
 function Button({ label, onClick, children, optional }: { label: string; onClick: () => void; children: ReactNode; optional?: boolean }) {
   return <button type="button" className="pp-button" data-optional={optional || undefined} aria-label={label} title={label} onClick={onClick}>{children}</button>;
 }

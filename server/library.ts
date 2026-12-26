@@ -1,5 +1,6 @@
-import { parseSource } from '../src/core/source';
-import type { MediaItem, PresetInput } from '../src/core/types';
+import { parseSource, storedAudioId } from '../src/core/source';
+import type { Language, MediaItem, PresetInput } from '../src/core/types';
+import { dropUnusedAudio } from './audio';
 import { HttpError, json, readJson } from './http';
 import type { Env } from './types';
 
@@ -25,10 +26,14 @@ interface StyleRow {
 }
 
 export interface Settings {
-  /** Websites die de speler mogen gebruiken, naast ALLOWED_ORIGINS. */
+  /** Websites allowed to use the player, besides ALLOWED_ORIGINS. */
   sites: string[];
-  /** Stijl voor video's zonder eigen keuze. */
+  /** Style for videos without their own choice. */
   defaultStyle: string | null;
+  /** Language of the buttons and messages for viewers. */
+  language: Language;
+  /** Keeps what each recognized viewer watched. Off until you turn it on, because this is personal data. */
+  trackViewers: boolean;
 }
 
 export const findMedia = (env: Env, id: string) => env.DB.prepare('SELECT * FROM media WHERE id = ?1').bind(id).first<MediaRow>();
@@ -43,48 +48,63 @@ export async function listMedia(env: Env) {
   return results.map(present);
 }
 
-/** Vervangt de naam van een stijl door de stijl zelf, zodat de speler niets hoeft op te zoeken. */
+/** Replaces a style's name with the style itself, so the player has nothing to look up. */
 export async function resolveMedia(env: Env, row: MediaRow, origin: string) {
   const media = present(row);
-  if (media.protected) media.config = { ...media.config, src: `${origin}/api/play/${row.id}`, poster: media.config.poster || `${origin}/poster/${row.id}` };
-  const chosen = media.config.preset ?? (await readSettings(env)).defaultStyle ?? undefined;
+  const settings = await readSettings(env);
+  media.config = { language: settings.language, ...media.config };
+  if (media.protected) {
+    const audio = storedAudioId(media.config.src) !== null;
+    const poster = media.config.poster || (audio ? undefined : `${origin}/poster/${row.id}`);
+    media.config = { ...media.config, src: `${origin}/api/play/${row.id}`, ...(poster && { poster }), ...(audio && { audio }) };
+  }
+  const chosen = media.config.preset ?? settings.defaultStyle ?? undefined;
   if (typeof chosen !== 'string') return media;
   const style = await env.DB.prepare('SELECT * FROM styles WHERE id = ?1').bind(chosen).first<StyleRow>();
   return { ...media, config: { ...media.config, preset: style ? presentStyle(style).config : chosen } };
 }
 
-function checkSlug(id: string): void {
-  if (!SLUG.test(id)) throw new HttpError(400, 'Gebruik in het adres alleen kleine letters, cijfers en streepjes.');
+export function checkSlug(id: string): void {
+  if (!SLUG.test(id)) throw new HttpError(400, 'Use only lowercase letters, digits and hyphens in the address.');
 }
 
 export async function saveMedia(request: Request, env: Env, id: string): Promise<Response> {
   checkSlug(id);
   const body = await readJson(request);
   const config = body.config as Partial<MediaItem> | undefined;
-  if (typeof body.title !== 'string' || !body.title.trim() || !config?.src) throw new HttpError(400, 'Titel en config.src zijn verplicht.');
+  if (typeof body.title !== 'string' || !body.title.trim() || !config?.src) throw new HttpError(400, 'Title and config.src are required.');
   let source;
   try {
     source = parseSource(config.src);
   } catch (error) {
-    throw new HttpError(400, error instanceof Error ? error.message : 'Ongeldige videolink.');
+    throw new HttpError(400, error instanceof Error ? error.message : 'Invalid video link.');
   }
   const isPrivate = body.private === true;
-  // Alleen voor leden zonder slot zou schijnveiligheid zijn: één lid kan dan de link doorgeven.
-  const isProtected = isPrivate || body.protected === true;
-  if (isProtected && source.type !== 'cloudflare') throw new HttpError(400, "Het kopieerslot werkt alleen bij Cloudflare-video's.");
-  if (isProtected && !env.STREAM) throw new HttpError(501, 'Zet eerst de koppeling met Cloudflare Stream aan. Zonder die koppeling blijft de gewone link open.');
+  const ownAudio = storedAudioId(config.src) !== null;
+  // Members only without a lock would be false security: one member could pass on the link. Uploaded audio has no open link at all.
+  const isProtected = isPrivate || ownAudio || body.protected === true;
+  if (isProtected && source.type !== 'cloudflare' && !ownAudio) throw new HttpError(400, 'The copy lock only works with videos on Cloudflare and with uploaded audio.');
+  if (isProtected && !ownAudio && !env.STREAM) throw new HttpError(501, 'Connect Cloudflare Stream first. Without that connection the regular link stays open.');
   const wasProtected = (await findMedia(env, id))?.protected === 1;
-  // Zonder deze stap blijft de video met de gewone Cloudflare-link te bekijken. Ook bij een bestaande video, want de link kan gewijzigd zijn.
+  // Without this step the video can still be watched with the regular Cloudflare link. Also for an existing video, because the link may have changed.
   if ((isProtected || wasProtected) && source.type === 'cloudflare' && env.STREAM) {
     await env.STREAM.video(source.id).update({ requireSignedURLs: isProtected }).catch((error: unknown) => {
       console.error(error);
-      throw new HttpError(502, 'Cloudflare kon de afscherming van deze video niet wijzigen. Staat de video in dit account?');
+      throw new HttpError(502, 'Cloudflare could not change the protection of this video. Is the video in this account?');
     });
   }
   await env.DB.prepare(`INSERT INTO media (id, title, config, private, published, protected) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
     ON CONFLICT (id) DO UPDATE SET title = ?2, config = ?3, private = ?4, published = ?5, protected = ?6, updated_at = datetime('now')`)
     .bind(id, body.title.trim(), JSON.stringify(config), isPrivate ? 1 : 0, body.published === true ? 1 : 0, isProtected ? 1 : 0).run();
   return json(present((await findMedia(env, id))!));
+}
+
+export async function deleteMedia(env: Env, id: string): Promise<Response> {
+  const row = await findMedia(env, id);
+  await env.DB.prepare('DELETE FROM media WHERE id = ?1').bind(id).run();
+  const audio = row && storedAudioId(present(row).config.src);
+  if (audio) await dropUnusedAudio(env, audio);
+  return new Response(null, { status: 204 });
 }
 
 export async function listStyles(env: Env): Promise<Response> {
@@ -95,7 +115,7 @@ export async function listStyles(env: Env): Promise<Response> {
 export async function saveStyle(request: Request, env: Env, id: string): Promise<Response> {
   checkSlug(id);
   const { name, config } = await readJson(request);
-  if (typeof name !== 'string' || !name.trim() || typeof config !== 'object' || config === null) throw new HttpError(400, 'Naam en config zijn verplicht.');
+  if (typeof name !== 'string' || !name.trim() || typeof config !== 'object' || config === null) throw new HttpError(400, 'Name and config are required.');
   await env.DB.prepare(`INSERT INTO styles (id, name, config) VALUES (?1, ?2, ?3)
     ON CONFLICT (id) DO UPDATE SET name = ?2, config = ?3, updated_at = datetime('now')`).bind(id, name.trim(), JSON.stringify(config)).run();
   return json(presentStyle((await env.DB.prepare('SELECT * FROM styles WHERE id = ?1').bind(id).first<StyleRow>())!));
@@ -103,7 +123,7 @@ export async function saveStyle(request: Request, env: Env, id: string): Promise
 
 export async function deleteStyle(env: Env, id: string): Promise<Response> {
   const used = (await listMedia(env)).filter((media) => media.config.preset === id);
-  if (used.length > 0) throw new HttpError(409, `Deze stijl is nog in gebruik bij: ${used.map((media) => media.title).join(', ')}.`);
+  if (used.length > 0) throw new HttpError(409, `This style is still in use by: ${used.map((media) => media.title).join(', ')}.`);
   await env.DB.prepare('DELETE FROM styles WHERE id = ?1').bind(id).run();
   const settings = await readSettings(env);
   if (settings.defaultStyle === id) await storeSettings(env, { ...settings, defaultStyle: null });
@@ -113,7 +133,10 @@ export async function deleteStyle(env: Env, id: string): Promise<Response> {
 export async function readSettings(env: Env): Promise<Settings> {
   const { results } = await env.DB.prepare('SELECT name, value FROM settings').all<{ name: string; value: string }>();
   const values = new Map(results.map((row) => [row.name, JSON.parse(row.value) as unknown]));
-  return { sites: (values.get('sites') as string[] | undefined) ?? [], defaultStyle: (values.get('defaultStyle') as string | null | undefined) ?? null };
+  return {
+    sites: (values.get('sites') as string[] | undefined) ?? [], defaultStyle: (values.get('defaultStyle') as string | null | undefined) ?? null,
+    language: values.get('language') === 'nl' ? 'nl' : 'en', trackViewers: values.get('trackViewers') === true,
+  };
 }
 
 async function storeSettings(env: Env, settings: Settings): Promise<void> {
@@ -123,28 +146,28 @@ async function storeSettings(env: Env, settings: Settings): Promise<void> {
 }
 
 export async function describeSettings(env: Env): Promise<Response> {
-  return json({ ...(await readSettings(env)), connections: { stream: Boolean(env.STREAM), emailWebhook: Boolean(env.EMAIL_WEBHOOK) } });
+  return json({ ...(await readSettings(env)), connections: { stream: Boolean(env.STREAM), audio: Boolean(env.AUDIO), webhook: Boolean(env.WEBHOOK_URL) } });
 }
 
 export async function saveSettings(request: Request, env: Env): Promise<Response> {
-  const { sites, defaultStyle } = await readJson(request);
-  if (!Array.isArray(sites) || (defaultStyle !== null && typeof defaultStyle !== 'string')) throw new HttpError(400, 'Onvolledige instellingen.');
+  const { sites, defaultStyle, language, trackViewers } = await readJson(request);
+  if (!Array.isArray(sites) || (defaultStyle !== null && typeof defaultStyle !== 'string')) throw new HttpError(400, 'Incomplete settings.');
   const origins = sites.map((site: unknown) => {
     const url = typeof site === 'string' ? URL.parse(/^https?:\/\//.test(site.trim()) ? site.trim() : `https://${site.trim()}`) : null;
-    if (!url?.hostname.match(/\.|^localhost$/)) throw new HttpError(400, `"${String(site)}" is geen geldig webadres.`);
+    if (!url?.hostname.match(/\.|^localhost$/)) throw new HttpError(400, `"${String(site)}" is not a valid web address.`);
     return url.origin;
   });
-  await storeSettings(env, { sites: [...new Set(origins)], defaultStyle });
+  await storeSettings(env, { sites: [...new Set(origins)], defaultStyle, language: language === 'nl' ? 'nl' : 'en', trackViewers: trackViewers === true });
   return describeSettings(env);
 }
 
-/** Bewaart een logo, beeld of ondertitelbestand. Hetzelfde bestand krijgt altijd hetzelfde adres. */
+/** Stores a logo, image or caption file. The same file always gets the same address. */
 export async function saveFile(request: Request, env: Env): Promise<Response> {
   const type = request.headers.get('Content-Type')?.split(';')[0]?.trim() ?? '';
-  if (!FILE_TYPES.includes(type)) throw new HttpError(415, 'Kies een png, jpg, webp, gif, avif, svg of vtt.');
+  if (!FILE_TYPES.includes(type)) throw new HttpError(415, 'Choose a png, jpg, webp, gif, avif, svg or vtt.');
   const data = await request.arrayBuffer();
-  if (data.byteLength === 0) throw new HttpError(400, 'Dit bestand is leeg.');
-  if (data.byteLength > MAX_FILE) throw new HttpError(413, 'Dit bestand is groter dan 1 MB. Maak het kleiner en probeer het opnieuw.');
+  if (data.byteLength === 0) throw new HttpError(400, 'This file is empty.');
+  if (data.byteLength > MAX_FILE) throw new HttpError(413, 'This file is larger than 1 MB. Make it smaller and try again.');
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
   const id = [...hash.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   await env.DB.prepare('INSERT INTO files (id, type, data) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING').bind(id, type, data).run();
@@ -153,11 +176,11 @@ export async function saveFile(request: Request, env: Env): Promise<Response> {
 
 export async function readFile(env: Env, id: string): Promise<Response> {
   const row = await env.DB.prepare('SELECT type, data FROM files WHERE id = ?1').bind(id).first<{ type: string; data: number[] | ArrayBuffer }>();
-  if (!row) throw new HttpError(404, 'Bestand niet gevonden.');
+  if (!row) throw new HttpError(404, 'File not found.');
   return new Response(new Uint8Array(row.data), {
     headers: {
       'Content-Type': row.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff',
-      // Een svg kan scripts bevatten; los geopend mag hij niets uitvoeren.
+      // An svg can contain scripts; opened on its own it may not run anything.
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });
@@ -173,18 +196,18 @@ export async function listStream(env: Env): Promise<Response> {
   })));
 }
 
-/** Geeft een eenmalig adres waar de browser een video rechtstreeks naar Cloudflare stuurt. */
+/** Returns a one-time address where the browser sends a video straight to Cloudflare. */
 export async function createUpload(request: Request, env: Env): Promise<Response> {
   const { name, seconds } = await readJson(request);
-  if (typeof seconds !== 'number' || !(seconds > 0) || seconds > MAX_SECONDS) throw new HttpError(400, 'Een video mag maximaal 6 uur duren.');
-  // Iets ruimer, omdat browsers de lengte afronden.
+  if (typeof seconds !== 'number' || !(seconds > 0) || seconds > MAX_SECONDS) throw new HttpError(400, 'A video can be at most 6 hours long.');
+  // Slightly wider, because browsers round the length.
   const upload = await requireStream(env).createDirectUpload({
-    // Vanaf de eerste seconde dicht, dus ook voordat de video hier is toegevoegd.
+    // Closed from the first second, so also before the video is added here.
     maxDurationSeconds: Math.ceil(seconds) + 5, requireSignedURLs: true, meta: { name: String(name ?? 'Video').slice(0, 200) } });
   return json({ id: upload.id, uploadURL: upload.uploadURL });
 }
 
 export function requireStream(env: Env): NonNullable<Env['STREAM']> {
-  if (!env.STREAM) throw new HttpError(501, 'De koppeling STREAM ontbreekt in wrangler.jsonc.');
+  if (!env.STREAM) throw new HttpError(501, 'The STREAM binding is missing from wrangler.jsonc.');
   return env.STREAM;
 }

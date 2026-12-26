@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import type { Language } from '../src';
 import { api, messageOf, useLoad, type SavedStyle, type Settings } from './api';
 import { useUnsavedGuard } from './route';
-import { Pending, SaveBar, Text } from './ui';
+import { Choice, Pending, SaveBar, Text, Toggle } from './ui';
 
 const load = async (signal: AbortSignal) => {
   const [settings, styles] = await Promise.all([api.settings(signal), api.styles(signal)]);
@@ -10,22 +11,24 @@ const load = async (signal: AbortSignal) => {
 
 export function SettingsPage() {
   const { data, error, reload } = useLoad(load);
-  return <main className="page narrow"><h1>Instellingen</h1>{data ? <Form {...data} /> : <Pending error={error} onRetry={reload} />}</main>;
+  return <main className="page narrow"><h1>Settings</h1>{data ? <Form {...data} /> : <Pending error={error} onRetry={reload} />}</main>;
 }
 
 function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }) {
   const [saved, setSaved] = useState(settings);
   const [sites, setSites] = useState(settings.sites.join('\n'));
   const [defaultStyle, setDefaultStyle] = useState(settings.defaultStyle ?? '');
+  const [language, setLanguage] = useState(settings.language);
+  const [trackViewers, setTrackViewers] = useState(settings.trackViewers);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '');
+  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '') || language !== saved.language || trackViewers !== saved.trackViewers;
   useUnsavedGuard(dirty);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null });
+      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null, language, trackViewers });
       setSaved(next);
       setSites(next.sites.join('\n'));
     } catch (cause) {
@@ -35,16 +38,20 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
   };
   return (
     <div className="stack">
-      <Text label="Websites die de speler mogen gebruiken" value={sites} multiline onChange={setSites} help="Eén adres per regel, bijvoorbeeld https://jouwdomein.nl. Met en zonder www zijn twee adressen. Voor het iframe is dit alleen nodig bij video's met kopieerslot." />
-      <div className="field"><label htmlFor="default-style">Standaardstijl</label>
-        <select id="default-style" value={defaultStyle} onChange={(event) => setDefaultStyle(event.currentTarget.value)}><option value="">Geen</option>{styles.map((style) => <option key={style.id} value={style.id}>{style.name}</option>)}</select>
+      <Text label="Websites allowed to use the player" value={sites} multiline onChange={setSites} help="One address per line, for example https://yourdomain.com. With and without www are two addresses. For the iframe you only need this for videos with a copy lock." />
+      <div className="field"><label htmlFor="default-style">Default style</label>
+        <select id="default-style" value={defaultStyle} onChange={(event) => setDefaultStyle(event.currentTarget.value)}><option value="">None</option>{styles.map((style) => <option key={style.id} value={style.id}>{style.name}</option>)}</select>
       </div>
-      <h2>Koppelingen</h2>
+      <Choice label="Language of the player" value={language} options={{ en: 'English', nl: 'Nederlands' }} onChange={(value) => setLanguage(value as Language)} />
+      <Toggle label="Keep what each viewer watches" checked={trackViewers} onChange={setTrackViewers}
+        help="For people who filled in the email form or are signed in to your website. This is personal data: mention it in your privacy statement." />
+      <h2>Connections</h2>
       <dl className="connections">
-        <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'Aan: uploaden, op slot zetten en ondertitels maken' : "Uit: video's kunnen niet op slot"}</dd></div>
-        <div><dt>Mailprogramma</dt><dd>{saved.connections.emailWebhook ? 'Aan: nieuwe adressen worden doorgestuurd' : 'Uit: adressen staan alleen hier'}</dd></div>
+        <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'On: uploading, locking and creating captions' : 'Off: videos cannot be locked'}</dd></div>
+        <div><dt>Audio storage</dt><dd>{saved.connections.audio ? 'On: uploading and locking mp3 files' : 'Off: audio cannot be locked'}</dd></div>
+        <div><dt>Other software</dt><dd>{saved.connections.webhook ? 'On: new email addresses and watch progress are passed on' : 'Off: email addresses and watch progress stay here'}</dd></div>
       </dl>
-      <p className="hint">Koppelingen en het wachtwoord stel je in bij Cloudflare. De stappen staan in de handleiding.</p>
+      <p className="hint">You set up connections and the password in Cloudflare. The steps are in the guide.</p>
       <SaveBar dirty={dirty} busy={busy} error={error} onSave={() => void save()} />
     </div>
   );

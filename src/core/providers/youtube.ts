@@ -40,9 +40,9 @@ declare global {
   }
 }
 
-const REFUSED = 'YouTube speelt deze video hier niet af. Meestal staat de eigenaar afspelen op andere websites niet toe.';
+const REFUSED = 'YouTube will not play this video here. Usually the owner does not allow playback on other websites.';
 const ERRORS: Record<number, string> = {
-  100: 'Deze YouTube-video bestaat niet meer of is privé.',
+  100: 'This YouTube video no longer exists or is private.',
   101: REFUSED,
   150: REFUSED,
 };
@@ -117,7 +117,7 @@ export const createYouTube: ProviderFactory = async (container, options) => {
           }
         },
         onPlaybackRateChange: ({ data }) => onChange({ rate: data }),
-        onError: ({ data }) => onChange({ error: ERRORS[data] ?? 'YouTube kan deze video niet afspelen.', playing: false }),
+        onError: ({ data }) => onChange({ error: ERRORS[data] ?? 'YouTube cannot play this video.', playing: false }),
       },
     });
   });

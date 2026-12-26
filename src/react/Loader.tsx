@@ -2,7 +2,7 @@ import type { StyleConfig } from '../core/types';
 
 const PARTS = { ring: 0, dots: 3, bars: 4, pulse: 2, image: 0, none: 0 } satisfies Record<StyleConfig['loader'], number>;
 
-/** Laadsymbool. "none" tekent niets, maar meldt het laden wel aan een schermlezer. */
+/** Loading indicator. "none" draws nothing, but still tells a screen reader about loading. */
 export function Loader({ style, label }: { style: Pick<StyleConfig, 'loader' | 'loaderImage'>; label: string }) {
   const kind = style.loader === 'image' && !style.loaderImage ? 'ring' : style.loader;
   return (

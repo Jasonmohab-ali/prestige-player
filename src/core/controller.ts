@@ -10,32 +10,32 @@ import type {
 } from './types';
 
 export interface PlayerState extends MediaState {
-  /** Speler is op de pagina gezet en laadt de bron. */
+  /** The player is on the page and is loading the source. */
   loading: boolean;
-  /** Er is minstens één keer op afspelen gedrukt. */
+  /** Play has been pressed at least once. */
   started: boolean;
-  /** Gedempte voorvertoning loopt. */
+  /** The muted preview is running. */
   previewing: boolean;
   captions: CaptionOption[];
   caption: string | null;
   cueText: string;
-  /** Scherm over de video dat eerst afgehandeld moet worden, zoals het e-mailformulier. */
+  /** Screen over the video that has to be handled first, such as the email form. */
   interrupt: string | null;
-  /** De browser hield het starten tegen; de kijker moet in de video zelf klikken. */
+  /** The browser blocked starting; the viewer has to click in the video itself. */
   needsDirectTap: boolean;
 }
 
 export interface Interrupt {
   id: string;
-  /** Moment in procenten, 0 tot 100. */
+  /** Moment in percent, 0 to 100. */
   at: number;
-  /** Komt terug als de kijker de video opnieuw bekijkt. */
+  /** Comes back when the viewer watches the video again. */
   repeats: boolean;
 }
 
 export interface ControllerOptions {
   source: VideoSource;
-  /** Naam in statistieken en opgeslagen positie. Standaard afgeleid van de bron. */
+  /** Name in analytics and saved position. Derived from the source by default. */
   videoId?: string;
   title?: string;
   captions?: CaptionTrack[];
@@ -50,9 +50,11 @@ export interface ControllerOptions {
   captionsOnByDefault?: boolean;
   hideYoutubeUi?: boolean;
   onEnd?: 'stop' | 'restart' | 'loop';
-  /** Haalt een toegangstoken op voor afgeschermde Cloudflare-video's. */
+  /** Fetches an access token for private Cloudflare videos. */
   getToken?: () => Promise<string>;
   analytics?: AnalyticsAdapter[];
+  /** Who is watching, for the view report. */
+  viewer?: string;
   onEvent?: (event: PlayerEvent) => void;
 }
 
@@ -68,17 +70,18 @@ const FINISHED_PERCENT = 97;
 
 const active: PlayerController[] = [];
 
-/** Speler waarmee het laatst iets gebeurde, of die met het gevraagde id. */
+/** The player that was last active, or the one with the requested id. */
 export function findPlayer(videoId?: string): PlayerController | undefined {
   return videoId ? active.find((player) => player.videoId === videoId) : active.at(-1);
 }
 
-/** Aansturing van één speler, los van React. */
+/** Controls one player, independent of React. */
 export class PlayerController {
   readonly videoId: string;
   sessionId = '';
   private options: ControllerOptions;
   private state: PlayerState = INITIAL;
+  private identity: string | undefined;
   private readonly subscribers = new Set<() => void>();
   private container: HTMLElement | null = null;
   private mount: HTMLElement | null = null;
@@ -110,9 +113,14 @@ export class PlayerController {
     return () => this.subscribers.delete(listener);
   };
 
-  /** Instellingen die tijdens het afspelen mogen wijzigen. De bron zelf hoort hier niet bij. */
+  /** Settings that may change during playback. The source itself is not one of them. */
   update(options: Partial<Omit<ControllerOptions, 'source' | 'videoId'>>): void {
     this.options = { ...this.options, ...options };
+  }
+
+  /** Tells who is watching, for example after filling in the email form. Lasts until the page closes. */
+  identify(viewer: string): void {
+    this.identity = viewer;
   }
 
   get video(): HTMLVideoElement | null {
@@ -172,7 +180,7 @@ export class PlayerController {
     if (index >= 0) active.splice(index, 1);
   }
 
-  /** Laadt de bron alvast, bijvoorbeeld als de muis boven de speler komt. */
+  /** Loads the source ahead of time, for example when the pointer moves over the player. */
   load(): Promise<void> {
     this.loadingPromise ??= this.createProvider();
     return this.loadingPromise;
@@ -224,7 +232,7 @@ export class PlayerController {
     if (this.state.started) this.checkInterrupts(this.percent);
   }
 
-  /** Springt naar een moment en speelt verder, zoals bij een klik op een hoofdstuk of tijdlink. */
+  /** Jumps to a moment and continues playing, as when clicking a chapter or timestamp. */
   jump(value: number | string, title?: string): void {
     if (this.state.previewing) this.set({ previewing: false });
     this.set({ started: true });
@@ -269,7 +277,7 @@ export class PlayerController {
     savePreferences({ captionLang: option?.lang ?? null });
   }
 
-  /** Ondertitels van de gekozen taal. Bij ondertitels uit de stream alleen wat al geladen is. */
+  /** Captions in the chosen language. For captions from the stream, only what has loaded so far. */
   getCues(): Cue[] {
     if (this.state.caption?.startsWith('native-')) {
       const track = this.nativeTrack(this.state.caption);
@@ -280,7 +288,7 @@ export class PlayerController {
     return this.cues;
   }
 
-  /** Sluit het scherm over de video en speelt verder, behalve aan het einde. */
+  /** Closes the screen over the video and continues playing, except at the end. */
   resolveInterrupt(id: string): void {
     if (this.state.interrupt !== id) return;
     this.handled.add(id);
@@ -362,7 +370,7 @@ export class PlayerController {
       this.provider = provider;
       this.set({ loading: false });
       if (this.state.rate !== 1) provider.setRate(this.state.rate);
-      // Een klik tijdens het laden kan de positie of het geluid hebben veranderd.
+      // A click while loading may have changed the position or the sound.
       if (this.state.currentTime > 0 && Math.abs(this.state.currentTime - startAt) > 1) provider.seek(this.state.currentTime);
       provider.setMuted(this.state.muted);
       if (this.state.caption?.startsWith('native-')) provider.setNativeCaption(this.state.caption);
@@ -370,18 +378,18 @@ export class PlayerController {
     } catch (error) {
       if (!isCurrent()) return;
       this.wantsPlay = false;
-      this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'De video kon niet worden geladen.' });
+      this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'The video could not be loaded.' });
       this.emit('error', this.state.error ?? undefined);
     }
   }
 
-  /** Stopt met een melding, bijvoorbeeld als er met de speler is geknoeid. */
+  /** Stops with a message, for example when someone tampered with the player. */
   fail(message: string): void {
     this.provider?.pause();
     this.receive({ error: message, playing: false });
   }
 
-  /** Laadt na een fout de bron opnieuw, op dezelfde plek en met een nieuw token. */
+  /** Reloads the source after an error, at the same position and with a new token. */
   retry(): void {
     this.generation += 1;
     this.provider?.destroy();
@@ -410,7 +418,7 @@ export class PlayerController {
     }
     Promise.resolve(provider.play()).catch((error: unknown) => {
       if (this.provider !== provider || (error instanceof DOMException && error.name === 'AbortError')) return;
-      // NotAllowedError: de browser staat automatisch starten met geluid niet toe. De startknop blijft dan staan.
+      // NotAllowedError: the browser does not allow autoplay with sound. The start button then stays.
       this.wantsPlay = false;
       this.set({ buffering: false, previewing: false, started: this.state.currentTime > 0 });
     });
@@ -484,7 +492,7 @@ export class PlayerController {
     this.updateCue();
     if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();
     this.updateMilestone(this.percent);
-    // Zonder 100: die hoort bij het echte einde.
+    // Without 100: that one belongs to the real end.
     if (playing) this.checkInterrupts(Math.min(this.percent, 99.99));
   }
 
@@ -506,7 +514,7 @@ export class PlayerController {
     else this.finish();
   }
 
-  /** De video en alle schermen erna zijn klaar. */
+  /** The video and all screens after it are done. */
   private finish(): void {
     this.emit('complete');
     if (this.options.onEnd === 'loop') this.replay();
@@ -555,6 +563,7 @@ export class PlayerController {
       secondsWatched: Math.round(this.tracker.secondsWatched),
       percentReached: Math.round(this.tracker.percentReached),
       buckets: this.tracker.serialize(),
+      ...((this.identity ?? this.options.viewer) && { viewer: this.identity ?? this.options.viewer }),
     };
     for (const adapter of this.options.analytics ?? []) adapter.onReport?.(report, leaving);
   }
@@ -610,7 +619,7 @@ export class PlayerController {
     this.captionLoad = request;
     try {
       const response = await fetch(track.src, { signal: request.signal });
-      if (!response.ok) throw new Error(`Ondertitels niet gevonden (${response.status})`);
+      if (!response.ok) throw new Error(`Captions not found (${response.status})`);
       const cues = parseCaptions(await response.text());
       if (request.signal.aborted) return;
       this.cues = cues;
@@ -619,7 +628,7 @@ export class PlayerController {
     } catch (error) {
       if (request.signal.aborted) return;
       this.set({ caption: null });
-      this.emit('error', error instanceof Error ? error.message : 'Ondertitels konden niet worden geladen.');
+      this.emit('error', error instanceof Error ? error.message : 'Captions could not be loaded.');
     }
   }
 

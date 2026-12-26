@@ -1,4 +1,4 @@
-/* Prestige Player. De stijl van een speler wordt in src/core/style.ts omgezet naar de variabelen hieronder. */
+/* Prestige Player. src/core/style.ts turns a player's style into the variables below. */
 .pp, .pp-playlist, .pp-dialog, .pp-trigger, .pp-trigger-button, .pp-timestamp, .pp-report {
   --pp-brand-color: var(--pp-brand, #b3203f);
   --pp-on-brand-color: var(--pp-on-brand, #fff);
@@ -21,7 +21,7 @@
 }
 .pp-video, .pp-mount, .pp-frame { position: absolute; inset: 0; }
 .pp-media, .pp-mount iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; }
-/* Maakt het YouTube-venster hoger dan het zichtbare deel; titel en logo vallen er dan buiten. */
+/* Makes the YouTube frame taller than the visible part; title and logo then fall outside. */
 .pp-crop iframe { height: 300%; top: -100%; }
 .pp-video[data-frame] { background: var(--pp-background, #000); }
 .pp-surface { position: absolute; inset: 0; cursor: pointer; }
@@ -35,7 +35,7 @@
 .pp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pp-failed { padding: 1.5rem; background: #17090e; }
 
-/* Startknop en laadsymbool */
+/* Start button and loading indicator */
 .pp-start {
   position: absolute; inset: 0; margin: auto; --size: calc(clamp(56px, 13cqi, 88px) * var(--pp-play-scale, 1)); width: var(--size); height: var(--size); padding: 0;
   display: grid; place-items: center; border: 0; border-radius: 50%; isolation: isolate; cursor: pointer;
@@ -81,11 +81,11 @@
   background: rgb(0 0 0 / .72); font-size: .875rem; font-weight: 600;
 }
 
-/* Bediening */
+/* Controls */
 .pp-controls { position: absolute; inset: auto 0 0; padding: 36px 12px 8px; color: var(--pp-icons, inherit); background: linear-gradient(transparent, var(--pp-bar, rgb(10 2 5 / .84))); transition: opacity .2s, visibility .2s; z-index: 2; pointer-events: none; }
 .pp-controls > * { pointer-events: auto; }
 .pp-controls[data-hidden] { opacity: 0; visibility: hidden; }
-/* Wie met het toetsenbord in de knoppen zit, houdt ze in beeld. */
+/* Anyone using the buttons with the keyboard keeps them in view. */
 .pp[data-idle] .pp-controls:has(:focus-visible) { opacity: 1; visibility: visible; }
 .pp-buttons { display: flex; align-items: center; gap: 2px; }
 .pp-spacer { flex: 1; }
@@ -121,7 +121,7 @@
 .pp-tip img { width: 128px; height: 72px; object-fit: cover; border-radius: 3px; margin-bottom: 4px; }
 .pp-tip span:empty { display: none; }
 
-/* Menu's */
+/* Menus */
 .pp-menu { position: relative; }
 .pp-panel {
   position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 150px; max-height: min(280px, 42cqi); overflow: auto; padding: 6px;
@@ -138,7 +138,7 @@
 .pp-search input { width: 100%; padding: 9px 10px; border: 1px solid rgb(255 255 255 / .5); border-radius: 5px; background: #fff; color: #17090e; }
 .pp-results p { margin: 0; padding: 10px; font-size: .875rem; }
 
-/* Uiterlijk per skin */
+/* Look per skin */
 .pp[data-skin='business'] .pp-controls { padding: 0 8px; background: var(--pp-bar, var(--pp-brand-color)); color: var(--pp-icons, var(--pp-on-brand-color)); }
 .pp[data-skin='business'] .pp-progress { position: absolute; inset: -12px 0 auto; }
 .pp[data-skin='business'] .pp-track { gap: 2px; }
@@ -171,7 +171,7 @@
 .pp-cover { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; }
 .pp-audio-title { margin: 0; font-weight: 650; text-wrap: balance; }
 
-/* Lagen over de video */
+/* Layers over the video */
 .pp-captions { position: absolute; inset: auto 5% 76px; color: var(--pp-caption-color, #fff); text-align: center; pointer-events: none; font-size: calc(clamp(.875rem, 2.5cqi, 1.5rem) * var(--pp-caption-scale, 1)); white-space: pre-line; transition: bottom .2s; }
 .pp[data-idle] .pp-captions, .pp[data-skin='stacked'] .pp-captions { bottom: 5%; }
 .pp-captions span { padding: .2em .5em; border-radius: 4px; background: color-mix(in srgb, var(--pp-caption-bg, #000) 78%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -216,7 +216,7 @@
 .pp:has(> .pp-actionbar) .pp-stage { border-end-start-radius: 0; border-end-end-radius: 0; }
 .pp-actionbar .pp-cta { min-height: 36px; }
 
-/* Vastgezet in de hoek en volledig scherm */
+/* Docked in the corner and fullscreen */
 .pp-slot:has(> .pp[data-sticky]) { aspect-ratio: 16 / 9; }
 .pp[data-sticky] { position: fixed; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); z-index: 9000; box-shadow: 0 12px 44px rgb(0 0 0 / .42); }
 .pp-dismiss { position: absolute; top: 6px; right: 6px; z-index: 6; background: rgb(18 6 10 / .8); }
@@ -246,7 +246,7 @@
 .pp-list-mark svg { width: 18px; height: 18px; }
 .pp-list-duration { font-size: .8125rem; }
 
-/* Popup, tijdlink en kijkcijfers */
+/* Popup, timestamp and analytics */
 .pp-trigger { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; container: pp / inline-size; }
 .pp-trigger-image img { display: block; width: 100%; border-radius: 8px; }
 .pp-trigger-button { font: inherit; font-weight: 650; }
@@ -266,7 +266,7 @@
 .pp-area { fill: var(--pp-brand-color); opacity: .14; }
 .pp-line { fill: none; stroke: var(--pp-brand-color); stroke-width: 2; }
 
-/* Bij deze skins deelt de tijdlijn de rij met de knoppen en heeft hij de ruimte harder nodig. */
+/* With these skins the timeline shares the row with the buttons and needs the space more. */
 @container pp (max-width: 760px) {
   .pp:is([data-skin='pill'], [data-skin='basic']) .pp-volume input { display: none; }
 }

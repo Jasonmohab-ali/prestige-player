@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { defaultPoster, fetchPoster, parseSource, type MediaItem } from '../src';
-import { api, messageOf, type Media } from './api';
+import { api, messageOf } from './api';
 import { Icon } from './icons';
 
 export function Notice({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) {
   return <p className="notice" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>;
 }
 
-/** Laadstand of foutmelding zolang er nog geen gegevens zijn. */
+/** Loading state or error while there is no data yet. */
 export function Pending({ error, onRetry }: { error: string | null; onRetry: () => void }) {
-  if (!error) return <p className="pending" role="status">Laden…</p>;
-  return <div className="pending"><Notice>{error}</Notice><button type="button" onClick={onRetry}>Opnieuw proberen</button></div>;
+  if (!error) return <p className="pending" role="status">Loading…</p>;
+  return <div className="pending"><Notice>{error}</Notice><button type="button" onClick={onRetry}>Try again</button></div>;
 }
 
 export interface Group {
@@ -18,12 +18,12 @@ export interface Group {
   content: ReactNode;
 }
 
-/** Groepen instellingen onder elkaar, met steeds hooguit één open. */
+/** Groups of settings stacked below each other, with at most one open. */
 export function Groups({ label, groups, active, onActive }: { label: string; groups: Group[]; active: string | null; onActive: (title: string | null) => void }) {
   const id = useId();
   const open = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
-  // Boven de nieuwe groep klapt er een dicht, waardoor de kop buiten beeld kan schuiven.
+  // A group above the new one closes, which can push the heading out of view.
   useEffect(() => {
     if (first.current) first.current = false;
     else open.current?.scrollIntoView({ block: 'nearest' });
@@ -34,7 +34,7 @@ export function Groups({ label, groups, active, onActive }: { label: string; gro
         const isOpen = title === active;
         return (
           <div className="group" key={title} data-open={isOpen || undefined}>
-            <h2 ref={isOpen ? open : undefined}><button type="button" aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${index}` : undefined} onClick={() => onActive(isOpen ? null : title)}>{title}<Icon name="uitklappen" /></button></h2>
+            <h2 ref={isOpen ? open : undefined}><button type="button" aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${index}` : undefined} onClick={() => onActive(isOpen ? null : title)}>{title}<Icon name="expand" /></button></h2>
             {isOpen && <div className="group-fields" id={`${id}-${index}`}>{content}</div>}
           </div>
         );
@@ -43,22 +43,22 @@ export function Groups({ label, groups, active, onActive }: { label: string; gro
   );
 }
 
-/** Kop van een bewerkscherm, met de bewaarknop altijd in beeld. */
+/** Header of an editor, with the save button always in view. */
 export function EditorBar({ back, backLabel, title, dirty, busy, error, onSave, children }: SaveState & { back: string; backLabel: string; title: string; children?: ReactNode }) {
   return (
     <header className="editor-bar">
-      <a className="back" href={back} aria-label={backLabel}><Icon name="terug" /></a>
+      <a className="back" href={back} aria-label={backLabel}><Icon name="back" /></a>
       <h1>{title}</h1>
       {children}
-      <span className="save-state" role="status">{dirty ? 'Nog niet opgeslagen' : 'Alles is opgeslagen'}</span>
-      <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Bezig met opslaan' : 'Opslaan'}</button>
+      <span className="save-state" role="status">{dirty ? 'Not saved yet' : 'All changes saved'}</span>
+      <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Saving' : 'Save'}</button>
       {error && <Notice>{error}</Notice>}
     </header>
   );
 }
 
-export function Status({ media }: { media: Pick<Media, 'published'> }) {
-  return <span className="status" data-on={media.published || undefined}>{media.published ? 'Gepubliceerd' : 'Concept'}</span>;
+export function Status({ published }: { published: boolean }) {
+  return <span className="status" data-on={published || undefined}>{published ? 'Published' : 'Draft'}</span>;
 }
 
 export function Text({ label, value, onChange, help, multiline, ...input }: {
@@ -126,7 +126,7 @@ export function Choice({ label, value, options, onChange, draw }: {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Kleurkiezer met hexcode. Een kleur die leeg mag blijven, volgt dan de merkkleur of de skin. */
+/** Color picker with hex code. A color that may stay empty then follows the brand color or the skin. */
 export function Color({ label, value, onChange, optional }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void; optional?: boolean | undefined }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -134,15 +134,15 @@ export function Color({ label, value, onChange, optional }: { label: string; val
     <div className="field color">
       <label htmlFor={id}>{label}</label>
       <div>
-        <input type="color" aria-label={`${label} kiezen`} value={value && HEX.test(value) ? value : '#808080'} data-empty={value ? undefined : true} onChange={(event) => onChange(event.currentTarget.value)} />
-        <input id={id} value={draft ?? value ?? ''} placeholder="Automatisch" spellCheck={false} onBlur={() => setDraft(null)}
+        <input type="color" aria-label={`Choose ${label}`} value={value && HEX.test(value) ? value : '#808080'} data-empty={value ? undefined : true} onChange={(event) => onChange(event.currentTarget.value)} />
+        <input id={id} value={draft ?? value ?? ''} placeholder="Automatic" spellCheck={false} onBlur={() => setDraft(null)}
           onChange={(event) => {
             const text = event.currentTarget.value.trim();
             setDraft(text);
             if (HEX.test(text)) onChange(text);
             else if (text === '' && optional) onChange(undefined);
           }} />
-        {optional && value && <button type="button" className="quiet" aria-label={`${label} op automatisch zetten`} onClick={() => onChange(undefined)}>Wissen</button>}
+        {optional && value && <button type="button" className="quiet" aria-label={`Set ${label} to automatic`} onClick={() => onChange(undefined)}>Remove</button>}
       </div>
     </div>
   );
@@ -163,7 +163,7 @@ export function Upload({ label, accept, onUploaded, prepare }: { label: string; 
   };
   return (
     <>
-      <label className="upload" data-busy={busy || undefined}>{busy ? 'Bezig met uploaden' : label}
+      <label className="upload" data-busy={busy || undefined}>{busy ? 'Uploading' : label}
         <input type="file" accept={accept} disabled={busy} onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
@@ -178,17 +178,17 @@ export function Upload({ label, accept, onUploaded, prepare }: { label: string; 
 export function ImageField({ label, value, onChange, help }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void; help?: string | undefined }) {
   return (
     <div className="image-field">
-      <Text label={label} value={value ?? ''} type="url" placeholder="https://… of kies een bestand" help={help} onChange={(text) => onChange(text.trim() || undefined)} />
+      <Text label={label} value={value ?? ''} type="url" placeholder="https://… or choose a file" help={help} onChange={(text) => onChange(text.trim() || undefined)} />
       <div>
-        {value && <img src={value} alt={`Gekozen: ${label.toLowerCase()}`} />}
-        <Upload label="Bestand kiezen" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml" onUploaded={onChange} />
-        {value && <button type="button" className="quiet" onClick={() => onChange(undefined)}>Verwijderen</button>}
+        {value && <img src={value} alt={`Chosen: ${label.toLowerCase()}`} />}
+        <Upload label="Choose file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml" onUploaded={onChange} />
+        {value && <button type="button" className="quiet" onClick={() => onChange(undefined)}>Delete</button>}
       </div>
     </div>
   );
 }
 
-/** Stilstaand beeld van een video. Loom en Vimeo geven dat pas na een verzoek. */
+/** Poster image of a video. Loom and Vimeo only provide it after a request. */
 export function Thumb({ config, children }: { config: MediaItem; children?: ReactNode }) {
   const source = parseSource(config.src);
   const known = config.poster ?? defaultPoster(source);
@@ -197,7 +197,7 @@ export function Thumb({ config, children }: { config: MediaItem; children?: Reac
   useEffect(() => {
     if (!key) return;
     const request = new AbortController();
-    fetchPoster(JSON.parse(key) as typeof source, request.signal).then((url) => { if (!request.signal.aborted) setFetched(url); }, () => { /* Zonder beeld blijft het vlak effen. */ });
+    fetchPoster(JSON.parse(key) as typeof source, request.signal).then((url) => { if (!request.signal.aborted) setFetched(url); }, () => { /* Without an image the area stays plain. */ });
     return () => request.abort();
   }, [key]);
   const url = known ?? fetched;
@@ -213,7 +213,7 @@ export function CopyCode({ label, code }: { label: string; code: string }) {
   };
   return (
     <div className="copy">
-      <div><strong>{label}</strong><button type="button" className="quiet" onClick={() => void copy()}>{copied ? 'Gekopieerd' : 'Kopiëren'}</button></div>
+      <div><strong>{label}</strong><button type="button" className="quiet" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</button></div>
       <pre tabIndex={0}><code>{code}</code></pre>
     </div>
   );
@@ -226,14 +226,14 @@ interface SaveState {
   onSave: () => void;
 }
 
-/** Bewaarbalk onder een gewoon formulier. */
+/** Save bar below a regular form. */
 export function SaveBar({ dirty, busy, error, onSave }: SaveState) {
   return (
     <div className="savebar">
       {error && <Notice>{error}</Notice>}
       <div>
-        <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Bezig met opslaan' : 'Opslaan'}</button>
-        <span role="status">{dirty ? 'Nog niet opgeslagen' : 'Alles is opgeslagen'}</span>
+        <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Saving' : 'Save'}</button>
+        <span role="status">{dirty ? 'Not saved yet' : 'All changes saved'}</span>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ const GA_NAMES: Partial<Record<PlayerEvent['type'], string>> = {
   'action-click': 'video_action_click',
 };
 
-/** Stuurt kijkgedrag naar Google Analytics 4. Laadt gtag niet zelf en stuurt nooit e-mailadressen. */
+/** Sends viewing behavior to Google Analytics 4. Does not load gtag itself and never sends email addresses. */
 export function googleAnalytics(): AnalyticsAdapter {
   const started = new Set<string>();
   return {
@@ -33,14 +33,14 @@ export function googleAnalytics(): AnalyticsAdapter {
   };
 }
 
-/** Stuurt kijkrapporten naar de meegeleverde Worker of een eigen adres. */
-export function reportTo(url: string): AnalyticsAdapter {
+/** Sends view reports to the included Worker or your own address. Use `include` if another domain has to recognize the viewer by a cookie. */
+export function reportTo(url: string, credentials: RequestCredentials = 'same-origin'): AnalyticsAdapter {
   return {
     onReport: (report: ViewReport, leaving: boolean) => {
       const body = JSON.stringify(report);
       if (leaving && navigator.sendBeacon?.(url, new Blob([body], { type: 'text/plain' }))) return;
-      void fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: true }).catch(() => {
-        // Statistiek mag het kijken nooit storen; het volgende rapport bevat dezelfde gegevens opnieuw.
+      void fetch(url, { method: 'POST', credentials, headers: { 'Content-Type': 'text/plain' }, body, keepalive: true }).catch(() => {
+        // Analytics must never disturb viewing; the next report contains the same data again.
       });
     },
   };

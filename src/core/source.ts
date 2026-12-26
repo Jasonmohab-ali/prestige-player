@@ -1,4 +1,4 @@
-import type { VideoSource } from './types';
+import type { MediaItem, VideoSource } from './types';
 
 const AUDIO = /\.(mp3|wav|m4a|aac|ogg|oga|flac)$/i;
 const CF_ID = /^[a-f0-9]{32}$/i;
@@ -23,35 +23,35 @@ function youtubeId(url: URL): string | null {
   return candidate && /^[\w-]{11}$/.test(candidate) ? candidate : null;
 }
 
-/** Herkent de videodienst aan een link. Een los Cloudflare-id van 32 tekens mag ook. */
+/** Recognizes the video service from a link. A bare 32-character Cloudflare id works too. */
 export function parseSource(input: string | VideoSource): VideoSource {
   if (typeof input !== 'string') return input;
   const value = input.trim();
   if (CF_ID.test(value)) return { type: 'cloudflare', id: value };
 
   const url = parseUrl(value);
-  if (!url || !/^(https?|blob|data):$/.test(url.protocol)) throw new Error(`Geen geldige videolink: ${value}`);
+  if (!url || !/^(https?|blob|data):$/.test(url.protocol)) throw new Error(`Not a valid video link: ${value}`);
 
   if (hostIs(url, 'youtube.com') || hostIs(url, 'youtu.be') || hostIs(url, 'youtube-nocookie.com')) {
     const id = youtubeId(url);
-    if (!id) throw new Error(`Geen video-id gevonden in deze YouTube-link: ${value}`);
+    if (!id) throw new Error(`No video id found in this YouTube link: ${value}`);
     return { type: 'youtube', id };
   }
   if (hostIs(url, 'vimeo.com')) {
     const match = url.pathname.match(/\/(?:video\/)?(\d+)(?:\/([a-f0-9]+))?/);
-    if (!match?.[1]) throw new Error(`Geen video-id gevonden in deze Vimeo-link: ${value}`);
+    if (!match?.[1]) throw new Error(`No video id found in this Vimeo link: ${value}`);
     const hash = match[2] ?? url.searchParams.get('h') ?? undefined;
     return { type: 'vimeo', id: match[1], ...(hash && { hash }) };
   }
   if (hostIs(url, 'loom.com')) {
     const id = url.pathname.match(/\/(?:share|embed)\/(?:[\w-]*-)?([a-f0-9]{32})/)?.[1];
-    if (!id) throw new Error(`Geen video-id gevonden in deze Loom-link: ${value}`);
+    if (!id) throw new Error(`No video id found in this Loom link: ${value}`);
     return { type: 'loom', id };
   }
   if (hostIs(url, 'cloudflarestream.com') || hostIs(url, 'videodelivery.net')) {
-    // Het eerste stuk van het pad is een video-id of een ondertekend token.
+    // The first part of the path is a video id or a signed token.
     const id = url.pathname.split('/')[1];
-    if (!id) throw new Error(`Geen video-id gevonden in deze Cloudflare-link: ${value}`);
+    if (!id) throw new Error(`No video id found in this Cloudflare link: ${value}`);
     const customerCode = url.hostname.match(/^customer-([a-z0-9]+)\./)?.[1];
     return { type: 'cloudflare', id, ...(customerCode && { customerCode }) };
   }
@@ -66,7 +66,7 @@ export function cloudflareBase(source: VideoSource, token?: string): string {
   return `https://${host}/${token ?? source.id}`;
 }
 
-/** Vaste sleutel voor opgeslagen positie en statistieken. */
+/** Stable key for saved position and analytics. */
 export function sourceKey(source: VideoSource): string {
   return `${source.type}:${source.id}`;
 }
@@ -77,7 +77,7 @@ export function defaultPoster(source: VideoSource, token?: string): string | nul
   return null;
 }
 
-/** Vimeo en Loom geven hun stilstaande beeld alleen via oEmbed. */
+/** Vimeo and Loom only provide their poster image through oEmbed. */
 export async function fetchPoster(source: VideoSource, signal: AbortSignal): Promise<string | null> {
   const page = source.type === 'loom'
     ? `https://www.loom.com/v1/oembed?url=https://www.loom.com/share/${source.id}`
@@ -89,4 +89,10 @@ export async function fetchPoster(source: VideoSource, signal: AbortSignal): Pro
   if (!response.ok) return null;
   const data = (await response.json()) as { thumbnail_url?: unknown };
   return typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null;
+}
+
+/** Id of an mp3 in the storage of the Prestige server. The address itself never plays; only the copy lock hands out the sound. */
+export function storedAudioId(src: MediaItem['src']): string | null {
+  const source = parseSource(src);
+  return source.type === 'audio' ? (source.id.match(/\/api\/audio\/([a-f0-9]{32})\.mp3$/)?.[1] ?? null) : null;
 }

@@ -54,7 +54,7 @@ export const createVimeo: ProviderFactory = async (container, options) => {
     setVolume: (volume) => { onChange({ volume }); void player.setVolume(volume); },
     setMuted: (muted) => { onChange({ muted }); void player.setMuted(muted); },
     setRate: (rate) => {
-      // De eigenaar van de video kan snelheid aanpassen uitzetten; dan verdwijnt de knop.
+      // The video owner can turn off changing the speed; the button then disappears.
       player.setPlaybackRate(rate).catch(() => onChange({ rate: 1, capabilities: { rate: false, pip: false, quality: false } }));
     },
     setQuality: () => {},

@@ -5,7 +5,7 @@ export interface Preferences {
   captionLang?: string | null;
 }
 
-// Opslag kan geweigerd zijn (privémodus, geblokkeerde cookies). De speler werkt dan door zonder te onthouden.
+// Storage can be refused (private mode, blocked cookies). The player then works on without remembering.
 function read(key: string): unknown {
   try {
     const raw = window.localStorage.getItem(`prestige:${key}`);
@@ -45,7 +45,7 @@ export function loadPreferences(): Preferences {
 
 export const savePreferences = (changes: Preferences) => write('preferences', { ...loadPreferences(), ...changes });
 
-/** Wie zijn e-mailadres al gaf, krijgt het formulier op deze site niet opnieuw. */
+/** Anyone who already left an email address will not see the form again on this site. */
 export const hasGivenEmail = () => read('email-given') === true;
 export const rememberEmailGiven = () => write('email-given', true);
 export const forgetEmailGiven = () => write('email-given', null);

@@ -17,65 +17,65 @@ describe('parseSource', () => {
     ['https://youtu.be/aqz-KE-bpKQ?si=x', { type: 'youtube', id: 'aqz-KE-bpKQ' }],
     ['https://youtube.com/shorts/aqz-KE-bpKQ', { type: 'youtube', id: 'aqz-KE-bpKQ' }],
     ['https://www.loom.com/share/09b1aa507cb846138847bf8e98b56a71?sid=1', { type: 'loom', id: '09b1aa507cb846138847bf8e98b56a71' }],
-    ['https://www.loom.com/share/Mijn-uitleg-09b1aa507cb846138847bf8e98b56a71', { type: 'loom', id: '09b1aa507cb846138847bf8e98b56a71' }],
+    ['https://www.loom.com/share/My-lesson-09b1aa507cb846138847bf8e98b56a71', { type: 'loom', id: '09b1aa507cb846138847bf8e98b56a71' }],
     ['https://vimeo.com/76979871/abc123', { type: 'vimeo', id: '76979871', hash: 'abc123' }],
-    ['https://cdn.nl/film.m3u8?token=1', { type: 'hls', id: 'https://cdn.nl/film.m3u8?token=1' }],
+    ['https://cdn.example/movie.m3u8?token=1', { type: 'hls', id: 'https://cdn.example/movie.m3u8?token=1' }],
     ['/audio/podcast.mp3', { type: 'audio', id: '/audio/podcast.mp3' }],
     ['/video/film.mp4', { type: 'file', id: '/video/film.mp4' }],
-  ])('herkent %s', (input, expected) => expect(parseSource(input)).toEqual(expected));
+  ])('recognizes %s', (input, expected) => expect(parseSource(input)).toEqual(expected));
 
-  it.each(['javascript:alert(1)', 'https://www.youtube.com/@kanaal', 'https://www.loom.com/looms'])('weigert %s', (input) => {
+  it.each(['javascript:alert(1)', 'https://www.youtube.com/@channel', 'https://www.loom.com/looms'])('refuses %s', (input) => {
     expect(() => parseSource(input)).toThrow();
   });
-  it('laat zich niet misleiden door een nagemaakt domein', () => {
-    expect(parseSource('https://nietyoutube.com/watch?v=aqz-KE-bpKQ').type).toBe('file');
+  it('is not fooled by a fake domain', () => {
+    expect(parseSource('https://notyoutube.com/watch?v=aqz-KE-bpKQ').type).toBe('file');
   });
 });
 
 describe('tijd', () => {
-  it.each([['1:20', 80], ['1:02:03', 3723], ['00:01.500', 1.5], ['00:01,500', 1.5], [12, 12], ['abc', null], [-1, null]])('%s wordt %s', (input, seconds) => {
+  it.each([['1:20', 80], ['1:02:03', 3723], ['00:01.500', 1.5], ['00:01,500', 1.5], [12, 12], ['abc', null], [-1, null]])('%s becomes %s', (input, seconds) => {
     expect(parseTime(input)).toBe(seconds);
   });
-  it('toont uren alleen als het nodig is', () => {
+  it('shows hours only when needed', () => {
     expect(formatTime(75)).toBe('1:15');
     expect(formatTime(3723)).toBe('1:02:03');
   });
 });
 
-describe('ondertitels', () => {
-  const cues = parseCaptions(`\uFEFFWEBVTT\r\n\r\n1\r\n00:01.000 --> 00:03.000 align:start\r\n<v Jan>Welkom bij de cursus &amp; veel plezier</v>\r\n\r\n00:04.000 --> 00:06.000\r\nWe beginnen met koffie`);
-  it('leest VTT zonder opmaak', () => {
+describe('captions', () => {
+  const cues = parseCaptions(`\uFEFFWEBVTT\r\n\r\n1\r\n00:01.000 --> 00:03.000 align:start\r\n<v Jan>Welcome to the course &amp; have fun</v>\r\n\r\n00:04.000 --> 00:06.000\r\nWe start with coffee`);
+  it('reads VTT without markup', () => {
     expect(cues).toEqual([
-      { start: 1, end: 3, text: 'Welkom bij de cursus & veel plezier' },
-      { start: 4, end: 6, text: 'We beginnen met koffie' },
+      { start: 1, end: 3, text: 'Welcome to the course & have fun' },
+      { start: 4, end: 6, text: 'We start with coffee' },
     ]);
   });
-  it('leest SRT', () => {
-    expect(parseCaptions('1\n00:00:01,000 --> 00:00:02,500\nHallo')).toEqual([{ start: 1, end: 2.5, text: 'Hallo' }]);
+  it('reads SRT', () => {
+    expect(parseCaptions('1\n00:00:01,000 --> 00:00:02,500\nHello')).toEqual([{ start: 1, end: 2.5, text: 'Hello' }]);
   });
-  it('vindt een woord met een tikfout, maar niet zomaar iets', () => {
+  it('finds a word with a typo, but not just anything', () => {
     const options = { minLength: 2, threshold: 0.3 };
-    expect(searchCues(cues, 'kofie', options).map((cue) => cue.start)).toEqual([4]);
-    expect(searchCues(cues, 'factuur', options)).toEqual([]);
+    expect(searchCues(cues, 'cofee', options).map((cue) => cue.start)).toEqual([4]);
+    expect(searchCues(cues, 'invoice', options)).toEqual([]);
     expect(searchCues(cues, 'k', options)).toEqual([]);
   });
 });
 
 describe('presets', () => {
-  it('laat de laatste laag winnen zonder de rest te wissen', () => {
+  it('lets the last layer win without clearing the rest', () => {
     const config = mergePresets({ style: { logo: '/logo.svg', radius: 2 } }, resolvePreset('course'), { style: { radius: 20 } });
     expect(config.style).toMatchObject({ logo: '/logo.svg', radius: 20 });
     expect(config.skin).toBe('stacked');
     expect(config.behavior.savePosition).toBe(true);
   });
-  it('meldt een onbekende preset', () => expect(() => resolvePreset('bestaatniet')).toThrow('bestaatniet'));
+  it('reports an unknown preset', () => expect(() => resolvePreset('bestaatniet')).toThrow('bestaatniet'));
 });
 
-describe('stijl', () => {
-  it('kiest leesbare tekst op elke merkkleur', () => {
-    expect([readableOn('#ffd21f'), readableOn('#fff'), readableOn('#8c1c34'), readableOn('geen kleur')]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff']);
+describe('style', () => {
+  it('chooses readable text on any brand color', () => {
+    expect([readableOn('#ffd21f'), readableOn('#fff'), readableOn('#8c1c34'), readableOn('not a color')]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff']);
   });
-  it('zet alleen ingestelde kleuren om en volgt een lichte balk met donkere knoppen', () => {
+  it('converts only set colors and matches a light bar with dark buttons', () => {
     const plain = styleVariables(mergePresets({}).style);
     expect(plain).not.toHaveProperty('--pp-brand');
     expect(plain).not.toHaveProperty('--pp-frame');
@@ -86,7 +86,7 @@ describe('stijl', () => {
 });
 
 describe('WatchTracker', () => {
-  it('telt gekeken stukken, geen overgeslagen stukken', () => {
+  it('counts watched parts, not skipped parts', () => {
     const tracker = new WatchTracker();
     for (let time = 0; time <= 10; time += 0.5) tracker.tick(time, 100, 1);
     tracker.break();
@@ -96,7 +96,7 @@ describe('WatchTracker', () => {
     expect(tracker.percentReached).toBe(95);
     expect(tracker.serialize().slice(20, 80)).toBe('0'.repeat(60));
   });
-  it('ziet een sprong tussen twee meldingen als spoelen', () => {
+  it('treats a jump between two updates as seeking', () => {
     const tracker = new WatchTracker();
     tracker.tick(1, 100, 1);
     tracker.tick(50, 100, 1);
@@ -105,14 +105,14 @@ describe('WatchTracker', () => {
 });
 
 describe('videoSchema', () => {
-  it('beschrijft video en hoofdstukken', () => {
+  it('describes video and chapters', () => {
     const schema = videoSchema({
-      src: 'https://youtu.be/aqz-KE-bpKQ', title: 'Les 1', uploadDate: '2026-12-26', durationSeconds: 90, pageUrl: 'https://voorbeeld.nl/les',
-      chapters: [{ time: 0, title: 'Begin' }, { time: '1:00', title: 'Slot' }],
+      src: 'https://youtu.be/aqz-KE-bpKQ', title: 'Lesson 1', uploadDate: '2026-12-26', durationSeconds: 90, pageUrl: 'https://example.com/lesson',
+      chapters: [{ time: 0, title: 'Start' }, { time: '1:00', title: 'Ending' }],
     });
     expect(schema).toMatchObject({
-      name: 'Les 1', duration: 'PT90S', embedUrl: 'https://www.youtube.com/embed/aqz-KE-bpKQ',
-      hasPart: [{ startOffset: 0, endOffset: 60 }, { startOffset: 60, endOffset: 90, url: 'https://voorbeeld.nl/les#t=60' }],
+      name: 'Lesson 1', duration: 'PT90S', embedUrl: 'https://www.youtube.com/embed/aqz-KE-bpKQ',
+      hasPart: [{ startOffset: 0, endOffset: 60 }, { startOffset: 60, endOffset: 90, url: 'https://example.com/lesson#t=60' }],
     });
   });
 });

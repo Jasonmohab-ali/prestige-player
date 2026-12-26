@@ -1,44 +1,42 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { PlayerController, type Interrupt } from '../core/controller';
-import { mergePresets, resolvePreset } from '../core/presets';
+import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
 import { cloudflareBase, defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
 import { hasGivenEmail } from '../core/storage';
 import { styleVariables } from '../core/style';
-import type { AnalyticsAdapter, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, VideoSource, Viewer } from '../core/types';
-import { PlayerContext, usePlayer, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
+import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, VideoSource, Viewer } from '../core/types';
+import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
 import { Controls } from './Controls';
 import { CloseIcon, PlayIcon } from './icons';
-import { fill, type Labels } from './labels';
+import { fill } from './labels';
 import { Loader } from './Loader';
 import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
 
 export interface PrestigePlayerProps extends Partial<MediaItem> {
-  /** Id uit de mediabibliotheek van PrestigeProvider. Losse props gaan voor op de bibliotheek. */
+  /** Id from the PrestigeProvider media library. Individual props take priority over the library. */
   mediaId?: string;
-  /** Naam in statistieken en opgeslagen positie. */
+  /** Name in analytics and saved position. */
   videoId?: string;
   playsInline?: boolean;
-  /** playback: direct laden. page: pas laden bij interactie. extreme: ook geen beeld vooraf. */
+  /** playback: load right away. page: load on interaction. extreme: no poster in advance either. */
   performance?: Performance;
   viewer?: Viewer;
-  /** Haalt een toegangstoken op voor een afgeschermde Cloudflare-video. */
+  /** Fetches an access token for a private Cloudflare video. */
   getToken?: () => Promise<string>;
-  /** false laadt niets van de videodienst totdat de kijker akkoord geeft. */
+  /** false loads nothing from the video service until the viewer agrees. */
   consent?: boolean;
   onConsent?: () => void;
   analytics?: AnalyticsAdapter[];
   onEvent?: (event: PlayerEvent) => void;
   onEmail?: (email: string, videoId: string) => Promise<void> | void;
-  /** Geeft toegang tot de speler, bijvoorbeeld om zelf te spoelen. */
+  /** Gives access to the player, for example to seek yourself. */
   onController?: (controller: PlayerController | null) => void;
   className?: string;
 }
 
-const SERVICE: Record<VideoSource['type'], string> = {
-  cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', hls: 'een andere server', file: 'een andere server', audio: 'een andere server', protected: 'de videoserver van deze website',
-};
+const SERVICE: Partial<Record<VideoSource['type'], string>> = { cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom' };
 
 interface Resolved {
   props: PrestigePlayerProps;
@@ -48,13 +46,13 @@ interface Resolved {
 
 function resolveProps(props: PrestigePlayerProps, settings: PrestigeSettings): Resolved | string {
   const media = props.mediaId ? settings.media[props.mediaId] : undefined;
-  if (props.mediaId && !media && !props.src) return `Video "${props.mediaId}" staat niet in de mediabibliotheek.`;
+  if (props.mediaId && !media && !props.src) return `Video "${props.mediaId}" is not in the media library.`;
   const given = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
   const merged: PrestigePlayerProps = { ...media, ...given };
-  if (!merged.src) return 'Geef een src of mediaId op.';
+  if (!merged.src) return 'Provide a src or mediaId.';
   try {
     const preset = resolvePreset(merged.preset ?? 'default', settings.presets);
-    return { props: merged, source: parseSource(merged.src), config: mergePresets(settings.defaults, preset, merged.options) };
+    return { props: merged, source: parseSource(merged.src), config: mergePresets(defaultTexts(merged.language), settings.defaults, preset, merged.options) };
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -62,12 +60,11 @@ function resolveProps(props: PrestigePlayerProps, settings: PrestigeSettings): R
 
 export function PrestigePlayer(props: PrestigePlayerProps) {
   const settings = usePrestigeSettings();
-  const { labels } = settings;
   const [accepted, setAccepted] = useState(false);
   const resolved = resolveProps(props, settings);
   if (typeof resolved === 'string') return <div className="pp pp-failed" role="alert">{resolved}</div>;
   if (resolved.props.consent === false && !accepted) {
-    return <Consent source={resolved.source} labels={labels} aspectRatio={resolved.props.aspectRatio} onAccept={() => { setAccepted(true); resolved.props.onConsent?.(); }} />;
+    return <Consent source={resolved.source} language={resolved.props.language} aspectRatio={resolved.props.aspectRatio} onAccept={() => { setAccepted(true); resolved.props.onConsent?.(); }} />;
   }
   return <Player key={`${sourceKey(resolved.source)}|${resolved.props.videoId ?? resolved.props.mediaId ?? ''}`} {...resolved} />;
 }
@@ -77,8 +74,9 @@ function ratioStyle(aspectRatio: string | undefined): string | undefined {
   return match ? `${match[1]} / ${match[2]}` : undefined;
 }
 
-function Consent({ source, labels, aspectRatio, onAccept }: { source: VideoSource; labels: Labels; aspectRatio: string | undefined; onAccept: () => void }) {
-  const service = SERVICE[source.type];
+function Consent({ source, language, aspectRatio, onAccept }: { source: VideoSource; language: Language | undefined; aspectRatio: string | undefined; onAccept: () => void }) {
+  const labels = useLabels(language);
+  const service = SERVICE[source.type] ?? (source.type === 'protected' ? labels.ownServer : labels.anotherServer);
   return (
     <div className="pp" data-skin="modern">
       <div className="pp-stage" style={{ aspectRatio: ratioStyle(aspectRatio) }}>
@@ -95,7 +93,7 @@ function Consent({ source, labels, aspectRatio, onAccept }: { source: VideoSourc
 function buildInterrupts(config: PresetConfig, viewer: Viewer | undefined): Interrupt[] {
   const { emailCapture, callToAction } = config;
   return [
-    // Van een ingelogde kijker is het adres al bekend.
+    // The address of a signed-in viewer is already known.
     ...(emailCapture.enabled && !viewer?.email && !hasGivenEmail() ? [{ id: EMAIL_INTERRUPT, at: emailCapture.at, repeats: false }] : []),
     ...(callToAction.enabled ? [{ id: CTA_INTERRUPT, at: callToAction.at, repeats: true }] : []),
   ];
@@ -105,6 +103,8 @@ function Player({ props, source, config }: Resolved) {
   const settings = usePrestigeSettings();
   const viewer = props.viewer ?? settings.viewer;
   const analytics = props.analytics ?? settings.analytics;
+  const labels = useLabels(props.language);
+  const identity = viewer?.email ?? viewer?.id ?? viewer?.name;
   const media = useRef<HTMLDivElement>(null);
   const { onController } = props;
 
@@ -122,13 +122,14 @@ function Player({ props, source, config }: Resolved) {
     hideYoutubeUi: config.behavior.hideYoutubeUi,
     onEnd: config.behavior.onEnd,
     analytics,
+    ...(identity && { viewer: identity }),
     ...(props.getToken && { getToken: props.getToken }),
     ...(props.onEvent && { onEvent: props.onEvent }),
   };
   const videoId = props.videoId ?? props.mediaId;
   const [controller] = useState(() => new PlayerController({ source, ...(videoId && { videoId }), ...controllerOptions }));
 
-  // Eerst bijwerken, dan koppelen: de volgorde van deze effecten telt.
+  // Update first, then connect: the order of these effects matters.
   useEffect(() => controller.update({ ...controllerOptions, interrupts: buildInterrupts(config, viewer) }));
   useEffect(() => {
     controller.attach(media.current!);
@@ -139,7 +140,7 @@ function Player({ props, source, config }: Resolved) {
     return () => onController?.(null);
   }, [controller, onController]);
 
-  const context = { controller, config, labels: settings.labels };
+  const context = { controller, config, labels };
   return (
     <PlayerContext.Provider value={context}>
       <Shell props={props} source={source} viewer={viewer} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} />
@@ -156,10 +157,10 @@ function usePoster(source: VideoSource, props: PrestigePlayerProps): string | nu
     const request = new AbortController();
     fetchPoster(source, request.signal).then(
       (url) => { if (!request.signal.aborted) setFetched(url); },
-      () => { /* Zonder stilstaand beeld blijft de achtergrond effen; de video zelf werkt gewoon. */ },
+      () => { /* Without a poster image the background stays plain; the video itself works fine. */ },
     );
     return () => request.abort();
-    // De speler wordt opnieuw gemaakt als de bron wijzigt.
+    // The player is created again when the source changes.
   }, [skip]);
   return props.performance === 'extreme' ? null : (direct ?? fetched);
 }
@@ -169,7 +170,7 @@ function Poster({ url }: { url: string }) {
   const fallback = () => setSource((current) => current.replace('maxresdefault', 'hqdefault'));
   return (
     <img className="pp-poster" src={source} alt="" onError={fallback}
-      // YouTube stuurt een grijs plaatje van 120 pixels als de grote versie niet bestaat.
+      // YouTube sends a gray 120-pixel image when the large version does not exist.
       onLoad={(event) => { if (event.currentTarget.naturalWidth === 120) fallback(); }} />
   );
 }
@@ -197,7 +198,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
   const hasProgress = usePlayerState((state) => state.currentTime > 0);
   const mark = usePlayerState((state) => state.mark);
   const poster = usePoster(source, props);
-  const audio = source.type === 'audio';
+  const audio = source.type === 'audio' || props.audio === true;
   const { sticky, dismiss } = useSticky(controller, slot, behavior.stickyOnScroll);
   const { mode, toggle: toggleFullscreen } = useFullscreen(controller, root);
   const { idle, wake, sleep } = useIdle(behavior.autoHide && playing && !audio);
@@ -207,13 +208,13 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
   const title = props.title ?? '';
   const isFrame = ['youtube', 'vimeo', 'loom'].includes(source.type);
   const showStart = !playing && !interrupt && !error && !needsDirectTap && !buffering && config.controls.largePlay && !audio;
-  // YouTube en Loom tonen eigen knoppen zolang de video stilstaat; het beeld ervoor houdt die verborgen.
+  // YouTube and Loom show their own buttons while the video is paused; the image in front keeps them hidden.
   const showPoster = poster && !needsDirectTap && !previewing && (!started || !hasProgress);
   const thumbnail = source.type === 'cloudflare' && !props.getToken
     ? (time: number) => `${cloudflareBase(source)}/thumbnails/thumbnail.jpg?time=${time}s&height=144`
     : undefined;
 
-  // De startknop en schermen over de video verdwijnen na gebruik. Zonder focus op de speler werken de sneltoetsen dan niet meer.
+  // The start button and screens over the video disappear after use. Without focus on the player the keyboard shortcuts would stop working.
   const focusPlayer = () => root.current?.focus({ preventScroll: true });
   useEffect(() => (interrupt ? focusPlayer : undefined), [interrupt]);
 
@@ -272,7 +273,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           )}
           {previewing && props.previewImage && <img className="pp-preview" src={props.previewImage} alt="" />}
           {previewing && playing && !props.previewImage && <span className="pp-sound">{labels.tapForSound}</span>}
-          {(config.watermark.enabled || mark) && started && <Watermark viewer={viewer} mark={mark} />}
+          {!audio && (config.watermark.enabled || mark) && started && <Watermark viewer={viewer} mark={mark} />}
           {(props.overlays ?? []).map((overlay) => <TimedOverlayView key={overlay.id} overlay={overlay} />)}
           {style.logo && !style.hideLogo && <Logo url={style.logo} link={style.logoLink} position={style.logoPosition} />}
           <Captions />
@@ -287,7 +288,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           {interrupt === CTA_INTERRUPT && <CallToAction />}
           {error && (
             <div className="pp-modal" role="alert">
-              <p className="pp-headline">{error}</p>
+              <p className="pp-headline">{labels.errors[error] ?? error}</p>
               <button type="button" className="pp-cta" onClick={() => controller.retry()}>{labels.retry}</button>
             </div>
           )}

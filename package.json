@@ -1,15 +1,36 @@
 {
   "name": "prestige-player",
   "version": "0.1.0",
-  "private": true,
-  "description": "Videospeler voor React en JavaScript: Cloudflare Stream, YouTube, Loom, Vimeo, HLS en mp4",
+  "description": "Video player for React and JavaScript with its own admin: Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4",
+  "license": "MIT",
+  "keywords": [
+    "video-player",
+    "react",
+    "cloudflare-stream",
+    "youtube",
+    "loom",
+    "vimeo",
+    "hls",
+    "copy-protection",
+    "video-analytics"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jasonmohab-ali/prestige-player.git"
+  },
+  "homepage": "https://github.com/Jasonmohab-ali/prestige-player#readme",
+  "bugs": "https://github.com/Jasonmohab-ali/prestige-player/issues",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "sideEffects": [
     "**/*.css",
     "./dist/standalone/*"
   ],
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
     ".": {
@@ -36,7 +57,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "node test/browser/run.mjs",
-    "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/aanval.mjs && node test/browser/admin.mjs",
+    "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/attack.mjs && node test/browser/admin.mjs",
     "worker:dev": "npm run build && wrangler d1 migrations apply prestige-player --local && wrangler dev"
   },
   "peerDependencies": {

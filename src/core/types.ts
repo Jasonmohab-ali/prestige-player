@@ -2,11 +2,11 @@ export type SourceType = 'cloudflare' | 'youtube' | 'vimeo' | 'loom' | 'hls' | '
 
 export interface VideoSource {
   type: SourceType;
-  /** Video-id bij Cloudflare, YouTube, Vimeo en Loom; de volledige URL bij hls, file, audio en protected. */
+  /** Video id at Cloudflare, YouTube, Vimeo and Loom; the full URL for hls, file, audio and protected. */
   id: string;
-  /** Klantcode uit customer-<code>.cloudflarestream.com. */
+  /** Customer code from customer-<code>.cloudflarestream.com. */
   customerCode?: string;
-  /** Extra sleutel voor een niet-openbare Vimeo-video. */
+  /** Extra key for an unlisted Vimeo video. */
   hash?: string;
 }
 
@@ -30,7 +30,7 @@ export interface Cue {
 export type OverlayPosition =
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
 
-/** Logo of tekst die gedurende een deel van de video in beeld staat. */
+/** Logo or text shown during part of the video. */
 export interface TimedOverlay {
   id: string;
   text?: string;
@@ -66,17 +66,17 @@ export interface BehaviorConfig {
   timeDisplay: 'elapsed' | 'remaining';
   savePosition: boolean;
   captionsOnByDefault: boolean;
-  /** Speelt alleen als het tabblad en de speler zichtbaar zijn. */
+  /** Only plays while the tab and the player are visible. */
   focusMode: boolean;
   stickyOnScroll: boolean;
   onEnd: 'stop' | 'restart' | 'loop';
-  /** Experimenteel: snijdt de titelbalk en het logo van YouTube buiten beeld. */
+  /** Experimental: crops the YouTube title bar and logo out of view. */
   hideYoutubeUi: boolean;
 }
 
 export interface StyleConfig {
   brandColor?: string;
-  /** Tekst en symbolen op de merkkleur. Leeg: zwart of wit, wat het best leesbaar is. */
+  /** Text and icons on the brand color. Empty: black or white, whichever reads best. */
   onBrandColor?: string;
   background?: string;
   font: 'page' | 'system' | 'rounded' | 'serif' | 'mono';
@@ -86,14 +86,14 @@ export interface StyleConfig {
   shadow: 'none' | 'soft' | 'strong';
 
   playShape: 'circle' | 'rounded' | 'square' | 'wide' | 'plain';
-  /** Procenten van de gewone grootte. Geldt ook voor de andere maten hieronder die op Size eindigen. */
+  /** Percent of the normal size. Also applies to the other sizes below that end in Size. */
   playSize: number;
   playColor?: string;
   playIconColor?: string;
   playPulse: boolean;
-  /** Maakt het stilstaande beeld donkerder, in procenten. */
+  /** Darkens the poster image, in percent. */
   posterDim: number;
-  /** Titel over het stilstaande beeld. */
+  /** Title over the poster image. */
   showTitle: boolean;
 
   controlsBackground?: string;
@@ -107,14 +107,14 @@ export interface StyleConfig {
   loader: 'ring' | 'dots' | 'bars' | 'pulse' | 'image' | 'none';
   loaderColor?: string;
   loaderSize: number;
-  /** Eigen afbeelding of bewegende gif bij loader "image". */
+  /** Own image or animated gif with loader "image". */
   loaderImage?: string;
 
   logo?: string;
   logoLink?: string;
   hideLogo: boolean;
   logoPosition: OverlayPosition;
-  /** Grootste breedte in pixels. */
+  /** Maximum width in pixels. */
   logoSize: number;
   logoOpacity: number;
 
@@ -126,7 +126,7 @@ export interface StyleConfig {
 
 export interface EmailCaptureConfig {
   enabled: boolean;
-  /** Moment in procenten van de video, 0 tot 100. */
+  /** Moment in percent of the video, 0 to 100. */
   at: number;
   allowSkip: boolean;
   headline: string;
@@ -161,7 +161,7 @@ export interface ActionBarConfig {
   button: 'none' | 'custom' | 'youtube';
   buttonText: string;
   buttonLink?: string;
-  /** Kanaal-id (UC...) of handle (@naam) voor de abonneerknop. */
+  /** Channel id (UC...) or handle (@name) for the subscribe button. */
   youtubeChannel?: string;
   buttonColor?: string;
   buttonTextColor?: string;
@@ -170,15 +170,15 @@ export interface ActionBarConfig {
 
 export interface WatermarkConfig {
   enabled: boolean;
-  /** Mag {email}, {name}, {id}, {date} en {domain} bevatten. */
+  /** May contain {email}, {name}, {id}, {date} and {domain}. */
   text: string;
-  /** Afbeelding in plaats van of boven de tekst. */
+  /** Image instead of or above the text. */
   image?: string;
-  /** alternate: springt steeds naar een andere hoek. */
+  /** alternate: keeps moving to another corner. */
   position: OverlayPosition | 'alternate';
-  /** Seconden per hoek bij alternate. */
+  /** Seconds per corner with alternate. */
   interval: number;
-  /** Procenten van de gewone grootte. */
+  /** Percent of the normal size. */
   size: number;
   color: string;
   background: string;
@@ -189,7 +189,7 @@ export interface SearchConfig {
   enabled: boolean;
   placeholder: string;
   minLength: number;
-  /** 0 = letterlijk, 1 = alles past. */
+  /** 0 = literal, 1 = everything matches. */
   threshold: number;
 }
 
@@ -207,7 +207,10 @@ export interface PresetConfig {
 
 export type PresetInput = { [K in keyof PresetConfig]?: PresetConfig[K] extends object ? Partial<PresetConfig[K]> : PresetConfig[K] };
 
-/** Een video zoals hij in de mediabibliotheek staat. */
+/** Languages the player has its own texts for. */
+export type Language = 'en' | 'nl';
+
+/** A video as stored in the media library. */
 export interface MediaItem {
   src: string | VideoSource;
   title?: string;
@@ -216,19 +219,23 @@ export interface MediaItem {
   chapters?: Chapter[];
   captions?: CaptionTrack[];
   overlays?: TimedOverlay[];
-  /** Bijvoorbeeld "16:9", "9:16" of "1:1". */
+  /** For example "16:9", "9:16" or "1:1". */
   aspectRatio?: string;
   preset?: string | PresetInput;
-  /** Past losse onderdelen van de preset aan voor alleen deze video. */
+  /** Changes individual parts of the preset for this video only. */
   options?: PresetInput;
   autoplay?: boolean;
-  /** Speelt zonder geluid als voorproefje; een klik start de video met geluid. */
+  /** Plays muted as a preview; a click starts the video with sound. */
   mutedPreview?: boolean;
-  /** Herhaalt alleen de eerste seconden als voorproefje. */
+  /** Repeats only the first seconds as a preview. */
   previewSeconds?: number;
-  /** Afbeelding over de gedempte voorvertoning. */
+  /** Image over the muted preview. */
   previewImage?: string;
   previewCaptions?: boolean;
+  /** Shows the compact audio player. Only needed when the link itself does not end in .mp3 or similar. */
+  audio?: boolean;
+  /** Language of the buttons and messages. */
+  language?: Language;
 }
 
 export interface Viewer {
@@ -254,7 +261,7 @@ export interface Capabilities {
   quality: boolean;
 }
 
-/** Wat een bron over het afspelen meldt. */
+/** What a source reports about playback. */
 export interface MediaState {
   ready: boolean;
   playing: boolean;
@@ -270,7 +277,7 @@ export interface MediaState {
   quality: number;
   nativeCaptions: CaptionOption[];
   capabilities: Capabilities;
-  /** Verplicht watermerk bij een video met kopieerslot: wie er kijkt en de kijkcode. */
+  /** Mandatory watermark for a video with a copy lock: who is watching and the viewer code. */
   mark: string | null;
   error: string | null;
 }
@@ -285,11 +292,11 @@ export interface PlayerEvent {
   sessionId: string;
   time: number;
   duration: number;
-  /** Positie in de video in procenten. Bij milestone: 10, 20, ... 100. */
+  /** Position in the video in percent. For milestone: 10, 20, ... 100. */
   percent: number;
-  /** Deel van de video dat echt bekeken is, dus zonder overgeslagen stukken. */
+  /** Part of the video that was really watched, so without skipped parts. */
   watchedPercent: number;
-  /** E-mailadres, hoofdstuktitel, link of foutmelding, afhankelijk van het type. */
+  /** Email address, chapter title, link or error message, depending on the type. */
   detail?: string;
 }
 
@@ -300,12 +307,14 @@ export interface ViewReport {
   duration: number;
   secondsWatched: number;
   percentReached: number;
-  /** 100 tekens, per procent van de video '1' (bekeken) of '0'. */
+  /** 100 characters, per percent of the video '1' (watched) or '0'. */
   buckets: string;
+  /** Email address, id or name, when the website or the email form told the player who is watching. */
+  viewer?: string;
 }
 
 export interface AnalyticsAdapter {
   onEvent?: (event: PlayerEvent) => void;
-  /** Komt elke 15 seconden tijdens het kijken en bij het verlaten van de pagina. */
+  /** Arrives every 15 seconds while watching and when leaving the page. */
   onReport?: (report: ViewReport, leaving: boolean) => void;
 }

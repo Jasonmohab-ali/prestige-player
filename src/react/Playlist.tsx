@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PlayerController } from '../core/controller';
-import type { PlayerEvent } from '../core/types';
-import { usePrestigeSettings } from './context';
+import type { Language, PlayerEvent } from '../core/types';
+import { useLabels } from './context';
 import { CheckIcon, PlayIcon } from './icons';
 import { fill } from './labels';
 import { PrestigePlayer, type PrestigePlayerProps } from './PrestigePlayer';
@@ -9,16 +9,18 @@ import { PrestigePlayer, type PrestigePlayerProps } from './PrestigePlayer';
 export interface PlaylistItem extends PrestigePlayerProps {
   id: string;
   title: string;
-  /** Tekst voor de lengte, zoals "4 min". Leeg laten verbergt hem. */
+  /** Text for the length, such as "4 min". Leave empty to hide it. */
   duration?: string;
 }
 
 export interface PlaylistProps {
   items: PlaylistItem[];
   heading?: string;
+  /** Language of the texts in the list. */
+  language?: Language;
   singular?: string;
   plural?: string;
-  /** Seconden aftellen naar de volgende video. 0 gaat direct door. */
+  /** Seconds to count down to the next video. 0 continues right away. */
   transitionDuration?: number;
   autoAdvance?: boolean;
   highlightColor?: string;
@@ -30,10 +32,11 @@ export interface PlaylistProps {
 }
 
 export function Playlist({
-  items, heading = '', singular = 'video', plural = "video's", transitionDuration = 5, autoAdvance = true,
+  items, heading = '', language, singular, plural, transitionDuration = 5, autoAdvance = true,
   highlightColor, backgroundColor, textColor, borderWidth, borderRadius, onItemChange,
 }: PlaylistProps) {
-  const { labels } = usePrestigeSettings();
+  const labels = useLabels(language);
+  const many = plural ?? labels.videos;
   const [currentId, setCurrentId] = useState(items[0]?.id);
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -89,7 +92,7 @@ export function Playlist({
   } as CSSProperties;
 
   return (
-    <section className="pp-playlist" style={style} aria-label={heading || plural}>
+    <section className="pp-playlist" style={style} aria-label={heading || many}>
       <div className="pp-playlist-player">
         <PrestigePlayer key={id} videoId={playerProps.mediaId ?? id} {...playerProps} autoplay={playOnLoad || (playerProps.autoplay ?? false)}
           onEvent={handleEvent} onController={(value) => { controller.current = value; onController?.(value); }} />
@@ -104,7 +107,7 @@ export function Playlist({
       <div className="pp-list">
         <header>
           {heading && <h2>{heading}</h2>}
-          <p>{items.length} {items.length === 1 ? singular : plural}</p>
+          <p>{items.length} {items.length === 1 ? (singular ?? labels.video) : many}</p>
         </header>
         <ol>
           {items.map((item, position) => (

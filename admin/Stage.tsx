@@ -4,12 +4,12 @@ import { forgetEmailGiven } from '../src/core/storage';
 
 export const SAMPLE: MediaItem = {
   src: 'https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8',
-  chapters: [{ time: 0, title: 'Begin' }, { time: 10, title: 'Midden' }, { time: 22, title: 'Einde' }],
+  chapters: [{ time: 0, title: 'Start' }, { time: 10, title: 'Middle' }, { time: 22, title: 'End' }],
 };
 
-const DEMO_VIEWER = { email: 'kijker@voorbeeld.nl', name: 'Voorbeeldkijker', id: '1024' };
+const DEMO_VIEWER = { email: 'viewer@example.com', name: 'Sample viewer', id: '1024' };
 
-/** Springt naar een percentage van de video, ook als die nog niet geladen is. */
+/** Jumps to a percentage of the video, even if it has not loaded yet. */
 export async function jumpTo(controller: PlayerController, percent: number): Promise<void> {
   await controller.load();
   const jump = () => {
@@ -27,11 +27,11 @@ interface StageProps {
   title: string;
   style: PresetInput | string | undefined;
   onController?: (controller: PlayerController | null) => void;
-  /** Vult watermerk en gegevens in met een voorbeeldkijker. */
+  /** Fills in the watermark and viewer details with a sample viewer. */
   demoViewer?: boolean;
 }
 
-/** Live voorbeeld naast de instellingen. Wat hier gebeurt, telt niet mee in de kijkcijfers. */
+/** Live preview next to the settings. What happens here does not count in the analytics. */
 export function Stage({ media, title, style, onController, demoViewer }: StageProps) {
   const [view, setView] = useState<'player' | 'loading'>('player');
   const [run, setRun] = useState(() => { forgetEmailGiven(); return 0; });
@@ -45,19 +45,19 @@ export function Stage({ media, title, style, onController, demoViewer }: StagePr
   const look = mergePresets(typeof style === 'object' ? style : undefined, media.options).style;
 
   return (
-    <section className="stage" aria-label="Voorbeeld">
+    <section className="stage" aria-label="Preview">
       <div className="screen">
         {view === 'loading'
-          ? <div className="pp" style={styleVariables(look)}><div className="pp-stage"><Loader style={look} label="Voorbeeld van het laadsymbool" /></div></div>
+          ? <div className="pp" style={styleVariables(look)}><div className="pp-stage"><Loader style={look} label="Preview of the loading indicator" /></div></div>
           : (
-            <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}`} {...media} autoplay={false} title={title} videoId="voorbeeld" {...(style !== undefined && { preset: style })} onController={receive}
+            <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}`} {...media} autoplay={false} title={title} videoId="sample" {...(style !== undefined && { preset: style })} onController={receive}
               onEmail={() => undefined} {...(demoViewer && { viewer: DEMO_VIEWER })} />
           )}
       </div>
-      <div className="stage-actions" role="group" aria-label="Voorbeeld bekijken">
-        <button type="button" onClick={restart}>Startscherm</button>
-        <button type="button" onClick={() => act((target) => { target.setMuted(true); void target.play(); })} disabled={view === 'loading'}>Afspelen</button>
-        <button type="button" aria-pressed={view === 'loading'} onClick={() => setView(view === 'loading' ? 'player' : 'loading')}>Laadsymbool</button>
+      <div className="stage-actions" role="group" aria-label="Preview state">
+        <button type="button" onClick={restart}>Start screen</button>
+        <button type="button" onClick={() => act((target) => { target.setMuted(true); void target.play(); })} disabled={view === 'loading'}>Play</button>
+        <button type="button" aria-pressed={view === 'loading'} onClick={() => setView(view === 'loading' ? 'player' : 'loading')}>Loading indicator</button>
       </div>
     </section>
   );

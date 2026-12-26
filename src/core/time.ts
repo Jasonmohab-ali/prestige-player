@@ -1,4 +1,4 @@
-/** Zet 80, "80", "1:20" of "1:02:03" om naar seconden. Geeft null bij onleesbare invoer. */
+/** Converts 80, "80", "1:20" or "1:02:03" to seconds. Returns null for unreadable input. */
 export function parseTime(value: number | string): number | null {
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
   const parts = value.trim().replace(',', '.').split(':');

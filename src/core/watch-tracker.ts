@@ -1,6 +1,6 @@
 import { percentOf } from './time';
 
-/** Houdt per procent van de video bij of het echt bekeken is; spoelen telt niet mee. */
+/** Tracks per percent of the video whether it was really watched; seeking does not count. */
 export class WatchTracker {
   private readonly buckets = new Array<boolean>(100).fill(false);
   private lastTime: number | null = null;
@@ -14,14 +14,14 @@ export class WatchTracker {
     this.percentReached = Math.max(this.percentReached, percentOf(time, duration));
     if (previous === null) return;
     const step = time - previous;
-    // Tijdmeldingen komen meerdere keren per seconde; een grotere sprong is spoelen.
+    // Time updates arrive several times per second; a larger jump is seeking.
     if (step <= 0 || step > 2 * Math.max(1, rate)) return;
     this.secondsWatched += step;
     const last = Math.min(99, Math.floor(percentOf(time, duration)));
     for (let index = Math.floor(percentOf(previous, duration)); index <= last; index += 1) this.buckets[index] = true;
   }
 
-  /** Aanroepen bij pauze of spoelen, zodat de sprong niet als kijktijd telt. */
+  /** Call on pause or seek, so the jump does not count as watch time. */
   break(): void {
     this.lastTime = null;
   }

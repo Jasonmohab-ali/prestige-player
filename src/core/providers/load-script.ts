@@ -1,6 +1,6 @@
 const pending = new Map<string, Promise<void>>();
 
-/** Laadt een script één keer per pagina. Na een fout mag een volgende poging opnieuw laden. */
+/** Loads a script once per page. After an error a next attempt may load it again. */
 export function loadScript(url: string): Promise<void> {
   const known = pending.get(url);
   if (known) return known;
@@ -12,7 +12,7 @@ export function loadScript(url: string): Promise<void> {
     script.onerror = () => {
       pending.delete(url);
       script.remove();
-      reject(new Error(`Laden mislukt: ${url}`));
+      reject(new Error(`Loading failed: ${url}`));
     };
     document.head.append(script);
   });

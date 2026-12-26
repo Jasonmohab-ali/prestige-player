@@ -1,4 +1,4 @@
-/** Alleen de onderdelen van Cloudflare die deze Worker gebruikt. */
+/** Only the parts of Cloudflare this Worker uses. */
 export interface Statement {
   bind(...values: unknown[]): Statement;
   first<T>(): Promise<T | null>;
@@ -18,14 +18,14 @@ export interface StreamVideo {
 
 export interface Env {
   DB: { prepare(sql: string): Statement };
-  /** Levert de losse spelerbestanden aan de instant videopagina. */
+  /** Serves the standalone player files to the instant video page. */
   ASSETS?: { fetch(request: Request): Promise<Response> };
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Strengere grens voor inlogpogingen. */
+  /** Stricter limit for sign-in attempts. */
   LOGIN_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Remt het leegtrekken van een video met kopieerslot. */
+  /** Slows down draining a video with a copy lock. */
   PART_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Cloudflare Stream, voor uploads, kijktokens en automatische ondertitels. */
+  /** Cloudflare Stream, for uploads, viewing tokens and automatic captions. */
   STREAM?: {
     video(id: string): {
       generateToken(options: { expiresAt: number }): Promise<string>;
@@ -35,12 +35,20 @@ export interface Env {
     videos: { list(options: { limit: number }): Promise<StreamVideo[]> };
     createDirectUpload(options: { maxDurationSeconds: number; requireSignedURLs: boolean; meta: Record<string, string> }): Promise<{ id: string; uploadURL: string }>;
   };
-  /** Wachtwoord van het beheer en token voor de API. */
+  /** R2 bucket for audio with a copy lock. */
+  AUDIO?: {
+    put(key: string, value: ArrayBuffer): Promise<unknown>;
+    get(key: string, options: { range: { offset: number; length: number } }): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+    delete(key: string): Promise<unknown>;
+  };
+  /** Password of the admin and token for the API. */
   ADMIN_TOKEN: string;
-  /** Websites die mogen meten en e-mails versturen, gescheiden door komma's. */
+  /** Websites allowed to report views and send emails, separated by commas. */
   ALLOWED_ORIGINS: string;
-  /** Adres dat elk nieuw e-mailadres krijgt, bijvoorbeeld een Make- of n8n-webhook. */
-  EMAIL_WEBHOOK?: string;
+  /** Address that receives every new email address and how far people watch, for example in Make, Zapier or n8n. */
+  WEBHOOK_URL?: string;
+  /** Signs every message to WEBHOOK_URL, so the receiver can check that it came from here. */
+  WEBHOOK_SECRET?: string;
 }
 
 export interface Context {

@@ -18,11 +18,11 @@ export interface Setting {
   label: string;
   control: Control;
   help?: string;
-  /** Verbergt de instelling zolang hij geen effect heeft. */
+  /** Hides the setting while it has no effect. */
   when?: (config: PresetConfig) => boolean;
 }
 
-/** Maakt een instelling; de naam wordt gecontroleerd tegen het type van de speler. */
+/** Creates a setting; its name is checked against the player's type. */
 export function setting<G extends Group>(group: G, key: keyof PresetConfig[G] & string, label: string, control: Control, extra: Pick<Setting, 'help' | 'when'> = {}): Setting {
   return { group, key, label, control, ...extra };
 }
@@ -31,7 +31,7 @@ export function change(config: PresetInput, group: Group, key: string, value: un
   return { ...config, [group]: { ...config[group], [key]: value } };
 }
 
-/** Tekent instellingen uit een lijst. Alleen wat je wijzigt komt in de opgeslagen stijl. */
+/** Draws settings from a list. Only what you change ends up in the saved style. */
 export function SettingsFields({ settings, config, onChange }: { settings: Setting[]; config: PresetInput; onChange: (config: PresetInput) => void }) {
   const merged = mergePresets(config);
   return settings.filter((item) => item.when?.(merged) ?? true).map(({ group, key, label, control, help }) => {

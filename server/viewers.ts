@@ -1,0 +1,139 @@
+import { HttpError, json, readJson } from './http';
+import { readSettings } from './library';
+import type { Context, Env } from './types';
+import { notify, type HookEvent } from './webhook';
+
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const ID = /^[\w:./?=&%-]{1,300}$/;
+/** Really watched, so skipping ahead does not count. The last seconds are often missed, hence 95 instead of 100. */
+const MARKS = [25, 50, 75, 95] as const;
+
+const number = (value: unknown, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
+
+const cleanViewer = (value: unknown): string | null => {
+  const text = typeof value === 'string' ? value.trim().slice(0, 120) : '';
+  return EMAIL.test(text) ? text.toLowerCase() : text || null;
+};
+const watched = (buckets: string) => buckets.split('1').length - 1;
+
+/** `confirmed` is who your own website says is watching. That counts for more than what the browser reports. */
+export async function saveView(request: Request, env: Env, context: Context, confirmed: (videoId: string) => Promise<string | null>): Promise<Response> {
+  const body = await readJson(request);
+  const duration = number(body.duration, 86_400);
+  const seconds = number(body.secondsWatched, 864_000);
+  const percent = number(body.percentReached, 100);
+  const { sessionId, videoId, buckets } = body;
+  if (typeof sessionId !== 'string' || !/^[\w-]{8,64}$/.test(sessionId) || typeof videoId !== 'string' || !ID.test(videoId)
+    || typeof buckets !== 'string' || !/^[01]{100}$/.test(buckets) || duration === null || seconds === null || percent === null) {
+    throw new HttpError(400, 'Incomplete view report.');
+  }
+  const title = typeof body.title === 'string' ? body.title.slice(0, 200) : null;
+  const viewer = (await readSettings(env)).trackViewers ? cleanViewer((await confirmed(videoId)) ?? body.viewer) : null;
+  const before = env.WEBHOOK_URL ? await env.DB.prepare('SELECT buckets FROM views WHERE session_id = ?1').bind(sessionId).first<{ buckets: string }>() : null;
+  // Reports only grow; an older report that arrives late must not overwrite a newer one.
+  await env.DB.prepare(`INSERT INTO views (session_id, video_id, title, duration, seconds_watched, percent_reached, buckets, viewer)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    ON CONFLICT (session_id) DO UPDATE SET duration = ?4, seconds_watched = ?5, percent_reached = ?6, buckets = ?7, viewer = COALESCE(?8, viewer)
+    WHERE video_id = ?2 AND seconds_watched <= ?5`)
+    .bind(sessionId, videoId, title, duration, Math.round(seconds), Math.round(percent), buckets, viewer).run();
+  const [from, to] = [before ? watched(before.buckets) : -1, watched(buckets)];
+  const event = (type: 'start' | 'progress' | 'complete', reached: number): HookEvent => ({ type, videoId, title, sessionId, viewer, percent: reached });
+  notify(env, context, [
+    ...(before ? [] : [event('start', 0)]),
+    ...MARKS.filter((mark) => from < mark && to >= mark).map((mark) => (mark === 95 ? event('complete', 100) : event('progress', mark))),
+  ]);
+  return new Response(null, { status: 204 });
+}
+
+export async function saveEmail(request: Request, env: Env, context: Context): Promise<Response> {
+  const body = await readJson(request);
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!EMAIL.test(email) || typeof body.videoId !== 'string' || !ID.test(body.videoId)) throw new HttpError(400, 'Invalid email address.');
+  await env.DB.prepare('INSERT INTO emails (video_id, email) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(body.videoId, email).run();
+  notify(env, context, [{ type: 'email', videoId: body.videoId, email }]);
+  return json({ ok: true });
+}
+
+export async function readStats(env: Env, url: URL): Promise<Response> {
+  const videoId = url.searchParams.get('videoId');
+  const day = (name: string, fallback: string) => {
+    const value = url.searchParams.get(name);
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback;
+  };
+  const range = [day('from', '0000-01-01'), `${day('to', '9999-12-31')} 23:59:59`];
+  const filter = videoId ? 'AND video_id = ?3' : '';
+  const values = videoId ? [...range, videoId] : range;
+  const [totals, patterns] = await Promise.all([
+    env.DB.prepare(`SELECT video_id, MAX(title) AS title, COUNT(*) AS views, SUM(seconds_watched) AS seconds, MAX(duration) AS duration
+      FROM views WHERE created_at BETWEEN ?1 AND ?2 ${filter} GROUP BY video_id ORDER BY views DESC LIMIT 200`)
+      .bind(...values).all<{ video_id: string; title: string | null; views: number; seconds: number; duration: number }>(),
+    env.DB.prepare(`SELECT video_id, buckets, COUNT(*) AS count FROM views WHERE created_at BETWEEN ?1 AND ?2 ${filter} GROUP BY video_id, buckets`)
+      .bind(...values).all<{ video_id: string; buckets: string; count: number }>(),
+  ]);
+  const retention = new Map<string, number[]>();
+  for (const row of patterns.results) {
+    const counts = retention.get(row.video_id) ?? new Array<number>(100).fill(0);
+    for (let index = 0; index < 100; index += 1) if (row.buckets[index] === '1') counts[index]! += row.count;
+    retention.set(row.video_id, counts);
+  }
+  return json(totals.results.map((row) => {
+    const counts = retention.get(row.video_id) ?? [];
+    return {
+      videoId: row.video_id, title: row.title, views: row.views, secondsWatched: row.seconds, duration: row.duration,
+      averagePercent: counts.reduce((sum, count) => sum + count, 0) / row.views, retention: counts,
+    };
+  }));
+}
+
+/** Forgets a person everywhere, for example when someone asks for it. */
+export async function deleteViewer(request: Request, env: Env): Promise<Response> {
+  const { viewer } = await readJson(request);
+  if (typeof viewer !== 'string') throw new HttpError(400, 'Provide the email address or name.');
+  await env.DB.prepare('DELETE FROM emails WHERE email = lower(?1)').bind(viewer).run();
+  await env.DB.prepare('UPDATE views SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
+  await env.DB.prepare('UPDATE plays SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
+  return new Response(null, { status: 204 });
+}
+
+/** Keeps a spreadsheet from running an entered address as a formula. */
+const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+
+export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
+  const { results } = await env.DB.prepare('SELECT email, video_id, created_at FROM emails ORDER BY created_at DESC LIMIT 50000')
+    .all<{ email: string; video_id: string; created_at: string }>();
+  if (!asCsv) return json(results);
+  const rows = results.map((row) => [row.email, row.video_id, row.created_at].map(csvCell).join(','));
+  return new Response(['email,video,date', ...rows].join('\r\n'), {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="emails.csv"', 'Cache-Control': 'no-store' },
+  });
+}
+
+/** Everyone who left an email address or was recognized while watching. */
+export async function listViewers(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(`SELECT viewer, SUM(videos) AS videos, SUM(seconds) AS seconds, MAX(last) AS lastSeen, MAX(email) AS email FROM (
+      SELECT viewer, COUNT(DISTINCT video_id) AS videos, SUM(seconds_watched) AS seconds, MAX(created_at) AS last, 0 AS email FROM views WHERE viewer IS NOT NULL GROUP BY viewer
+      UNION ALL SELECT email, 0, 0, MAX(created_at), 1 FROM emails GROUP BY email
+    ) GROUP BY viewer ORDER BY lastSeen DESC LIMIT 5000`)
+    .all<{ viewer: string; videos: number; seconds: number; lastSeen: string; email: number }>();
+  return json(results.map((row) => ({ ...row, email: row.email === 1 })));
+}
+
+/** What one person watched, per video. Several visits to the same video count together. */
+export async function readViewer(env: Env, viewer: string): Promise<Response> {
+  const [views, emails] = await Promise.all([
+    env.DB.prepare('SELECT video_id, title, buckets, seconds_watched, created_at FROM views WHERE viewer = ?1 ORDER BY created_at DESC LIMIT 2000')
+      .bind(viewer).all<{ video_id: string; title: string | null; buckets: string; seconds_watched: number; created_at: string }>(),
+    env.DB.prepare('SELECT video_id, created_at FROM emails WHERE email = ?1').bind(viewer).all<{ video_id: string; created_at: string }>(),
+  ]);
+  const videos = new Map<string, { videoId: string; title: string | null; views: number; seconds: number; buckets: string; lastSeen: string }>();
+  for (const row of views.results) {
+    const known = videos.get(row.video_id);
+    videos.set(row.video_id, {
+      videoId: row.video_id, title: known?.title ?? row.title, views: (known?.views ?? 0) + 1, seconds: (known?.seconds ?? 0) + row.seconds_watched,
+      buckets: known ? [...known.buckets].map((seen, index) => (seen === '1' ? '1' : row.buckets[index])).join('') : row.buckets,
+      lastSeen: known?.lastSeen ?? row.created_at,
+    });
+  }
+  return json({ viewer, videos: [...videos.values()], emails: emails.results.map((row) => ({ videoId: row.video_id, createdAt: row.created_at })) });
+}

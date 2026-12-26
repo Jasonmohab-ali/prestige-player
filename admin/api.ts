@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { MediaItem, PresetInput, VideoStats } from '../src';
+import { storedAudioId, type Language, type MediaItem, type PresetInput, type VideoStats } from '../src';
 
 export interface Media {
   id: string;
   title: string;
-  /** Alleen voor kijkers die de eigen website toelaat. */
+  /** Only for viewers your own website lets in. */
   private: boolean;
-  /** Kopieerslot. */
+  /** Copy lock. */
   protected: boolean;
   published: boolean;
   updatedAt: string;
@@ -21,12 +21,31 @@ export interface SavedStyle {
 export interface Settings {
   sites: string[];
   defaultStyle: string | null;
-  connections: { stream: boolean; emailWebhook: boolean };
+  language: Language;
+  /** Keep what each recognized viewer watched. */
+  trackViewers: boolean;
+  connections: { stream: boolean; audio: boolean; webhook: boolean };
 }
-export interface CollectedEmail {
-  email: string;
-  video_id: string;
-  created_at: string;
+export interface Viewer {
+  viewer: string;
+  videos: number;
+  seconds: number;
+  lastSeen: string;
+  /** Filled in the email form. */
+  email: boolean;
+}
+export interface ViewerHistory {
+  viewer: string;
+  /** `buckets` has a 1 for each percent of the video this person has seen. */
+  videos: Array<{ videoId: string; title: string | null; views: number; seconds: number; buckets: string; lastSeen: string }>;
+  emails: Array<{ videoId: string; createdAt: string }>;
+}
+export interface SavedPlaylist {
+  id: string;
+  title: string;
+  published: boolean;
+  updatedAt: string;
+  config: { items: string[]; autoAdvance: boolean; countdown: number };
 }
 export interface PlayRecord {
   code: string;
@@ -44,8 +63,8 @@ export interface StreamItem {
   private: boolean;
 }
 
-/** Wordt afgevuurd als de sessie verlopen is; App toont dan het inlogscherm. */
-export const SIGNED_OUT = 'prestige:uitgelogd';
+/** Fired when the session has expired; App then shows the sign-in screen. */
+export const SIGNED_OUT = 'prestige:signed-out';
 
 async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const raw = body instanceof Blob;
@@ -58,7 +77,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (response.ok) return data;
   if (response.status === 401 && path !== '/api/login') window.dispatchEvent(new Event(SIGNED_OUT));
-  throw new Error(data.error ?? `De server gaf status ${response.status}.`);
+  throw new Error(data.error ?? `The server returned status ${response.status}.`);
 }
 
 const path = (area: string, id: string) => `/api/${area}/${encodeURIComponent(id)}`;
@@ -77,16 +96,21 @@ export const api = {
   saveStyle: ({ id, name, config }: Omit<SavedStyle, 'updatedAt'>) => call<SavedStyle>('PUT', path('styles', id), { name, config }),
   deleteStyle: (id: string) => call<void>('DELETE', path('styles', id)),
   settings: (signal?: AbortSignal) => call<Settings>('GET', '/api/settings', undefined, signal),
-  saveSettings: (settings: Pick<Settings, 'sites' | 'defaultStyle'>) => call<Settings>('PUT', '/api/settings', settings),
+  saveSettings: ({ connections: _connections, ...settings }: Settings | (Omit<Settings, 'connections'> & { connections?: undefined })) => call<Settings>('PUT', '/api/settings', settings),
   stats: (from: string | null, signal?: AbortSignal) => call<VideoStats[]>('GET', `/api/stats${from ? `?from=${from}` : ''}`, undefined, signal),
-  emails: (signal?: AbortSignal) => call<CollectedEmail[]>('GET', '/api/emails', undefined, signal),
-  deleteEmail: (email: string) => call<void>('DELETE', '/api/emails', { email }),
+  viewers: (signal?: AbortSignal) => call<Viewer[]>('GET', '/api/viewers', undefined, signal),
+  viewer: (viewer: string, signal?: AbortSignal) => call<ViewerHistory>('GET', `/api/viewers?viewer=${encodeURIComponent(viewer)}`, undefined, signal),
+  deleteViewer: (viewer: string) => call<void>('DELETE', '/api/viewers', { viewer }),
+  playlists: (signal?: AbortSignal) => call<SavedPlaylist[]>('GET', '/api/playlists', undefined, signal),
+  savePlaylist: ({ id, title, published, config }: Omit<SavedPlaylist, 'updatedAt'>) => call<SavedPlaylist>('PUT', path('playlists', id), { title, published, config }),
+  deletePlaylist: (id: string) => call<void>('DELETE', path('playlists', id)),
+  uploadAudio: async (file: File) => (await call<{ url: string }>('POST', `/api/audio?name=${encodeURIComponent(file.name)}`, file)).url,
   stream: (signal?: AbortSignal) => call<StreamItem[]>('GET', '/api/stream', undefined, signal),
   createUpload: (name: string, seconds: number) => call<{ id: string; uploadURL: string }>('POST', '/api/stream', { name, seconds }),
   uploadFile: async (file: Blob) => (await call<{ url: string }>('POST', '/api/files', file)).url,
 };
 
-/** Stuurt een video rechtstreeks naar Cloudflare en meldt de voortgang in procenten. */
+/** Sends a video straight to Cloudflare and reports progress in percent. */
 export function sendVideo(url: string, file: File, onProgress: (percent: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -94,26 +118,27 @@ export function sendVideo(url: string, file: File, onProgress: (percent: number)
     body.append('file', file);
     request.open('POST', url);
     request.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100)); };
-    request.onload = () => (request.status < 300 ? resolve() : reject(new Error(`Cloudflare weigerde de video (status ${request.status}).`)));
-    request.onerror = () => reject(new Error('De verbinding viel weg tijdens het uploaden.'));
+    request.onload = () => (request.status < 300 ? resolve() : reject(new Error(`Cloudflare refused the video (status ${request.status}).`)));
+    request.onerror = () => reject(new Error('The connection was lost during the upload.'));
     request.send(body);
   });
 }
 
-/** Het adres waarop een video met kopieerslot af te spelen is, ook als concept in het beheer. */
+/** The address where a video with a copy lock can be played, also as a draft in the admin. */
 export function playable({ id, config, protected: isProtected }: Pick<Media, 'id' | 'config' | 'protected'>): MediaItem {
   if (!isProtected) return config;
-  return { ...config, src: `${window.location.origin}/api/play/${id}`, poster: config.poster ?? `/poster/${id}` };
+  const src = `${window.location.origin}/api/play/${id}`;
+  return storedAudioId(config.src) ? { ...config, src, audio: true } : { ...config, src, poster: config.poster ?? `/poster/${id}` };
 }
 
-/** Tijdstip uit de database, in de tijdzone van de beheerder. */
-export const when = (value: string) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' });
+/** Timestamp from the database, in the admin's time zone. */
+export const when = (value: string) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 type Loaded<T> = { data: T | null; error: string | null };
 
-/** Haalt gegevens op bij het openen van een scherm. `load` moet buiten het component staan of vast zijn. */
+/** Loads data when a screen opens. `load` must live outside the component or be stable. */
 export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Loaded<T> & { set: (data: T) => void; reload: () => void } {
   const [state, setState] = useState<Loaded<T>>({ data: null, error: null });
   const [attempt, setAttempt] = useState(0);
@@ -128,7 +153,7 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Loaded<T>
   return { ...state, set: (data) => setState({ data, error: null }), reload: () => { setState({ data: null, error: null }); setAttempt(attempt + 1); } };
 }
 
-/** Maakt van een titel een adres dat nog niet bestaat, zoals "les-1-kennismaken". */
+/** Turns a title into an address that does not exist yet, such as "lesson-1-introduction". */
 export function freeId(title: string, taken: string[]): string {
   const base = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'video';
   let id = base;

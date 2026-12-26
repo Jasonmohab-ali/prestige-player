@@ -1,74 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import { reportTo } from '../core/analytics';
 import type { MediaItem } from '../core/types';
-import { usePrestigeSettings } from './context';
-import { Loader } from './Loader';
 import { PrestigePlayer, type PrestigePlayerProps } from './PrestigePlayer';
+import { RemotePending, useRemote, type RemoteAddress } from './remote';
 
-export interface RemotePlayerProps extends Omit<PrestigePlayerProps, 'mediaId' | 'src'> {
-  /** Id van de video in het beheer. */
-  id: string;
-  /** Adres van de Prestige-server, bijvoorbeeld https://video.jouwdomein.nl. */
-  server: string;
-}
+export type RemotePlayerProps = RemoteAddress & Omit<PrestigePlayerProps, 'mediaId' | 'src'>;
 
-interface RemoteMedia {
+export interface RemoteMedia {
   id: string;
   title: string;
   config: MediaItem;
 }
 
-async function call<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'include', ...init });
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? `De videoserver gaf status ${response.status}.`);
-  return data;
-}
-
-const post = <T,>(url: string, body: unknown) =>
-  call<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-
-/** Toont een video zoals hij in het beheer is ingesteld. Een wijziging daar is hier direct te zien. */
+/** Shows a video as configured in the admin. A change there is visible here right away. */
 export function RemotePlayer(props: RemotePlayerProps) {
   return <LoadedPlayer key={`${props.server}|${props.id}`} {...props} />;
 }
 
 function LoadedPlayer({ id, server, ...props }: RemotePlayerProps) {
-  const { labels } = usePrestigeSettings();
-  const base = server.replace(/\/+$/, '');
-  const [media, setMedia] = useState<RemoteMedia | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const analytics = useMemo(() => [reportTo(`${base}/api/views`)], [base]);
-
-  useEffect(() => {
-    const request = new AbortController();
-    call<RemoteMedia>(`${base}/api/player/${encodeURIComponent(id)}`, { signal: request.signal }).then(
-      (data) => { if (!request.signal.aborted) setMedia(data); },
-      (cause: unknown) => { if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); },
-    );
-    return () => request.abort();
-  }, [base, id, attempt]);
-
-  if (!media) {
-    return (
-      <div className="pp" data-skin="modern">
-        <div className="pp-stage">
-          {error
-            ? (
-              <div className="pp-modal" role="alert">
-                <p className="pp-headline">{error}</p>
-                <button type="button" className="pp-cta" onClick={() => { setError(null); setAttempt(attempt + 1); }}>{labels.retry}</button>
-              </div>
-            )
-            : <Loader style={{ loader: 'ring' }} label={labels.loading} />}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <PrestigePlayer {...media.config} title={media.title} videoId={media.id} analytics={analytics}
-      onEmail={async (email, videoId) => { await post(`${base}/api/emails`, { email, videoId }); }}
-      {...props} />
-  );
+  const { data: media, error, connections, retry } = useRemote<RemoteMedia>({ id, server }, 'player');
+  if (!media) return <RemotePending error={error} language={props.language} onRetry={retry} />;
+  return <PrestigePlayer {...media.config} title={media.title} videoId={media.id} {...connections} {...props} />;
 }

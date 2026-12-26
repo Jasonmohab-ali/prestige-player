@@ -10,12 +10,12 @@ export const json = (data: unknown, status = 200) => Response.json(data, { statu
 
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, 'Te veel gegevens.');
+  if (text.length > MAX_BODY) throw new HttpError(413, 'Too much data.');
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {
-    // Valt door naar dezelfde foutmelding als een verkeerd type.
+    // Falls through to the same error as a wrong type.
   }
-  throw new HttpError(400, 'Geen geldige JSON.');
+  throw new HttpError(400, 'Not valid JSON.');
 }
