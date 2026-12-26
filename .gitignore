@@ -1,0 +1,7 @@
+.dev.vars
+.wrangler
+demo-dist
+dist
+node_modules
+test-results
+test/browser/shots
