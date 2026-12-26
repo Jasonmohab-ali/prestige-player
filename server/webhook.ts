@@ -23,6 +23,10 @@ async function send(url: string, secret: string | undefined, event: HookEvent): 
 /** Passes events on to other software, such as an email program that tags contacts. Never holds up the viewer. */
 export function notify(env: Env, context: Context, events: HookEvent[]): void {
   const { WEBHOOK_URL: url } = env;
-  if (!url) return;
-  for (const event of events) context.waitUntil(send(url, env.WEBHOOK_SECRET, event).catch((error: unknown) => console.error(error)));
+  if (!url || events.length === 0) return;
+  // One after the other, so "complete" never arrives before the progress that led to it.
+  const sendAll = async () => {
+    for (const event of events) await send(url, env.WEBHOOK_SECRET, event).catch((error: unknown) => console.error(error));
+  };
+  context.waitUntil(sendAll());
 }

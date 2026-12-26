@@ -309,8 +309,10 @@ describe('webhook', () => {
     const report = (watched: number) => worker.fetch(new Request(`${BASE}/api/views`, {
       method: 'POST', body: JSON.stringify({ sessionId: 'viewer-hh', videoId: 'lesson', title: 'Lesson', duration: 100, secondsWatched: watched, percentReached: watched, buckets: '1'.repeat(watched).padEnd(100, '0'), viewer: 'anna@example.com' }),
     }), hooked, { waitUntil: (promise) => pending.push(promise) });
-    for (const watched of [3, 30, 40, 20, 100]) await report(watched);
-    await Promise.all(pending);
+    for (const watched of [3, 30, 40, 20, 100]) {
+      await report(watched);
+      await Promise.all(pending);
+    }
     const bodies = sent.mock.calls.map(([, init]) => JSON.parse(String(init!.body)) as { type: string; percent: number; viewer: string });
     expect(bodies.map(({ type, percent }) => `${type} ${percent}`)).toEqual(['start 0', 'progress 25', 'progress 50', 'progress 75', 'complete 100']);
     expect(bodies[0]!.viewer).toBe('anna@example.com');
