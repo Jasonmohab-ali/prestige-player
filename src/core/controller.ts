@@ -1,0 +1,638 @@
+import { providers } from './providers';
+import type { Provider } from './providers/types';
+import { cueAt, cleanCueText, parseCaptions } from './captions';
+import { sourceKey } from './source';
+import { loadPosition, loadPreferences, savePosition, savePreferences } from './storage';
+import { parseTime, percentOf } from './time';
+import { WatchTracker } from './watch-tracker';
+import type {
+  AnalyticsAdapter, CaptionOption, CaptionTrack, Cue, MediaState, Performance, PlayerEvent, PlayerEventType, VideoSource,
+} from './types';
+
+export interface PlayerState extends MediaState {
+  /** The player is on the page and is loading the source. */
+  loading: boolean;
+  /** Play has been pressed at least once. */
+  started: boolean;
+  /** The muted preview is running. */
+  previewing: boolean;
+  captions: CaptionOption[];
+  caption: string | null;
+  cueText: string;
+  /** Screen over the video that has to be handled first, such as the email form. */
+  interrupt: string | null;
+  /** The browser blocked starting; the viewer has to click in the video itself. */
+  needsDirectTap: boolean;
+}
+
+export interface Interrupt {
+  id: string;
+  /** Moment in percent, 0 to 100. */
+  at: number;
+  /** Comes back when the viewer watches the video again. */
+  repeats: boolean;
+}
+
+export interface ControllerOptions {
+  source: VideoSource;
+  /** Name in analytics and saved position. Derived from the source by default. */
+  videoId?: string;
+  title?: string;
+  captions?: CaptionTrack[];
+  interrupts?: Interrupt[];
+  autoplay?: boolean;
+  mutedPreview?: boolean;
+  previewSeconds?: number;
+  previewCaptions?: boolean;
+  playsInline?: boolean;
+  performance?: Performance;
+  savePosition?: boolean;
+  captionsOnByDefault?: boolean;
+  hideYoutubeUi?: boolean;
+  onEnd?: 'stop' | 'restart' | 'loop';
+  /** Fetches an access token for private Cloudflare videos. */
+  getToken?: () => Promise<string>;
+  analytics?: AnalyticsAdapter[];
+  /** Who is watching, for the view report. */
+  viewer?: string;
+  onEvent?: (event: PlayerEvent) => void;
+}
+
+const INITIAL: PlayerState = {
+  loading: false, started: false, previewing: false, ready: false, playing: false, buffering: false, ended: false,
+  currentTime: 0, duration: 0, buffered: 0, volume: 1, muted: false, rate: 1, qualities: [], quality: -1,
+  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, needsDirectTap: false,
+  capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null,
+};
+const REPORT_INTERVAL = 15000;
+const START_TIMEOUT = 4000;
+const FINISHED_PERCENT = 97;
+
+const active: PlayerController[] = [];
+
+/** The player that was last active, or the one with the requested id. */
+export function findPlayer(videoId?: string): PlayerController | undefined {
+  return videoId ? active.find((player) => player.videoId === videoId) : active.at(-1);
+}
+
+/** Controls one player, independent of React. */
+export class PlayerController {
+  readonly videoId: string;
+  sessionId = '';
+  private options: ControllerOptions;
+  private state: PlayerState = INITIAL;
+  private identity: string | undefined;
+  private readonly subscribers = new Set<() => void>();
+  private container: HTMLElement | null = null;
+  private mount: HTMLElement | null = null;
+  private provider: Provider | null = null;
+  private loadingPromise: Promise<void> | null = null;
+  private generation = 0;
+  private wantsPlay = false;
+  private startTimer: number | undefined;
+  private reportTimer: number | undefined;
+  private tracker = new WatchTracker();
+  private milestone = 0;
+  private lastSaved = 0;
+  private handled = new Set<string>();
+  private cues: Cue[] = [];
+  private captionLoad: AbortController | null = null;
+  private stopCueListener: (() => void) | null = null;
+  private lifetime: AbortController | null = null;
+
+  constructor(options: ControllerOptions) {
+    this.options = options;
+    this.videoId = options.videoId ?? sourceKey(options.source);
+    this.state = { ...INITIAL, captions: this.externalCaptions() };
+  }
+
+  getState = (): PlayerState => this.state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.subscribers.add(listener);
+    return () => this.subscribers.delete(listener);
+  };
+
+  /** Settings that may change during playback. The source itself is not one of them. */
+  update(options: Partial<Omit<ControllerOptions, 'source' | 'videoId'>>): void {
+    this.options = { ...this.options, ...options };
+  }
+
+  /** Tells who is watching, for example after filling in the email form. Lasts until the page closes. */
+  identify(viewer: string): void {
+    this.identity = viewer;
+  }
+
+  get video(): HTMLVideoElement | null {
+    return this.provider?.video ?? this.mount?.querySelector('video') ?? null;
+  }
+
+  attach(container: HTMLElement): void {
+    this.container = container;
+    this.sessionId = crypto.randomUUID();
+    this.lifetime = new AbortController();
+    this.tracker = new WatchTracker();
+    this.handled = new Set();
+    this.milestone = 0;
+    this.cues = [];
+    active.push(this);
+    const preferences = loadPreferences();
+    this.state = {
+      ...INITIAL,
+      captions: this.externalCaptions(),
+      volume: preferences.volume ?? 1,
+      muted: preferences.muted ?? false,
+      rate: preferences.rate ?? 1,
+    };
+    this.notify();
+    const { signal } = this.lifetime;
+    window.addEventListener('pagehide', () => this.leave(), { signal });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.leave(); }, { signal });
+    this.applyDefaultCaption();
+
+    if (this.options.mutedPreview) {
+      this.set({ previewing: true, muted: true });
+      this.startPlayback();
+    } else if (this.options.autoplay) {
+      void this.play();
+    } else if (this.options.performance === 'playback') {
+      void this.load();
+    }
+  }
+
+  detach(): void {
+    this.leave();
+    this.generation += 1;
+    this.lifetime?.abort();
+    this.captionLoad?.abort();
+    this.stopCueListener?.();
+    window.clearTimeout(this.startTimer);
+    window.clearInterval(this.reportTimer);
+    this.reportTimer = undefined;
+    this.provider?.destroy();
+    this.provider = null;
+    this.mount?.remove();
+    this.mount = null;
+    this.loadingPromise = null;
+    this.container = null;
+    this.wantsPlay = false;
+    const index = active.indexOf(this);
+    if (index >= 0) active.splice(index, 1);
+  }
+
+  /** Loads the source ahead of time, for example when the pointer moves over the player. */
+  load(): Promise<void> {
+    this.loadingPromise ??= this.createProvider();
+    return this.loadingPromise;
+  }
+
+  play(): Promise<void> | void {
+    if (this.state.interrupt) return;
+    this.makeActive();
+    if (this.state.previewing) return this.leavePreview();
+    if (this.state.ended) {
+      this.replay();
+      return;
+    }
+    this.set({ started: true });
+    if (this.findInterrupt(this.percent)) return this.checkInterrupts(this.percent);
+    return this.startPlayback();
+  }
+
+  pause(): void {
+    this.wantsPlay = false;
+    window.clearTimeout(this.startTimer);
+    this.provider?.pause();
+    this.set({ buffering: false });
+  }
+
+  toggle(): void {
+    if (!this.state.previewing && (this.state.playing || this.wantsPlay)) this.pause();
+    else void this.play();
+  }
+
+  replay(): void {
+    for (const item of this.options.interrupts ?? []) if (item.repeats) this.handled.delete(item.id);
+    this.set({ ended: false, interrupt: null, started: true });
+    this.seek(0);
+    this.startPlayback();
+  }
+
+  seek(value: number | string): void {
+    const parsed = parseTime(value);
+    if (parsed === null) return;
+    this.makeActive();
+    const time = this.state.duration > 0 ? Math.min(parsed, this.state.duration) : parsed;
+    this.tracker.break();
+    this.set({ currentTime: time, ended: false });
+    if (this.provider) this.provider.seek(time);
+    else void this.load();
+    this.updateCue();
+    this.emit('seek');
+    if (this.state.started) this.checkInterrupts(this.percent);
+  }
+
+  /** Jumps to a moment and continues playing, as when clicking a chapter or timestamp. */
+  jump(value: number | string, title?: string): void {
+    if (this.state.previewing) this.set({ previewing: false });
+    this.set({ started: true });
+    this.seek(value);
+    if (title) this.emit('chapter', title);
+    if (this.state.muted && this.options.mutedPreview) this.setMuted(false);
+    if (!this.state.interrupt) this.startPlayback();
+  }
+
+  skip(seconds: number): void {
+    this.seek(Math.max(0, this.state.currentTime + seconds));
+  }
+
+  setVolume(volume: number): void {
+    const value = Math.min(1, Math.max(0, volume));
+    this.set({ volume: value, muted: value === 0 });
+    this.provider?.setVolume(value);
+    this.provider?.setMuted(value === 0);
+    savePreferences({ volume: value, muted: value === 0 });
+  }
+
+  setMuted(muted: boolean): void {
+    this.set({ muted });
+    this.provider?.setMuted(muted);
+    if (!muted && this.state.volume === 0) this.setVolume(0.5);
+    savePreferences({ muted });
+  }
+
+  setRate(rate: number): void {
+    this.set({ rate });
+    this.provider?.setRate(rate);
+    savePreferences({ rate });
+  }
+
+  setQuality(id: number): void {
+    this.provider?.setQuality(id);
+  }
+
+  setCaption(id: string | null): void {
+    const option = this.state.captions.find((item) => item.id === id);
+    this.showCaption(option?.id ?? null);
+    savePreferences({ captionLang: option?.lang ?? null });
+  }
+
+  /** Captions in the chosen language. For captions from the stream, only what has loaded so far. */
+  getCues(): Cue[] {
+    if (this.state.caption?.startsWith('native-')) {
+      const track = this.nativeTrack(this.state.caption);
+      return Array.from(track?.cues ?? []).map((cue) => ({
+        start: cue.startTime, end: cue.endTime, text: cleanCueText((cue as VTTCue).text),
+      }));
+    }
+    return this.cues;
+  }
+
+  /** Closes the screen over the video and continues playing, except at the end. */
+  resolveInterrupt(id: string): void {
+    if (this.state.interrupt !== id) return;
+    this.handled.add(id);
+    this.set({ interrupt: null });
+    const next = this.findInterrupt(this.state.ended ? 100 : this.percent);
+    if (next) this.set({ interrupt: next.id });
+    else if (this.state.ended) this.finish();
+    else this.startPlayback();
+  }
+
+  emit(type: PlayerEventType, detail?: string): void {
+    const event: PlayerEvent = {
+      type,
+      videoId: this.videoId,
+      sessionId: this.sessionId,
+      time: this.state.currentTime,
+      duration: this.state.duration,
+      percent: this.percent,
+      watchedPercent: this.tracker.watchedPercent,
+      ...(detail !== undefined && { detail }),
+    };
+    this.options.onEvent?.(event);
+    for (const adapter of this.options.analytics ?? []) adapter.onEvent?.(event);
+  }
+
+  private get percent(): number {
+    return percentOf(this.state.currentTime, this.state.duration);
+  }
+
+  private set(changes: Partial<PlayerState>): void {
+    const changed = (Object.keys(changes) as Array<keyof PlayerState>).some((key) => !Object.is(this.state[key], changes[key]));
+    if (!changed) return;
+    this.state = { ...this.state, ...changes };
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const listener of this.subscribers) listener();
+  }
+
+  private makeActive(): void {
+    const index = active.indexOf(this);
+    if (index < 0) return;
+    active.splice(index, 1);
+    active.push(this);
+  }
+
+  private async createProvider(): Promise<void> {
+    if (!this.container) return;
+    const generation = this.generation;
+    const isCurrent = () => generation === this.generation;
+    const mount = document.createElement('div');
+    mount.className = 'pp-mount';
+    this.container.append(mount);
+    this.mount = mount;
+    this.set({ loading: true, error: null });
+    const saved = this.options.savePosition ? loadPosition(this.videoId) : 0;
+    const startAt = this.state.previewing ? 0 : this.state.currentTime || saved;
+
+    try {
+      const token = await this.options.getToken?.();
+      if (!isCurrent()) return;
+      const provider = await providers[this.options.source.type](mount, {
+        source: this.options.source,
+        ...(token && { token }),
+        startAt,
+        muted: this.state.muted,
+        volume: this.state.volume,
+        playsInline: this.options.playsInline ?? true,
+        performance: this.options.performance ?? 'page',
+        hideYoutubeUi: this.options.hideYoutubeUi ?? false,
+        title: this.options.title ?? this.videoId,
+        onChange: (changes) => { if (isCurrent()) this.receive(changes); },
+      });
+      if (!isCurrent()) {
+        provider.destroy();
+        return;
+      }
+      this.provider = provider;
+      this.set({ loading: false });
+      if (this.state.rate !== 1) provider.setRate(this.state.rate);
+      // A click while loading may have changed the position or the sound.
+      if (this.state.currentTime > 0 && Math.abs(this.state.currentTime - startAt) > 1) provider.seek(this.state.currentTime);
+      provider.setMuted(this.state.muted);
+      if (this.state.caption?.startsWith('native-')) provider.setNativeCaption(this.state.caption);
+      if (this.wantsPlay) this.providerPlay();
+    } catch (error) {
+      if (!isCurrent()) return;
+      this.wantsPlay = false;
+      this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'The video could not be loaded.' });
+      this.emit('error', this.state.error ?? undefined);
+    }
+  }
+
+  /** Stops with a message, for example when someone tampered with the player. */
+  fail(message: string): void {
+    this.provider?.pause();
+    this.receive({ error: message, playing: false });
+  }
+
+  /** Reloads the source after an error, at the same position and with a new token. */
+  retry(): void {
+    this.generation += 1;
+    this.provider?.destroy();
+    this.provider = null;
+    this.mount?.remove();
+    this.loadingPromise = null;
+    this.set({ error: null, ready: false });
+    this.startPlayback();
+  }
+
+  private startPlayback(): void {
+    this.wantsPlay = true;
+    this.set({ buffering: true });
+    if (this.provider) this.providerPlay();
+    else void this.load();
+  }
+
+  private providerPlay(): void {
+    const provider = this.provider;
+    if (!provider) return;
+    window.clearTimeout(this.startTimer);
+    if (!provider.video) {
+      this.startTimer = window.setTimeout(() => {
+        if (this.wantsPlay && !this.state.playing) this.set({ needsDirectTap: true, buffering: false });
+      }, START_TIMEOUT);
+    }
+    Promise.resolve(provider.play()).catch((error: unknown) => {
+      if (this.provider !== provider || (error instanceof DOMException && error.name === 'AbortError')) return;
+      // NotAllowedError: the browser does not allow autoplay with sound. The start button then stays.
+      this.wantsPlay = false;
+      this.set({ buffering: false, previewing: false, started: this.state.currentTime > 0 });
+    });
+  }
+
+  private leavePreview(): void {
+    this.set({ previewing: false, started: true });
+    const saved = this.options.savePosition ? loadPosition(this.videoId) : 0;
+    this.setMuted(false);
+    this.seek(saved);
+    if (!this.state.interrupt) this.startPlayback();
+  }
+
+  private receive(changes: Partial<MediaState>): void {
+    const before = this.state;
+    if (before.previewing) {
+      this.receivePreview(changes);
+      return;
+    }
+    this.set(changes);
+    const { state } = this;
+
+    if (!before.ready && state.ready) this.emit('ready');
+    if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
+    if (changes.error) {
+      this.wantsPlay = false;
+      this.set({ buffering: false });
+      this.emit('error', changes.error);
+    }
+    if (!before.playing && state.playing) this.handlePlay();
+    if (before.playing && !state.playing) this.handlePause();
+    if (changes.currentTime !== undefined) this.handleTime();
+    if (!before.ended && state.ended) this.handleEnded();
+  }
+
+  private receivePreview(changes: Partial<MediaState>): void {
+    this.set(changes);
+    if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
+    if (changes.currentTime !== undefined) this.updateCue();
+    const { previewSeconds } = this.options;
+    if (changes.ended || (previewSeconds && this.state.currentTime >= previewSeconds)) {
+      this.set({ ended: false, currentTime: 0 });
+      this.provider?.seek(0);
+      this.startPlayback();
+    }
+  }
+
+  private handlePlay(): void {
+    window.clearTimeout(this.startTimer);
+    this.set({ needsDirectTap: false, started: true, error: null });
+    if (this.state.interrupt) {
+      this.provider?.pause();
+      return;
+    }
+    this.wantsPlay = true;
+    this.reportTimer ??= window.setInterval(() => this.report(false), REPORT_INTERVAL);
+    this.emit('play');
+  }
+
+  private handlePause(): void {
+    this.tracker.break();
+    this.storePosition();
+    if (this.state.ended) return;
+    this.wantsPlay = false;
+    this.emit('pause');
+  }
+
+  private handleTime(): void {
+    const { currentTime, duration, playing, rate } = this.state;
+    if (playing) this.tracker.tick(currentTime, duration, rate);
+    this.updateCue();
+    if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();
+    this.updateMilestone(this.percent);
+    // Without 100: that one belongs to the real end.
+    if (playing) this.checkInterrupts(Math.min(this.percent, 99.99));
+  }
+
+  private updateMilestone(percent: number): void {
+    const reached = Math.floor(percent / 10) * 10;
+    if (reached <= this.milestone || !this.state.started) return;
+    this.milestone = reached;
+    this.emit('milestone', String(reached));
+  }
+
+  private handleEnded(): void {
+    this.wantsPlay = false;
+    if (this.options.savePosition) savePosition(this.videoId, null);
+    this.updateMilestone(100);
+    this.emit('ended');
+    this.report(false);
+    const next = this.findInterrupt(100);
+    if (next) this.set({ interrupt: next.id });
+    else this.finish();
+  }
+
+  /** The video and all screens after it are done. */
+  private finish(): void {
+    this.emit('complete');
+    if (this.options.onEnd === 'loop') this.replay();
+    if (this.options.onEnd === 'restart') {
+      this.provider?.seek(0);
+      this.provider?.pause();
+      this.set({ ended: false, currentTime: 0, started: false });
+    }
+  }
+
+  private findInterrupt(percent: number): Interrupt | undefined {
+    return (this.options.interrupts ?? [])
+      .filter((item) => item.at <= percent && !this.handled.has(item.id))
+      .sort((a, b) => a.at - b.at)[0];
+  }
+
+  private checkInterrupts(percent: number): void {
+    if (this.state.interrupt) return;
+    const next = this.findInterrupt(percent);
+    if (!next) return;
+    this.wantsPlay = false;
+    this.provider?.pause();
+    if (document.pictureInPictureElement === this.video && this.video) void document.exitPictureInPicture();
+    this.set({ interrupt: next.id, buffering: false });
+  }
+
+  private storePosition(): void {
+    if (!this.options.savePosition || !this.state.started) return;
+    this.lastSaved = this.state.currentTime;
+    const finished = this.percent >= FINISHED_PERCENT;
+    if (this.state.currentTime > 0) savePosition(this.videoId, finished ? null : this.state.currentTime);
+  }
+
+  private leave(): void {
+    this.storePosition();
+    this.report(true);
+  }
+
+  private report(leaving: boolean): void {
+    if (this.tracker.secondsWatched <= 0) return;
+    const report = {
+      sessionId: this.sessionId,
+      videoId: this.videoId,
+      ...(this.options.title && { title: this.options.title }),
+      duration: this.state.duration,
+      secondsWatched: Math.round(this.tracker.secondsWatched),
+      percentReached: Math.round(this.tracker.percentReached),
+      buckets: this.tracker.serialize(),
+      ...((this.identity ?? this.options.viewer) && { viewer: this.identity ?? this.options.viewer }),
+    };
+    for (const adapter of this.options.analytics ?? []) adapter.onReport?.(report, leaving);
+  }
+
+  private externalCaptions(): CaptionOption[] {
+    return (this.options.captions ?? []).map((track, index) => ({ id: `file-${index}`, label: track.label, lang: track.lang }));
+  }
+
+  private receiveNativeCaptions(native: CaptionOption[]): void {
+    this.set({ captions: [...this.externalCaptions(), ...native] });
+    if (this.state.caption === null) this.applyDefaultCaption();
+  }
+
+  private applyDefaultCaption(): void {
+    const { captionLang } = loadPreferences();
+    const { captions } = this.state;
+    const wanted = this.options.captionsOnByDefault || (this.options.mutedPreview && this.options.previewCaptions);
+    const preferred = captionLang ? captions.find((item) => item.lang === captionLang) : undefined;
+    const choice = preferred ?? (wanted && captionLang !== null ? captions[0] : undefined);
+    if (choice) this.showCaption(choice.id);
+  }
+
+  private nativeTrack(id: string): TextTrack | undefined {
+    const tracks = Array.from(this.video?.textTracks ?? []).filter((track) => ['subtitles', 'captions'].includes(track.kind));
+    return tracks[Number(id.replace('native-', ''))];
+  }
+
+  private showCaption(id: string | null): void {
+    this.captionLoad?.abort();
+    this.stopCueListener?.();
+    this.stopCueListener = null;
+    this.cues = [];
+    this.set({ caption: id, cueText: '' });
+    const native = id?.startsWith('native-') ? id : null;
+    this.provider?.setNativeCaption(native);
+    if (id === null) return;
+    if (native) this.listenToNativeCues(native);
+    else void this.loadCaptionFile(id);
+  }
+
+  private listenToNativeCues(id: string): void {
+    const track = this.nativeTrack(id);
+    if (!track) return;
+    const update = () => this.set({ cueText: Array.from(track.activeCues ?? []).map((cue) => cleanCueText((cue as VTTCue).text)).join('\n') });
+    track.addEventListener('cuechange', update);
+    this.stopCueListener = () => track.removeEventListener('cuechange', update);
+  }
+
+  private async loadCaptionFile(id: string): Promise<void> {
+    const track = this.options.captions?.[Number(id.replace('file-', ''))];
+    if (!track) return;
+    const request = new AbortController();
+    this.captionLoad = request;
+    try {
+      const response = await fetch(track.src, { signal: request.signal });
+      if (!response.ok) throw new Error(`Captions not found (${response.status})`);
+      const cues = parseCaptions(await response.text());
+      if (request.signal.aborted) return;
+      this.cues = cues;
+      this.updateCue();
+      this.notify();
+    } catch (error) {
+      if (request.signal.aborted) return;
+      this.set({ caption: null });
+      this.emit('error', error instanceof Error ? error.message : 'Captions could not be loaded.');
+    }
+  }
+
+  private updateCue(): void {
+    if (this.cues.length > 0) this.set({ cueText: cueAt(this.cues, this.state.currentTime) });
+  }
+}

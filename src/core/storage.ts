@@ -1,0 +1,51 @@
+export interface Preferences {
+  volume?: number;
+  muted?: boolean;
+  rate?: number;
+  captionLang?: string | null;
+}
+
+// Storage can be refused (private mode, blocked cookies). The player then works on without remembering.
+function read(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(`prestige:${key}`);
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    if (value === null) window.localStorage.removeItem(`prestige:${key}`);
+    else window.localStorage.setItem(`prestige:${key}`, JSON.stringify(value));
+  } catch {
+    return;
+  }
+}
+
+export function loadPosition(videoId: string): number {
+  const value = read(`position:${videoId}`);
+  return typeof value === 'number' && value > 0 ? value : 0;
+}
+
+export const savePosition = (videoId: string, time: number | null) => write(`position:${videoId}`, time);
+
+export function loadPreferences(): Preferences {
+  const value = read('preferences');
+  if (typeof value !== 'object' || value === null) return {};
+  const raw = value as Record<string, unknown>;
+  return {
+    ...(typeof raw.volume === 'number' && raw.volume >= 0 && raw.volume <= 1 && { volume: raw.volume }),
+    ...(typeof raw.muted === 'boolean' && { muted: raw.muted }),
+    ...(typeof raw.rate === 'number' && raw.rate >= 0.25 && raw.rate <= 4 && { rate: raw.rate }),
+    ...((typeof raw.captionLang === 'string' || raw.captionLang === null) && { captionLang: raw.captionLang }),
+  };
+}
+
+export const savePreferences = (changes: Preferences) => write('preferences', { ...loadPreferences(), ...changes });
+
+/** Anyone who already left an email address will not see the form again on this site. */
+export const hasGivenEmail = () => read('email-given') === true;
+export const rememberEmailGiven = () => write('email-given', true);
+export const forgetEmailGiven = () => write('email-given', null);

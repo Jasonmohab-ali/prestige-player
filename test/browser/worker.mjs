@@ -1,0 +1,76 @@
+// Runs the Worker locally and plays a video through the instant page and through plain HTML without React.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { startWorker, VIDEO } from './start-worker.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const { base, stop, log } = await startWorker(8799);
+const admin = { Authorization: 'Bearer local', 'Content-Type': 'application/json' };
+const browser = await chromium.launch();
+let failed = false;
+
+try {
+  const config = {
+    src: VIDEO,
+    description: 'A short sample video.', preset: { emailCapture: { enabled: true, at: 5 } },
+  };
+  const saved = await fetch(`${base}/api/media/welcome`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'Welcome', published: true, config }) });
+  assert.equal(saved.status, 200);
+
+  const page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
+  await page.goto(`${base}/v/welcome`);
+  await page.locator('.pp-start').click();
+  await page.getByRole('textbox', { name: 'Email address' }).fill('viewer@example.com');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 5, null, { timeout: 20000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/instant-page.png` });
+  await page.goto('about:blank');
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const read = async (path) => (await fetch(base + path, { headers: admin })).json();
+  const [stats] = await read('/api/stats');
+  assert.equal(stats.videoId, 'welcome');
+  assert.ok(stats.secondsWatched >= 4, 'watch time arrives when leaving the page');
+  assert.equal((await read('/api/emails'))[0].email, 'viewer@example.com');
+  console.log('ok     instant page, email and analytics');
+
+  await page.route(`${base}/plain.html`, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><script type="module" src="/prestige-player.js"></script>
+      <prestige-player src="${config.src}" title="Without React" preset="course"></prestige-player><a href="#" data-prestige-seek="0:10">0:10</a>`,
+  }));
+  await page.goto(`${base}/plain.html`);
+  await page.getByRole('link', { name: '0:10' }).click();
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 10, null, { timeout: 20000 });
+  await page.evaluate(() => document.querySelector('prestige-player').remove());
+  assert.equal(await page.locator('video').count(), 0);
+  console.log('ok     plain HTML without React');
+
+  const extra = { preset: { behavior: { savePosition: true, focusMode: true } }, overlays: [{ id: 'a', text: 'Offer: free today', from: 0, to: 60 }] };
+  await page.route(`${base}/preview.html`, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><script type="module" src="/prestige-player.js"></script>
+      <prestige-player src="${config.src}" muted-preview config='${JSON.stringify(extra)}'></prestige-player><div style="height:3000px"></div>`,
+  }));
+  const playing = (minimum) => page.waitForFunction((time) => document.querySelector('video')?.currentTime > time, minimum, { timeout: 20000 });
+  await page.goto(`${base}/preview.html`);
+  await playing(1);
+  assert.equal(await page.evaluate(() => document.querySelector('video').muted), true);
+  await page.getByText('Click for sound').waitFor();
+  await page.locator('.pp-surface').click();
+  await page.waitForFunction(() => { const video = document.querySelector('video'); return !video.muted && !video.paused; });
+  await page.getByText('Offer: free today').waitFor();
+  await playing(5);
+  await page.mouse.wheel(0, 2500);
+  await page.waitForFunction(() => document.querySelector('video').paused, null, { timeout: 5000 });
+  await page.reload();
+  await playing(0.5);
+  await page.locator('.pp-surface').click();
+  await playing(4.5);
+  console.log('ok     muted preview, timed overlay, focus mode and resuming');
+} catch (error) {
+  failed = true;
+  console.log(`FAIL   ${error.message}\n${log()}`);
+}
+await browser.close();
+stop();
+process.exit(failed ? 1 : 0);

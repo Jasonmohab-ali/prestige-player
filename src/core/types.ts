@@ -1,0 +1,320 @@
+export type SourceType = 'cloudflare' | 'youtube' | 'vimeo' | 'loom' | 'hls' | 'file' | 'audio' | 'protected';
+
+export interface VideoSource {
+  type: SourceType;
+  /** Video id at Cloudflare, YouTube, Vimeo and Loom; the full URL for hls, file, audio and protected. */
+  id: string;
+  /** Customer code from customer-<code>.cloudflarestream.com. */
+  customerCode?: string;
+  /** Extra key for an unlisted Vimeo video. */
+  hash?: string;
+}
+
+export interface Chapter {
+  time: number | string;
+  title: string;
+}
+
+export interface CaptionTrack {
+  src: string;
+  label: string;
+  lang: string;
+}
+
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export type OverlayPosition =
+  | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+
+/** Logo or text shown during part of the video. */
+export interface TimedOverlay {
+  id: string;
+  text?: string;
+  image?: string;
+  alt?: string;
+  link?: string;
+  from?: number | string;
+  to?: number | string;
+  position?: OverlayPosition;
+}
+
+export type Skin = 'modern' | 'business' | 'stacked' | 'basic' | 'pill';
+export type Performance = 'playback' | 'page' | 'extreme';
+
+export interface ControlsConfig {
+  largePlay: boolean;
+  play: boolean;
+  rewind: boolean;
+  forward: boolean;
+  progress: boolean;
+  time: boolean;
+  volume: boolean;
+  speed: boolean;
+  quality: boolean;
+  chapters: boolean;
+  captions: boolean;
+  pip: boolean;
+  fullscreen: boolean;
+}
+
+export interface BehaviorConfig {
+  autoHide: boolean;
+  timeDisplay: 'elapsed' | 'remaining';
+  savePosition: boolean;
+  captionsOnByDefault: boolean;
+  /** Only plays while the tab and the player are visible. */
+  focusMode: boolean;
+  stickyOnScroll: boolean;
+  onEnd: 'stop' | 'restart' | 'loop';
+  /** Experimental: crops the YouTube title bar and logo out of view. */
+  hideYoutubeUi: boolean;
+}
+
+export interface StyleConfig {
+  brandColor?: string;
+  /** Text and icons on the brand color. Empty: black or white, whichever reads best. */
+  onBrandColor?: string;
+  background?: string;
+  font: 'page' | 'system' | 'rounded' | 'serif' | 'mono';
+  radius: number;
+  borderWidth: number;
+  borderColor: string;
+  shadow: 'none' | 'soft' | 'strong';
+
+  playShape: 'circle' | 'rounded' | 'square' | 'wide' | 'plain';
+  /** Percent of the normal size. Also applies to the other sizes below that end in Size. */
+  playSize: number;
+  playColor?: string;
+  playIconColor?: string;
+  playPulse: boolean;
+  /** Darkens the poster image, in percent. */
+  posterDim: number;
+  /** Title over the poster image. */
+  showTitle: boolean;
+
+  controlsBackground?: string;
+  controlsOpacity: number;
+  controlsColor?: string;
+  controlsRadius: number;
+  controlSize: number;
+  progressColor?: string;
+  progressHeight: number;
+
+  loader: 'ring' | 'dots' | 'bars' | 'pulse' | 'image' | 'none';
+  loaderColor?: string;
+  loaderSize: number;
+  /** Own image or animated gif with loader "image". */
+  loaderImage?: string;
+
+  logo?: string;
+  logoLink?: string;
+  hideLogo: boolean;
+  logoPosition: OverlayPosition;
+  /** Maximum width in pixels. */
+  logoSize: number;
+  logoOpacity: number;
+
+  captionStyle: 'default' | 'full';
+  captionBackground: string;
+  captionColor: string;
+  captionSize: number;
+}
+
+export interface EmailCaptureConfig {
+  enabled: boolean;
+  /** Moment in percent of the video, 0 to 100. */
+  at: number;
+  allowSkip: boolean;
+  headline: string;
+  bottomText: string;
+  buttonText: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  radius: number;
+}
+
+export interface CallToActionConfig {
+  enabled: boolean;
+  at: number;
+  showRewatch: boolean;
+  headline: string;
+  bottomText: string;
+  link?: string;
+  openInNewTab: boolean;
+  showButton: boolean;
+  buttonText: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  buttonRadius: number;
+  backgroundOpacity: number;
+}
+
+export interface ActionBarConfig {
+  enabled: boolean;
+  at: number;
+  text: string;
+  background?: string;
+  button: 'none' | 'custom' | 'youtube';
+  buttonText: string;
+  buttonLink?: string;
+  /** Channel id (UC...) or handle (@name) for the subscribe button. */
+  youtubeChannel?: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  buttonRadius: number;
+}
+
+export interface WatermarkConfig {
+  enabled: boolean;
+  /** May contain {email}, {name}, {id}, {date} and {domain}. */
+  text: string;
+  /** Image instead of or above the text. */
+  image?: string;
+  /** alternate: keeps moving to another corner. */
+  position: OverlayPosition | 'alternate';
+  /** Seconds per corner with alternate. */
+  interval: number;
+  /** Percent of the normal size. */
+  size: number;
+  color: string;
+  background: string;
+  opacity: number;
+}
+
+export interface SearchConfig {
+  enabled: boolean;
+  placeholder: string;
+  minLength: number;
+  /** 0 = literal, 1 = everything matches. */
+  threshold: number;
+}
+
+export interface PresetConfig {
+  skin: Skin;
+  controls: ControlsConfig;
+  behavior: BehaviorConfig;
+  style: StyleConfig;
+  emailCapture: EmailCaptureConfig;
+  callToAction: CallToActionConfig;
+  actionBar: ActionBarConfig;
+  watermark: WatermarkConfig;
+  search: SearchConfig;
+}
+
+export type PresetInput = { [K in keyof PresetConfig]?: PresetConfig[K] extends object ? Partial<PresetConfig[K]> : PresetConfig[K] };
+
+/** Languages the player has its own texts for. */
+export type Language = 'en' | 'nl';
+
+/** A video as stored in the media library. */
+export interface MediaItem {
+  src: string | VideoSource;
+  title?: string;
+  description?: string;
+  poster?: string;
+  chapters?: Chapter[];
+  captions?: CaptionTrack[];
+  overlays?: TimedOverlay[];
+  /** For example "16:9", "9:16" or "1:1". */
+  aspectRatio?: string;
+  preset?: string | PresetInput;
+  /** Changes individual parts of the preset for this video only. */
+  options?: PresetInput;
+  autoplay?: boolean;
+  /** Plays muted as a preview; a click starts the video with sound. */
+  mutedPreview?: boolean;
+  /** Repeats only the first seconds as a preview. */
+  previewSeconds?: number;
+  /** Image over the muted preview. */
+  previewImage?: string;
+  previewCaptions?: boolean;
+  /** Shows the compact audio player. Only needed when the link itself does not end in .mp3 or similar. */
+  audio?: boolean;
+  /** Language of the buttons and messages. */
+  language?: Language;
+}
+
+export interface Viewer {
+  id?: string;
+  email?: string;
+  name?: string;
+}
+
+export interface Quality {
+  id: number;
+  label: string;
+}
+
+export interface CaptionOption {
+  id: string;
+  label: string;
+  lang: string;
+}
+
+export interface Capabilities {
+  rate: boolean;
+  pip: boolean;
+  quality: boolean;
+}
+
+/** What a source reports about playback. */
+export interface MediaState {
+  ready: boolean;
+  playing: boolean;
+  buffering: boolean;
+  ended: boolean;
+  currentTime: number;
+  duration: number;
+  buffered: number;
+  volume: number;
+  muted: boolean;
+  rate: number;
+  qualities: Quality[];
+  quality: number;
+  nativeCaptions: CaptionOption[];
+  capabilities: Capabilities;
+  /** Mandatory watermark for a video with a copy lock: who is watching and the viewer code. */
+  mark: string | null;
+  error: string | null;
+}
+
+export type PlayerEventType =
+  | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'ended' | 'complete' | 'error'
+  | 'email' | 'email-skip' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
+
+export interface PlayerEvent {
+  type: PlayerEventType;
+  videoId: string;
+  sessionId: string;
+  time: number;
+  duration: number;
+  /** Position in the video in percent. For milestone: 10, 20, ... 100. */
+  percent: number;
+  /** Part of the video that was really watched, so without skipped parts. */
+  watchedPercent: number;
+  /** Email address, chapter title, link or error message, depending on the type. */
+  detail?: string;
+}
+
+export interface ViewReport {
+  sessionId: string;
+  videoId: string;
+  title?: string;
+  duration: number;
+  secondsWatched: number;
+  percentReached: number;
+  /** 100 characters, per percent of the video '1' (watched) or '0'. */
+  buckets: string;
+  /** Email address, id or name, when the website or the email form told the player who is watching. */
+  viewer?: string;
+}
+
+export interface AnalyticsAdapter {
+  onEvent?: (event: PlayerEvent) => void;
+  /** Arrives every 15 seconds while watching and when leaving the page. */
+  onReport?: (report: ViewReport, leaving: boolean) => void;
+}

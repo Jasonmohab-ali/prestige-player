@@ -1,0 +1,9 @@
+/admin/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff
+
+# Other websites load these files as a module; without this header the browser refuses that.
+/*.js
+  Access-Control-Allow-Origin: *

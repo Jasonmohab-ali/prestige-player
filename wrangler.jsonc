@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prestige-player",
+  "main": "server/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "dist/standalone", "binding": "ASSETS" },
+  // Enter the id returned by "wrangler d1 create prestige-player" here.
+  "d1_databases": [{ "binding": "DB", "database_name": "prestige-player", "migrations_dir": "migrations", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "stream": { "binding": "STREAM" },
+  // Storage for audio with a copy lock. First run "wrangler r2 bucket create prestige-audio".
+  // "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "prestige-audio" }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }, { "name": "LOGIN_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }, { "name": "PART_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } }],
+  "vars": { "ALLOWED_ORIGINS": "http://localhost:5188" }
+}
