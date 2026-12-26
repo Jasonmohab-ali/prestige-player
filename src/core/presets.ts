@@ -10,7 +10,7 @@ const BASE: PresetConfig = {
   controls: ALL_CONTROLS,
   behavior: {
     autoHide: true, timeDisplay: 'remaining', savePosition: false, captionsOnByDefault: false,
-    focusMode: false, stickyOnScroll: false, onEnd: 'stop', hideYoutubeUi: false,
+    focusMode: false, stickyOnScroll: false, onEnd: 'stop', noSkipAhead: false, hideYoutubeUi: false,
   },
   style: {
     font: 'page', radius: 8, borderWidth: 0, borderColor: '#ffffff', shadow: 'none',
@@ -29,6 +29,12 @@ const BASE: PresetConfig = {
     showButton: true, buttonText: 'See the offer', buttonRadius: 6, backgroundOpacity: 75,
   },
   actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Read more', buttonRadius: 6 },
+  webinar: {
+    enabled: false, headline: 'Register to watch', text: '', askName: true, buttonText: 'Register', bottomText: '', radius: 6,
+  },
+  stickyOffer: {
+    enabled: false, at: 0, headline: 'The offer', text: '', openInNewTab: true, buttonText: 'See the offer', buttonRadius: 6,
+  },
   watermark: {
     enabled: false, text: '{email}', position: 'alternate', interval: 10, size: 100, color: '#ffffff', background: '#000000', opacity: 60,
   },
@@ -41,6 +47,8 @@ const TEXTS: Partial<Record<Language, PresetInput>> = {
     emailCapture: { headline: 'Vul je e-mailadres in om te kijken', buttonText: 'Afspelen' },
     callToAction: { headline: 'Meer weten?', buttonText: 'Bekijk het aanbod' },
     actionBar: { buttonText: 'Lees verder' },
+    webinar: { headline: 'Schrijf je in om te kijken', buttonText: 'Inschrijven' },
+    stickyOffer: { headline: 'Het aanbod', buttonText: 'Bekijk het aanbod' },
     search: { placeholder: 'Zoek in ondertitels' },
   },
 };
@@ -57,6 +65,11 @@ export const builtInPresets: Record<string, PresetInput> = {
       quality: false, chapters: false, captions: false, pip: false, fullscreen: false,
     },
   },
+  webinar: {
+    controls: { forward: false, speed: false, chapters: false },
+    behavior: { noSkipAhead: true, savePosition: true, timeDisplay: 'elapsed' },
+    webinar: { enabled: true },
+  },
   youtube: { behavior: { hideYoutubeUi: true }, controls: { quality: false, pip: false } },
 };
 
@@ -72,6 +85,8 @@ export function mergePresets(...layers: Array<PresetInput | undefined>): PresetC
     result.emailCapture = { ...result.emailCapture, ...layer.emailCapture };
     result.callToAction = { ...result.callToAction, ...layer.callToAction };
     result.actionBar = { ...result.actionBar, ...layer.actionBar };
+    result.webinar = { ...result.webinar, ...layer.webinar };
+    result.stickyOffer = { ...result.stickyOffer, ...layer.stickyOffer };
     result.watermark = { ...result.watermark, ...layer.watermark };
     result.search = { ...result.search, ...layer.search };
   }

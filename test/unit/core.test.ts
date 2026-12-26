@@ -1,3 +1,4 @@
+import { calendarFile } from '../../src/core/calendar';
 import { describe, expect, it } from 'vitest';
 import { parseCaptions, searchCues } from '../../src/core/captions';
 import { mergePresets, resolvePreset } from '../../src/core/presets';
@@ -114,5 +115,13 @@ describe('videoSchema', () => {
       name: 'Lesson 1', duration: 'PT90S', embedUrl: 'https://www.youtube.com/embed/aqz-KE-bpKQ',
       hasPart: [{ startOffset: 0, endOffset: 60 }, { startOffset: 60, endOffset: 90, url: 'https://example.com/lesson#t=60' }],
     });
+  });
+});
+
+describe('calendarFile', () => {
+  it('writes a readable appointment', () => {
+    const file = calendarFile({ start: Date.UTC(2027, 2, 1, 18, 30), title: 'Sales, simply', url: 'https://example.com/webinar' });
+    expect(file).toContain('DTSTART:20270301T183000Z\r\nDTEND:20270301T193000Z');
+    expect(file).toContain('SUMMARY:Sales\\, simply');
   });
 });

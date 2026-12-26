@@ -5,5 +5,6 @@ export { builtInPresets, defaultTexts, mergePresets, resolvePreset } from './pre
 export { readableOn, styleVariables } from './style';
 export { parseSource, storedAudioId, cloudflareBase, defaultPoster, fetchPoster, sourceKey } from './source';
 export { parseCaptions, searchCues } from './captions';
+export { calendarFile } from './calendar';
 export { formatTime, parseTime } from './time';
 export { googleAnalytics, reportTo } from './analytics';

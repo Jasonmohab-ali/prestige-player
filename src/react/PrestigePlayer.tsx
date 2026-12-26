@@ -2,17 +2,18 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { PlayerController, type Interrupt } from '../core/controller';
 import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
 import { cloudflareBase, defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
-import { hasGivenEmail } from '../core/storage';
+import { hasGivenEmail, loadRegistration } from '../core/storage';
 import { styleVariables } from '../core/style';
-import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, VideoSource, Viewer } from '../core/types';
+import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, Registration, VideoSource, Viewer } from '../core/types';
 import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
 import { Controls } from './Controls';
 import { CloseIcon, PlayIcon } from './icons';
 import { fill } from './labels';
 import { Loader } from './Loader';
-import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, TimedOverlayView, Watermark } from './Overlays';
+import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
+import { REGISTER_INTERRUPT, RegistrationForm, startOf, StickyOffer, useStickyOffer, WAIT_INTERRUPT, WaitingRoom } from './Webinar';
 
 export interface PrestigePlayerProps extends Partial<MediaItem> {
   /** Id from the PrestigeProvider media library. Individual props take priority over the library. */
@@ -30,7 +31,8 @@ export interface PrestigePlayerProps extends Partial<MediaItem> {
   onConsent?: () => void;
   analytics?: AnalyticsAdapter[];
   onEvent?: (event: PlayerEvent) => void;
-  onEmail?: (email: string, videoId: string) => Promise<void> | void;
+  /** Receives what a viewer fills in, both in the email form and when registering for a webinar. */
+  onEmail?: OnEmail;
   /** Gives access to the player, for example to seek yourself. */
   onController?: (controller: PlayerController | null) => void;
   className?: string;
@@ -91,9 +93,12 @@ function Consent({ source, language, aspectRatio, onAccept }: { source: VideoSou
 }
 
 function buildInterrupts(config: PresetConfig, viewer: Viewer | undefined): Interrupt[] {
-  const { emailCapture, callToAction } = config;
+  const { emailCapture, callToAction, webinar } = config;
+  const start = startOf(webinar.startsAt);
   return [
-    // The address of a signed-in viewer is already known.
+    // The address of a signed-in or registered viewer is already known.
+    ...(webinar.enabled && !viewer?.email ? [{ id: REGISTER_INTERRUPT, at: 0, repeats: false, immediate: true }] : []),
+    ...(webinar.enabled && start !== null && start > Date.now() ? [{ id: WAIT_INTERRUPT, at: 0, repeats: false, immediate: true }] : []),
     ...(emailCapture.enabled && !viewer?.email && !hasGivenEmail() ? [{ id: EMAIL_INTERRUPT, at: emailCapture.at, repeats: false }] : []),
     ...(callToAction.enabled ? [{ id: CTA_INTERRUPT, at: callToAction.at, repeats: true }] : []),
   ];
@@ -101,7 +106,9 @@ function buildInterrupts(config: PresetConfig, viewer: Viewer | undefined): Inte
 
 function Player({ props, source, config }: Resolved) {
   const settings = usePrestigeSettings();
-  const viewer = props.viewer ?? settings.viewer;
+  const videoId = props.videoId ?? props.mediaId;
+  const [registration, setRegistration] = useState(() => (config.webinar.enabled ? loadRegistration(videoId ?? sourceKey(source)) : null));
+  const viewer: Viewer | undefined = props.viewer ?? settings.viewer ?? registration ?? undefined;
   const analytics = props.analytics ?? settings.analytics;
   const labels = useLabels(props.language);
   const identity = viewer?.email ?? viewer?.id ?? viewer?.name;
@@ -119,6 +126,7 @@ function Player({ props, source, config }: Resolved) {
     performance: props.performance ?? 'page',
     savePosition: config.behavior.savePosition,
     captionsOnByDefault: config.behavior.captionsOnByDefault,
+    noSkipAhead: config.behavior.noSkipAhead,
     hideYoutubeUi: config.behavior.hideYoutubeUi,
     onEnd: config.behavior.onEnd,
     analytics,
@@ -126,7 +134,6 @@ function Player({ props, source, config }: Resolved) {
     ...(props.getToken && { getToken: props.getToken }),
     ...(props.onEvent && { onEvent: props.onEvent }),
   };
-  const videoId = props.videoId ?? props.mediaId;
   const [controller] = useState(() => new PlayerController({ source, ...(videoId && { videoId }), ...controllerOptions }));
 
   // Update first, then connect: the order of these effects matters.
@@ -143,7 +150,7 @@ function Player({ props, source, config }: Resolved) {
   const context = { controller, config, labels };
   return (
     <PlayerContext.Provider value={context}>
-      <Shell props={props} source={source} viewer={viewer} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} />
+      <Shell props={props} source={source} viewer={viewer} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} onRegistered={setRegistration} />
     </PlayerContext.Provider>
   );
 }
@@ -180,10 +187,11 @@ interface ShellProps {
   source: VideoSource;
   viewer: Viewer | undefined;
   mediaRef: RefObject<HTMLDivElement | null>;
-  onEmail: ((email: string, videoId: string) => Promise<void> | void) | undefined;
+  onEmail: OnEmail | undefined;
+  onRegistered: (registration: Registration) => void;
 }
 
-function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
+function Shell({ props, source, viewer, mediaRef, onEmail, onRegistered }: ShellProps) {
   const { controller, config, labels } = usePlayer();
   const { behavior, style } = config;
   const slot = useRef<HTMLDivElement>(null);
@@ -199,6 +207,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
   const mark = usePlayerState((state) => state.mark);
   const poster = usePoster(source, props);
   const audio = source.type === 'audio' || props.audio === true;
+  const hasOffer = useStickyOffer();
   const { sticky, dismiss } = useSticky(controller, slot, behavior.stickyOnScroll);
   const { mode, toggle: toggleFullscreen } = useFullscreen(controller, root);
   const { idle, wake, sleep } = useIdle(behavior.autoHide && playing && !audio);
@@ -285,6 +294,8 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           {buffering && !interrupt && <Loader style={style} label={labels.loading} />}
           {!stacked && controls}
           {interrupt === EMAIL_INTERRUPT && <EmailCapture onEmail={onEmail} />}
+          {interrupt === REGISTER_INTERRUPT && <RegistrationForm onEmail={onEmail} onRegistered={onRegistered} />}
+          {interrupt === WAIT_INTERRUPT && <WaitingRoom start={startOf(config.webinar.startsAt) ?? 0} title={title} />}
           {interrupt === CTA_INTERRUPT && <CallToAction />}
           {error && (
             <div className="pp-modal" role="alert">
@@ -292,9 +303,11 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
               <button type="button" className="pp-cta" onClick={() => controller.retry()}>{labels.retry}</button>
             </div>
           )}
+          {hasOffer && !interrupt && mode !== 'off' && <StickyOffer floating />}
           {sticky && <button type="button" className="pp-button pp-dismiss" aria-label={labels.close} onClick={dismiss}><CloseIcon /></button>}
         </div>
         {stacked && controls}
+        {hasOffer && mode === 'off' && !sticky && <StickyOffer floating={false} />}
         {config.actionBar.enabled && mode === 'off' && !sticky && <ActionBar />}
       </div>
     </div>

@@ -1,3 +1,5 @@
+import type { Registration } from './types';
+
 export interface Preferences {
   volume?: number;
   muted?: boolean;
@@ -30,6 +32,23 @@ export function loadPosition(videoId: string): number {
 }
 
 export const savePosition = (videoId: string, time: number | null) => write(`position:${videoId}`, time);
+
+/** How far someone really watched, for videos that do not allow skipping ahead. */
+export function loadReached(videoId: string): number {
+  const value = read(`reached:${videoId}`);
+  return typeof value === 'number' && value > 0 ? value : 0;
+}
+
+export const saveReached = (videoId: string, time: number) => write(`reached:${videoId}`, time);
+
+export function loadRegistration(videoId: string): Registration | null {
+  const value = read(`registered:${videoId}`);
+  if (typeof value !== 'object' || value === null) return null;
+  const { email, name } = value as Record<string, unknown>;
+  return typeof email === 'string' && email ? { email, ...(typeof name === 'string' && name && { name }) } : null;
+}
+
+export const saveRegistration = (videoId: string, registration: Registration | null) => write(`registered:${videoId}`, registration);
 
 export function loadPreferences(): Preferences {
   const value = read('preferences');

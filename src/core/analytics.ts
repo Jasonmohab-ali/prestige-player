@@ -7,6 +7,8 @@ const GA_NAMES: Partial<Record<PlayerEvent['type'], string>> = {
   milestone: 'video_progress',
   ended: 'video_complete',
   email: 'generate_lead',
+  register: 'generate_lead',
+  'offer-click': 'video_cta_click',
   'cta-click': 'video_cta_click',
   'action-click': 'video_action_click',
 };

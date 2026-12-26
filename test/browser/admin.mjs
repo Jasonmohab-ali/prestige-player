@@ -92,6 +92,13 @@ try {
   await page.getByText('Ask for an email address').click();
   await range('Moment in the video', 20);
   await page.getByLabel('Heading').fill('Want to keep watching? Leave your email address');
+  await open('Webinar');
+  await page.getByText('Offer that stays').click();
+  await page.getByLabel('Appears at').fill('wrong');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText(/must look like 42:10/).waitFor();
+  await page.getByLabel('Appears at').fill('0:12');
+  await shot('admin-webinar');
   await page.getByRole('region', { name: 'Timeline' }).getByRole('button', { name: 'Email form' }).click();
   await page.locator('.hall').getByRole('textbox', { name: 'Email address' }).waitFor({ timeout: 20000 });
   await shot('admin-video');

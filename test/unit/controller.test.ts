@@ -116,4 +116,87 @@ describe('PlayerController', () => {
     expect(controller.getState().error).toBeNull();
     expect(provider.play).toHaveBeenCalled();
   });
+
+  describe('noSkipAhead', () => {
+    let clock = 0;
+    beforeEach(() => {
+      clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    });
+    /** Plays at normal speed, so the clock moves along. */
+    const watchLive = (from: number, to: number) => {
+      for (let time = from; time <= to; time += 0.5) { clock += 500; send({ currentTime: time }); }
+    };
+    const begin = async (options: Partial<ControllerOptions> = {}) => {
+      const result = await start({ noSkipAhead: true, ...options });
+      void result.controller.play();
+      send({ playing: true });
+      return result;
+    };
+
+    it('only lets viewers go back, also with chapters', async () => {
+      const { controller } = await begin();
+      watchLive(0, 30);
+      controller.seek(80);
+      expect(controller.getState().currentTime).toBe(30);
+      controller.jump(90, 'Chapter');
+      expect(controller.getState().currentTime).toBe(30);
+      controller.seek(10);
+      expect(provider.seek).toHaveBeenLastCalledWith(10);
+      controller.seek(25);
+      expect(provider.seek).toHaveBeenLastCalledWith(25);
+    });
+
+    it('puts viewers back who skip outside the player, also to the end', async () => {
+      const { controller, types } = await begin();
+      watchLive(0, 20);
+      send({ currentTime: 70 });
+      expect(provider.seek).toHaveBeenLastCalledWith(20);
+      expect(controller.getState().currentTime).toBe(20);
+      send({ playing: false, ended: true });
+      expect(controller.getState().ended).toBe(false);
+      expect(types()).not.toContain('ended');
+    });
+
+    it('accepts a late report from a background tab and a regular end', async () => {
+      const { controller, types } = await begin();
+      watchLive(0, 20);
+      clock += 60_000;
+      send({ currentTime: 80 });
+      expect(controller.getState().reached).toBe(80);
+      clock += 20_000;
+      send({ playing: false, ended: true });
+      expect(types()).toContain('ended');
+      controller.seek(100);
+      expect(controller.getState().currentTime).toBe(100);
+    });
+
+    it('gives no credit for a long pause', async () => {
+      const { controller } = await begin();
+      watchLive(0, 20);
+      send({ playing: false });
+      clock += 600_000;
+      send({ playing: true });
+      send({ currentTime: 90 });
+      expect(controller.getState().currentTime).toBe(20);
+    });
+
+    it('limits the speed and remembers how far someone got', async () => {
+      const { controller } = await begin();
+      controller.setRate(2);
+      expect(provider.setRate).toHaveBeenLastCalledWith(1);
+      watchLive(0, 40);
+      controller.detach();
+      const { controller: later } = await start({ noSkipAhead: true });
+      expect(later.getState().reached).toBe(40);
+    });
+  });
+
+  it('still loads when the pointer is over the player before it is attached', async () => {
+    const controller = new PlayerController({ source: { type: 'file', id: '/film.mp4' } });
+    await controller.load();
+    controller.attach(document.createElement('div'));
+    void controller.play();
+    await vi.waitFor(() => expect(provider.play).toHaveBeenCalled());
+  });
 });

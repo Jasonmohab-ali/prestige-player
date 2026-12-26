@@ -78,6 +78,13 @@ export function Text({ label, value, onChange, help, multiline, ...input }: {
   );
 }
 
+/** A date in the browser's own time zone. Stored with the time zone, so it is the same moment for every viewer. */
+export function DateTime({ label, value, onChange, help }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void; help?: string | undefined }) {
+  const time = value ? Date.parse(value) : NaN;
+  const local = Number.isNaN(time) ? '' : new Date(time - new Date(time).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  return <Text label={label} type="datetime-local" value={local} help={help} onChange={(next) => onChange(next ? new Date(next).toISOString() : undefined)} />;
+}
+
 export function Toggle({ label, checked, onChange, help, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; help?: string | undefined; disabled?: boolean }) {
   const id = useId();
   return (

@@ -11,6 +11,7 @@ import { deletePlaylist, listPlaylists, openPlaylist, savePlaylist } from './pla
 import { isAdmin, signIn, signOut } from './session';
 import { robots, videoSitemap } from './sitemap';
 import type { Context, Env } from './types';
+import { requireStarted } from './webinar';
 import { deleteViewer, listViewers, readEmails, readStats, readViewer, saveEmail, saveView } from './viewers';
 
 type Access = boolean | { viewer: string };
@@ -96,6 +97,7 @@ async function route(request: Request, env: Env, context: Context, options: Work
   if (call === 'POST /api/play' && id) {
     if (env.LIMITER && !(await env.LIMITER.limit({ key: `play:${visitor}` })).success) throw new HttpError(429, 'Opened too often. Wait a minute.');
     const { row, viewer } = await openMedia(request, env, id, options);
+    if (!(await isAdmin(request, env))) await requireStarted(env, row);
     return openPlay(request, env, row, viewer);
   }
   if (call === 'POST /api/part') return readPart(request, env);

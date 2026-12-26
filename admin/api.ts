@@ -31,8 +31,9 @@ export interface Viewer {
   videos: number;
   seconds: number;
   lastSeen: string;
-  /** Filled in the email form. */
+  /** Filled in the email form or registered for a webinar. */
   email: boolean;
+  name: string | null;
 }
 export interface ViewerHistory {
   viewer: string;

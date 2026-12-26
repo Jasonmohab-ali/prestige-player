@@ -33,6 +33,41 @@ try {
   assert.equal((await read('/api/emails'))[0].email, 'viewer@example.com');
   console.log('ok     instant page, email and analytics');
 
+  const startsAt = new Date(Date.now() + 8000).toISOString();
+  const webinar = {
+    src: VIDEO, preset: 'webinar',
+    options: { webinar: { headline: 'How to build your first AI agent', text: 'A free training of 45 minutes.', startsAt }, stickyOffer: { enabled: true, at: '0:03', headline: 'Join the course', text: 'Starts on 1 March.', buttonText: 'See the course', link: '#offer' } },
+  };
+  await fetch(`${base}/api/media/webinar`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'Webinar', published: true, config: webinar }) });
+  for (const [size, width, height] of [['wide', 1200, 860], ['phone', 390, 844]]) {
+    const guest = await (await browser.newContext({ viewport: { width, height } })).newPage();
+    const snap = async (name) => { if (process.env.SHOTS) await guest.screenshot({ path: `${process.env.SHOTS}/webinar-${name}-${size}.png` }); };
+    await guest.goto(`${base}/v/webinar`);
+    await guest.getByRole('textbox', { name: 'Name' }).waitFor();
+    await snap('register');
+    assert.equal(await guest.locator('video').count(), 0, 'nothing loads before registering');
+    await guest.getByRole('textbox', { name: 'Name' }).fill('Guest');
+    await guest.getByRole('textbox', { name: 'Email address' }).fill(`${size}@example.com`);
+    await guest.keyboard.press('Enter');
+    if (size === 'wide') {
+      await guest.getByRole('timer').waitFor();
+      await snap('countdown');
+    }
+    const time = () => guest.evaluate(() => document.querySelector('video')?.currentTime ?? 0);
+    await guest.waitForFunction(() => document.querySelector('video')?.currentTime > 1, null, { timeout: 25000 });
+    await guest.locator('.pp').press('l');
+    await guest.locator('.pp').press('End');
+    await guest.evaluate(() => { document.querySelector('video').currentTime = 25; });
+    await guest.waitForTimeout(700);
+    assert.ok(await time() < 8, `skipping ahead has no effect, now at ${await time()}`);
+    await guest.getByRole('link', { name: 'See the course' }).waitFor({ timeout: 15000 });
+    await snap('offer');
+    assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page fits');
+    await guest.close();
+  }
+  assert.equal((await read('/api/emails')).find((item) => item.email === 'wide@example.com').name, 'Guest');
+  console.log('ok     webinar: registering, countdown, no skipping ahead and the offer');
+
   await page.route(`${base}/plain.html`, (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><script type="module" src="/prestige-player.js"></script>

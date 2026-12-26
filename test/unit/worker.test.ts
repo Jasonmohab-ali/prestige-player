@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -421,5 +421,31 @@ describe('signStreamToken', () => {
     const valid = await crypto.subtle.verify(algorithm.name, pair.publicKey, Buffer.from(signature, 'base64url'), new TextEncoder().encode(`${header}.${payload}`));
     expect(valid).toBe(true);
     expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toMatchObject({ sub: CF, kid: 'key', accessRules: [{ action: 'allow', country: ['NL'] }, { action: 'block' }] });
+  });
+});
+
+describe('webinar', () => {
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  const register = (videoId: string) => call('/api/emails', { method: 'POST', body: JSON.stringify({ email: 'Guest@example.com', name: '=Guest', videoId }) });
+
+  it('keeps the name and passes a registration on with its start', async () => {
+    await put('webinar', { title: 'Webinar', published: true, config: { src: CF, preset: 'webinar', options: { webinar: { startsAt: later } } } });
+    const sent = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null));
+    env.WEBHOOK_URL = 'https://hook.example.com';
+    expect((await register('webinar')).status).toBe(200);
+    await Promise.all(waiting);
+    delete env.WEBHOOK_URL;
+    expect(JSON.parse(String(sent.mock.calls[0]![1]!.body))).toMatchObject({ type: 'registration', title: 'Webinar', email: 'guest@example.com', name: '=Guest', startsAt: later });
+    expect(await (await call('/api/emails.csv', { headers: admin })).text()).toContain(`"guest@example.com","'=Guest","webinar"`);
+    const viewers = (await (await call('/api/viewers', { headers: admin })).json()) as Array<{ viewer: string; name: string | null }>;
+    expect(viewers.find((item) => item.viewer === 'guest@example.com')?.name).toBe('=Guest');
+  });
+  it('keeps a locked webinar closed until it starts, except for the administrator', async () => {
+    const config = (startsAt: string) => ({ title: 'Locked webinar', published: true, protected: true, config: { src: CF, options: { webinar: { enabled: true, startsAt } } } });
+    await put('locked-webinar', config(later));
+    expect((await open('locked-webinar')).status).toBe(403);
+    expect((await open('locked-webinar', admin)).status).toBe(200);
+    await put('locked-webinar', config(new Date(Date.now() - 1000).toISOString()));
+    expect((await open('locked-webinar')).status).toBe(200);
   });
 });

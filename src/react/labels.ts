@@ -13,6 +13,10 @@ export const english = {
   nowPlaying: 'Now playing', watched: 'Watched', subscribe: 'Subscribe', playVideo: 'Play video: {title}',
   markRemoved: 'The video stopped because the watermark was removed.',
   anotherServer: 'another server', ownServer: 'the video server of this website', video: 'video', videos: 'videos',
+  name: 'Name', invalidName: 'Enter your name.', startsOn: 'Starts on', startsByItself: 'Keep this page open. The video starts by itself.',
+  addToCalendar: 'Add to calendar', days: 'days', hours: 'hours', minutes: 'minutes', seconds: 'seconds',
+  /** How dates are written. */
+  locale: 'en-GB',
   /** Messages from the player core, which are written in English, by their English text. */
   errors: {} as Record<string, string>,
 };
@@ -32,6 +36,9 @@ export const dutch: Labels = {
   nowPlaying: 'Speelt nu', watched: 'Bekeken', subscribe: 'Abonneren', playVideo: 'Video afspelen: {title}',
   markRemoved: 'De video is gestopt omdat het watermerk is weggehaald.',
   anotherServer: 'een andere server', ownServer: 'de videoserver van deze website', video: 'video', videos: 'video\'s',
+  name: 'Naam', invalidName: 'Vul je naam in.', startsOn: 'Begint op', startsByItself: 'Laat deze pagina open. De video start vanzelf.',
+  addToCalendar: 'Zet in agenda', days: 'dagen', hours: 'uur', minutes: 'minuten', seconds: 'seconden',
+  locale: 'nl-NL',
   errors: {
     'The video could not be loaded.': 'De video kon niet worden geladen.',
     'The connection was lost while loading.': 'De verbinding viel weg tijdens het laden.',
@@ -40,6 +47,7 @@ export const dutch: Labels = {
     'You do not have access to this video, or the link has expired.': 'Je hebt geen toegang tot deze video, of de link is verlopen.',
     'You do not have access to this video.': 'Je hebt geen toegang tot deze video.',
     'Video not found.': 'Video niet gevonden.',
+    'This webinar has not started yet.': 'Dit webinar is nog niet begonnen.',
     'Playlist not found.': 'Afspeellijst niet gevonden.',
     'This browser is too old for protected video. Update it, or use iOS 17.1 or newer.': 'Deze browser is te oud voor beveiligde video. Werk hem bij, of gebruik iOS 17.1 of nieuwer.',
     'Loom does not respond. Is the video public?': 'Loom reageert niet. Staat de video op openbaar?',

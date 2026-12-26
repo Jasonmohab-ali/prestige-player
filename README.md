@@ -25,6 +25,7 @@ Prestige Player is a React video player component, also available as a `<prestig
 | --- | --- |
 | **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
 | **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
+| **Webinar** | Registration with name and email, start time with countdown, no skipping ahead, and an offer that appears at your moment. [Example](docs/examples.md#webinar-with-registration) |
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
 | **Playlists** | A list next to the player with a countdown to the next video |
 | **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |

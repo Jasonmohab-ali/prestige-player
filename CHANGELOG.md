@@ -2,6 +2,15 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.2.0 (27 December 2026)
+
+- Webinar: registration with name and email, a start time with countdown and calendar button, no skipping ahead, and an offer that appears at a chosen moment and stays. Preset `webinar`, also in the admin
+- `behavior.noSkipAhead` for courses, without the rest of the webinar
+- Names next to email addresses in the admin, the CSV download and the webhook, and a new webhook message `registration`
+- Fixed: a player that was placed under the pointer, for example after clicking a thumbnail, kept loading forever
+
+When updating the Worker, run `npx wrangler d1 migrations apply prestige-player --remote` before you deploy. The CSV download has a new column `name` after `email`.
+
 ## 0.1.0 (26 December 2026)
 
 First public version.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { builtInPresets, defaultTexts, formatTime, mergePresets, parseSource, parseTime, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type TimedOverlay } from '../src';
+import { builtInPresets, defaultTexts, formatTime, mergePresets, parseSource, parseTime, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type PresetInput, type TimedOverlay } from '../src';
 import { api, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { setting, SettingsFields, type Setting } from './SettingsFields';
@@ -57,6 +57,46 @@ const barSettings: Setting[] = [
   setting('actionBar', 'youtubeChannel', 'YouTube channel', { kind: 'text', placeholder: '@channelname' }, { when: ({ actionBar }) => actionBar.enabled && actionBar.button === 'youtube' }),
   setting('actionBar', 'buttonRadius', 'Button corner radius', rounding, { when: ({ actionBar }) => actionBar.enabled && actionBar.button !== 'none' }),
 ];
+const webinarSettings: Setting[] = [
+  setting('webinar', 'enabled', 'Ask people to register first', { kind: 'toggle' }, { help: 'Names and addresses arrive under Viewers. Turning this on also turns on the settings that belong to a webinar.' }),
+  ...[
+    setting('webinar', 'headline', 'Heading', { kind: 'text' }),
+    setting('webinar', 'text', 'What people will learn', { kind: 'text', multiline: true }),
+    setting('webinar', 'askName', 'Also ask for a name', { kind: 'toggle' }),
+    setting('webinar', 'buttonText', 'Button text', { kind: 'text' }),
+    setting('webinar', 'bottomText', 'Text below', { kind: 'text', multiline: true }, { help: 'For example what you use the address for.' }),
+    setting('webinar', 'startsAt', 'Starts on', { kind: 'date' }, { help: 'In your own time zone. Viewers see a countdown until then. Empty: right after registering. The preview skips the countdown.' }),
+    setting('webinar', 'buttonColor', 'Button color', color),
+  ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled })),
+  setting('behavior', 'noSkipAhead', 'No skipping ahead', { kind: 'toggle' }, { help: 'Viewers can go back, but not past the point they have watched. The preview does let you skip.' }),
+];
+const stickySettings: Setting[] = [
+  setting('stickyOffer', 'enabled', 'Offer that stays', { kind: 'toggle' }, { help: 'Appears below the video while it plays on.' }),
+  ...[
+    setting('stickyOffer', 'at', 'Appears at', { kind: 'text', placeholder: '42:10' }, { help: 'Minutes and seconds in the video.' }),
+    setting('stickyOffer', 'headline', 'Heading', { kind: 'text' }),
+    setting('stickyOffer', 'text', 'Text', { kind: 'text', multiline: true }),
+    setting('stickyOffer', 'buttonText', 'Button text', { kind: 'text' }),
+    setting('stickyOffer', 'link', 'Link', link, { help: 'Without a link there is no button.' }),
+    setting('stickyOffer', 'background', 'Background', color),
+    setting('stickyOffer', 'color', 'Text color', color),
+    setting('stickyOffer', 'buttonColor', 'Button color', color),
+    setting('stickyOffer', 'buttonRadius', 'Button corner radius', rounding),
+  ].map((item): Setting => ({ ...item, when: ({ stickyOffer }) => stickyOffer.enabled })),
+];
+
+/** Turning on registration also brings the other settings of the webinar preset; you can change them afterwards. */
+function withWebinarDefaults(before: PresetInput, after: PresetInput): PresetInput {
+  if (!after.webinar?.enabled || before.webinar?.enabled) return after;
+  const { controls, behavior } = builtInPresets.webinar!;
+  return { ...after, controls: { ...after.controls, ...controls }, behavior: { ...after.behavior, ...behavior } };
+}
+
+/** In the preview you have to be able to jump to any moment, also before the webinar starts. */
+const forPreview = ({ options, ...config }: MediaItem): MediaItem => ({
+  ...config, ...(options && { options: { ...options, behavior: { ...options.behavior, noSkipAhead: false }, webinar: { ...options.webinar, startsAt: '' } } }),
+});
+
 const RATIOS = { '16:9': 'Landscape 16:9', '9:16': 'Portrait 9:16', '1:1': 'Square 1:1', '4:3': 'Classic 4:3', '21:9': 'Wide 21:9' };
 const drawRatio = (ratio: string) => <span className="ratio" style={{ aspectRatio: ratio.replace(':', ' / ') }} />;
 const PRESETS: Record<keyof typeof builtInPresets, string> = { default: 'Default player', course: 'Course', simple: 'Few buttons', minimal: 'Play button only', youtube: 'YouTube without title' };
@@ -124,7 +164,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
   const source = parseSource(base.src);
   const ownAudio = storedAudioId(base.src) !== null;
   const canLock = ownAudio || (source.type === 'cloudflare' && settings.connections.stream);
-  const preview = playable({ id: saved.id, config, protected: config.src === lockedSrc });
+  const preview = playable({ id: saved.id, config: forPreview(config), protected: config.src === lockedSrc });
   const effective = mergePresets(defaultTexts(settings.language), options);
   const chosen = typeof base.preset === 'string' ? base.preset : '';
   const styleId = chosen || settings.defaultStyle || '';
@@ -146,6 +186,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     if (!title.trim()) throw new Error('Give the video a title.');
     const wrong = chapters.find((chapter) => parseTime(chapter.time) === null || !chapter.title.trim());
     if (wrong) throw new Error(`Chapter "${wrong.title || wrong.time}" is missing a title or a time such as 1:20.`);
+    if (effective.stickyOffer.enabled && parseTime(effective.stickyOffer.at) === null) throw new Error('The time of the offer that stays must look like 42:10.');
     await api.saveMedia({ id: saved.id, title, config, published, private: isPrivate, protected: isProtected });
     setStored(snapshot);
     setLockedSrc(isProtected ? config.src : null);
@@ -242,6 +283,12 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
               <OverlayFields key={overlay.id} overlay={overlay} onChange={(next) => setOverlays((list) => list.map((item) => (item.id === overlay.id ? next : item)))} onRemove={() => setOverlays((list) => list.filter((item) => item.id !== overlay.id))} />
             ))}
             <button type="button" onClick={() => setOverlays((list) => [...list, { id: crypto.randomUUID(), text: 'New text', from: now(), position: 'top-left' }])}>Add text or image</button>
+          </>
+        ) },
+        { title: 'Webinar', content: (
+          <>
+            <SettingsFields settings={webinarSettings} config={options} onChange={(next) => setOptions(withWebinarDefaults(options, next))} />
+            <SettingsFields settings={stickySettings} config={options} onChange={setOptions} />
           </>
         ) },
         { title: 'Email form', content: <SettingsFields settings={emailSettings} config={options} onChange={setOptions} /> },
