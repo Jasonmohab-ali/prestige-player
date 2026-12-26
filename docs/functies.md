@@ -8,7 +8,9 @@ Vergeleken met de publieke website en handleiding van Presto Player 4.5, decembe
 | --- | --- |
 | Cloudflare Stream, YouTube, Loom, Vimeo, HLS, mp4 en audio | `src` |
 | Presets: default, course, simple, minimal, youtube, en eigen presets | `preset`, `presets` |
-| Vijf skins, merkkleur, logo met link, afgeronde hoeken | `skin`, `style` |
+| Vijf skins, logo met link, en vrije keuze in ronding, rand, schaduw, kleuren, lettertype, startknop en bedieningsbalk | `skin`, `style` |
+| Laadsymbool: ring, stippen, balkjes, golf of eigen afbeelding | `style.loader` |
+| Beheer met direct voorbeeld | [`/beheer`](cloudflare.md#beheer) |
 | Elke knop los aan of uit | `controls` |
 | Snelheid, kwaliteit, klein venster, volledig scherm, 10 seconden spoelen | `controls` |
 | Knoppen verbergen tijdens het kijken, resterende of verstreken tijd | `behavior` |
@@ -19,12 +21,12 @@ Vergeleken met de publieke website en handleiding van Presto Player 4.5, decembe
 | E-mailadres vragen op een gekozen moment | `emailCapture` |
 | Aanbod met knop op een gekozen moment | `callToAction` |
 | Actiebalk, ook als YouTube-abonneerknop | `actionBar` |
-| Watermerk met gegevens van de kijker | `watermark` |
+| Watermerk met tekst, afbeelding of gegevens van de kijker | `watermark` |
 | Hoofdstukken in balk en menu | `chapters` |
 | Ondertitels in meerdere talen, VTT en SRT, eigen achtergrond | `captions`, `style` |
 | Zoeken in ondertitels, ook met tikfouten | `search` |
 | Teksten, links en afbeeldingen op een tijdstip | `overlays` |
-| Gedempt voorproefje met afbeelding of ondertitels | `mutedPreview` |
+| Gedempt voorproefje met afbeelding of ondertitels, ook van alleen de eerste seconden | `mutedPreview`, `previewSeconds` |
 | Drie laadstanden voor snelle pagina's | `performance` |
 | Playlist, popup, tijdlinks in tekst | `Playlist`, `Popup`, `Timestamp` |
 | Toestemming vragen voordat YouTube of een andere dienst laadt | `consent` |
@@ -36,7 +38,8 @@ Loom en Vimeo als volwaardige bron en de versie zonder React zijn toegevoegd voo
 
 ## Niet gebouwd
 
-- Beheerschermen. Instellingen staan in code en de Worker heeft adressen om ze te beheren, maar er is geen scherm om op te klikken.
+- Een beheerscherm voor playlists en popups. Die plaats je in code.
+- Meerdere gebruikers met eigen rechten in het beheer. Er is één wachtwoord.
 - Koppelingen die alleen in WordPress bestaan: paginabouwers, cursusplugins en SEO-plugins.
 - Kant-en-klare koppelingen met losse mailprogramma's. De webhook stuurt adressen door naar Make, n8n of een eigen adres.
 - Bunny.net als eigen bron. Een HLS-link van Bunny werkt wel, afscherming via Bunny niet.

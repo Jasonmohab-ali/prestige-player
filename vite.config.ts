@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     { name: 'copy-styles', closeBundle: () => copyFileSync('src/styles.css', 'dist/styles.css') },
   ],
+  publicDir: false,
   build: {
     lib: {
       entry: { index: 'src/index.ts', core: 'src/core/index.ts', server: 'server/index.ts' },

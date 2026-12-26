@@ -76,12 +76,52 @@ export interface BehaviorConfig {
 
 export interface StyleConfig {
   brandColor?: string;
+  /** Tekst en symbolen op de merkkleur. Leeg: zwart of wit, wat het best leesbaar is. */
+  onBrandColor?: string;
+  background?: string;
+  font: 'page' | 'system' | 'rounded' | 'serif' | 'mono';
+  radius: number;
+  borderWidth: number;
+  borderColor: string;
+  shadow: 'none' | 'soft' | 'strong';
+
+  playShape: 'circle' | 'rounded' | 'square' | 'wide' | 'plain';
+  /** Procenten van de gewone grootte. Geldt ook voor de andere maten hieronder die op Size eindigen. */
+  playSize: number;
+  playColor?: string;
+  playIconColor?: string;
+  playPulse: boolean;
+  /** Maakt het stilstaande beeld donkerder, in procenten. */
+  posterDim: number;
+  /** Titel over het stilstaande beeld. */
+  showTitle: boolean;
+
+  controlsBackground?: string;
+  controlsOpacity: number;
+  controlsColor?: string;
+  controlsRadius: number;
+  controlSize: number;
+  progressColor?: string;
+  progressHeight: number;
+
+  loader: 'ring' | 'dots' | 'bars' | 'pulse' | 'image' | 'none';
+  loaderColor?: string;
+  loaderSize: number;
+  /** Eigen afbeelding of bewegende gif bij loader "image". */
+  loaderImage?: string;
+
   logo?: string;
   logoLink?: string;
   hideLogo: boolean;
-  radius: number;
+  logoPosition: OverlayPosition;
+  /** Grootste breedte in pixels. */
+  logoSize: number;
+  logoOpacity: number;
+
   captionStyle: 'default' | 'full';
   captionBackground: string;
+  captionColor: string;
+  captionSize: number;
 }
 
 export interface EmailCaptureConfig {
@@ -132,7 +172,14 @@ export interface WatermarkConfig {
   enabled: boolean;
   /** Mag {email}, {name}, {id}, {date} en {domain} bevatten. */
   text: string;
-  position: 'top-left' | 'top-right' | 'alternate';
+  /** Afbeelding in plaats van of boven de tekst. */
+  image?: string;
+  /** alternate: springt steeds naar een andere hoek. */
+  position: OverlayPosition | 'alternate';
+  /** Seconden per hoek bij alternate. */
+  interval: number;
+  /** Procenten van de gewone grootte. */
+  size: number;
   color: string;
   background: string;
   opacity: number;
@@ -172,6 +219,16 @@ export interface MediaItem {
   /** Bijvoorbeeld "16:9", "9:16" of "1:1". */
   aspectRatio?: string;
   preset?: string | PresetInput;
+  /** Past losse onderdelen van de preset aan voor alleen deze video. */
+  options?: PresetInput;
+  autoplay?: boolean;
+  /** Speelt zonder geluid als voorproefje; een klik start de video met geluid. */
+  mutedPreview?: boolean;
+  /** Herhaalt alleen de eerste seconden als voorproefje. */
+  previewSeconds?: number;
+  /** Afbeelding over de gedempte voorvertoning. */
+  previewImage?: string;
+  previewCaptions?: boolean;
 }
 
 export interface Viewer {

@@ -3,11 +3,13 @@ import { PlayerController, type Interrupt } from '../core/controller';
 import { mergePresets, resolvePreset } from '../core/presets';
 import { cloudflareBase, defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
 import { hasGivenEmail } from '../core/storage';
-import type { AnalyticsAdapter, MediaItem, Performance, PlayerEvent, PresetConfig, PresetInput, VideoSource, Viewer } from '../core/types';
+import { styleVariables } from '../core/style';
+import type { AnalyticsAdapter, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, VideoSource, Viewer } from '../core/types';
 import { PlayerContext, usePlayer, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
 import { Controls } from './Controls';
 import { CloseIcon, PlayIcon } from './icons';
 import { fill, type Labels } from './labels';
+import { Loader } from './Loader';
 import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
@@ -15,16 +17,8 @@ import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-be
 export interface PrestigePlayerProps extends Partial<MediaItem> {
   /** Id uit de mediabibliotheek van PrestigeProvider. Losse props gaan voor op de bibliotheek. */
   mediaId?: string;
-  /** Past losse onderdelen van de preset aan voor alleen deze speler. */
-  options?: PresetInput;
   /** Naam in statistieken en opgeslagen positie. */
   videoId?: string;
-  autoplay?: boolean;
-  /** Speelt zonder geluid als voorproefje; een klik start de video met geluid. */
-  mutedPreview?: boolean;
-  /** Afbeelding over de gedempte voorvertoning. */
-  previewImage?: string;
-  previewCaptions?: boolean;
   playsInline?: boolean;
   /** playback: direct laden. page: pas laden bij interactie. extreme: ook geen beeld vooraf. */
   performance?: Performance;
@@ -119,6 +113,7 @@ function Player({ props, source, config }: Resolved) {
     captions: props.captions ?? [],
     autoplay: props.autoplay ?? false,
     mutedPreview: props.mutedPreview ?? false,
+    previewSeconds: props.previewSeconds ?? 0,
     previewCaptions: props.previewCaptions ?? false,
     playsInline: props.playsInline ?? true,
     performance: props.performance ?? 'page',
@@ -260,7 +255,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
       <div ref={root} className="pp" data-skin={config.skin} data-audio={audio || undefined} data-sticky={sticky || undefined}
         data-fullscreen={mode !== 'off' || undefined} data-page={mode === 'page' || undefined} data-idle={idle || undefined}
         role="region" aria-label={title || controller.videoId} tabIndex={-1}
-        style={{ '--pp-radius': `${style.radius}px`, ...(style.brandColor && { '--pp-brand': style.brandColor }) } as CSSProperties}
+        style={styleVariables(style) as CSSProperties}
         onKeyDown={onKeyDown} onPointerMove={wake} onFocus={wake} onPointerLeave={sleep}
         onPointerEnter={() => { if (props.performance !== 'extreme') void controller.load(); }}>
         <div className="pp-stage" style={{ aspectRatio: audio ? undefined : ratioStyle(props.aspectRatio) }}>
@@ -268,6 +263,8 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           {audio && poster && <img className="pp-cover" src={poster} alt="" />}
           {audio && <p className="pp-audio-title">{title}</p>}
           {!audio && showPoster && <Poster url={poster} />}
+          {!audio && showPoster && style.posterDim > 0 && <div className="pp-dim" />}
+          {!audio && showPoster && style.showTitle && title && <p className="pp-title">{title}</p>}
           {!needsDirectTap && !audio && (
             <div className="pp-surface" onClick={() => controller.toggle()} onDoubleClick={() => { if (config.controls.fullscreen) toggleFullscreen(); }} />
           )}
@@ -275,14 +272,14 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           {previewing && playing && !props.previewImage && <span className="pp-sound">{labels.tapForSound}</span>}
           {config.watermark.enabled && started && <Watermark viewer={viewer} />}
           {(props.overlays ?? []).map((overlay) => <TimedOverlayView key={overlay.id} overlay={overlay} />)}
-          {style.logo && !style.hideLogo && <Logo url={style.logo} link={style.logoLink} />}
+          {style.logo && !style.hideLogo && <Logo url={style.logo} link={style.logoLink} position={style.logoPosition} />}
           <Captions />
           {showStart && (
-            <button type="button" className="pp-start" onClick={() => { focusPlayer(); void controller.play(); }} aria-label={title ? fill(labels.playVideo, { title }) : labels.play}>
+            <button type="button" className="pp-start" data-shape={style.playShape} data-pulse={style.playPulse || undefined} onClick={() => { focusPlayer(); void controller.play(); }} aria-label={title ? fill(labels.playVideo, { title }) : labels.play}>
               <PlayIcon />
             </button>
           )}
-          {buffering && !interrupt && <span className="pp-spinner" role="status"><span className="pp-sr">{labels.loading}</span></span>}
+          {buffering && !interrupt && <Loader style={style} label={labels.loading} />}
           {!stacked && controls}
           {interrupt === EMAIL_INTERRUPT && <EmailCapture onEmail={onEmail} />}
           {interrupt === CTA_INTERRUPT && <CallToAction />}
@@ -301,8 +298,8 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
   );
 }
 
-function Logo({ url, link }: { url: string; link: string | undefined }) {
+function Logo({ url, link, position }: { url: string; link: string | undefined; position: OverlayPosition }) {
   const href = safeHref(link);
   const image = <img src={url} alt="" />;
-  return <div className="pp-logo">{href ? <a href={href} target="_blank" rel="noopener" aria-label={href}>{image}</a> : image}</div>;
+  return <div className="pp-logo" data-position={position}>{href ? <a href={href} target="_blank" rel="noopener" aria-label={href}>{image}</a> : image}</div>;
 }

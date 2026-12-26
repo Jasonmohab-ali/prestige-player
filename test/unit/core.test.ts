@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCaptions, searchCues } from '../../src/core/captions';
 import { mergePresets, resolvePreset } from '../../src/core/presets';
 import { parseSource } from '../../src/core/source';
+import { readableOn, styleVariables } from '../../src/core/style';
 import { formatTime, parseTime } from '../../src/core/time';
 import { WatchTracker } from '../../src/core/watch-tracker';
 import { videoSchema } from '../../src/react/VideoSchema';
@@ -68,6 +69,20 @@ describe('presets', () => {
     expect(config.behavior.savePosition).toBe(true);
   });
   it('meldt een onbekende preset', () => expect(() => resolvePreset('bestaatniet')).toThrow('bestaatniet'));
+});
+
+describe('stijl', () => {
+  it('kiest leesbare tekst op elke merkkleur', () => {
+    expect([readableOn('#ffd21f'), readableOn('#fff'), readableOn('#8c1c34'), readableOn('geen kleur')]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff']);
+  });
+  it('zet alleen ingestelde kleuren om en volgt een lichte balk met donkere knoppen', () => {
+    const plain = styleVariables(mergePresets({}).style);
+    expect(plain).not.toHaveProperty('--pp-brand');
+    expect(plain).not.toHaveProperty('--pp-frame');
+    const light = styleVariables(mergePresets({ style: { controlsBackground: '#ffffff', borderWidth: 2, shadow: 'soft' } }).style);
+    expect(light['--pp-icons']).toBe('#000000');
+    expect(light['--pp-frame']).toMatch(/^0 0 0 2px #ffffff, /);
+  });
 });
 
 describe('WatchTracker', () => {

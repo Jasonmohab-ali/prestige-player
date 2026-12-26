@@ -90,6 +90,21 @@ Meer instellingen gaan als JSON in het attribuut `config`, of via `import { moun
 
 Daarvoor is een Cloudflare Worker meegeleverd. Zie [docs/cloudflare.md](docs/cloudflare.md).
 
+## Beheer
+
+De Worker heeft een eigen beheer op `/beheer`. Daar voeg je video's toe, maak je stijlen met een direct voorbeeld ernaast en bekijk je kijkcijfers en e-mailadressen. Een video uit het beheer plaats je met zijn naam; wijzig je later de stijl, dan verandert hij overal mee.
+
+```tsx
+<RemotePlayer server="https://video.jouwdomein.nl" id="les-1" />
+```
+
+```html
+<script type="module" src="https://video.jouwdomein.nl/prestige-player.js"></script>
+<prestige-player media="les-1"></prestige-player>
+```
+
+Kan een website geen script plaatsen, gebruik dan het iframe uit het beheer.
+
 ## Sneltoetsen
 
 Spatie of `k` speelt en pauzeert, pijltjes links en rechts spoelen 5 seconden, `j` en `l` 10 seconden, pijltjes omhoog en omlaag regelen het volume, `m` dempt, `f` opent volledig scherm, `c` zet ondertitels aan, `<` en `>` wijzigen de snelheid.
@@ -99,9 +114,10 @@ Spatie of `k` speelt en pauzeert, pijltjes links en rechts spoelen 5 seconden, `
 ```bash
 npm install
 npm run dev            # demo op http://localhost:5188
+npm run dev:admin      # beheer op http://localhost:5189, met `npx wrangler dev` ernaast
 npm test               # snelle tests
 npm run test:browser   # speelt echte video's af, internet nodig
-npm run test:worker    # draait de Worker lokaal en controleert opslag
+npm run test:worker    # draait de Worker lokaal en doorloopt opslag en beheer
 ```
 
 De laatste twee gebruiken Playwright. Installeer dat eenmalig met `npm install --no-save playwright && npx playwright install chromium`.

@@ -12,7 +12,14 @@ const BASE: PresetConfig = {
     autoHide: true, timeDisplay: 'remaining', savePosition: false, captionsOnByDefault: false,
     focusMode: false, stickyOnScroll: false, onEnd: 'stop', hideYoutubeUi: false,
   },
-  style: { hideLogo: false, radius: 8, captionStyle: 'default', captionBackground: '#000000' },
+  style: {
+    font: 'page', radius: 8, borderWidth: 0, borderColor: '#ffffff', shadow: 'none',
+    playShape: 'circle', playSize: 100, playPulse: false, posterDim: 0, showTitle: false,
+    controlsOpacity: 85, controlsRadius: 6, controlSize: 100, progressHeight: 5,
+    loader: 'ring', loaderSize: 100,
+    hideLogo: false, logoPosition: 'top-right', logoSize: 130, logoOpacity: 100,
+    captionStyle: 'default', captionBackground: '#000000', captionColor: '#ffffff', captionSize: 100,
+  },
   emailCapture: {
     enabled: false, at: 0, allowSkip: false, headline: 'Vul je e-mailadres in om te kijken',
     bottomText: '', buttonText: 'Afspelen', radius: 6,
@@ -23,7 +30,7 @@ const BASE: PresetConfig = {
   },
   actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Lees verder', buttonRadius: 6 },
   watermark: {
-    enabled: false, text: '{email}', position: 'alternate', color: '#ffffff', background: '#000000', opacity: 60,
+    enabled: false, text: '{email}', position: 'alternate', interval: 10, size: 100, color: '#ffffff', background: '#000000', opacity: 60,
   },
   search: { enabled: false, placeholder: 'Zoek in ondertitels', minLength: 2, threshold: 0.3 },
 };

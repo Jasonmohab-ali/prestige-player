@@ -24,7 +24,7 @@ export function Captions() {
   const { config } = usePlayer();
   if (!text) return null;
   return (
-    <div className="pp-captions" data-style={config.style.captionStyle} style={{ '--pp-caption-bg': config.style.captionBackground } as CSSProperties}>
+    <div className="pp-captions" data-style={config.style.captionStyle}>
       <span>{text}</span>
     </div>
   );
@@ -123,14 +123,20 @@ export function ActionBar() {
   );
 }
 
+const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
+
 export function Watermark({ viewer }: { viewer: Viewer | undefined }) {
   const { config } = usePlayer();
-  const { text, position, color, background, opacity } = config.watermark;
-  const corner = usePlayerState((state) => (position === 'alternate' ? Math.floor(state.currentTime / 10) % 4 : position === 'top-left' ? 0 : 1));
+  const { text, image, position, interval, size, color, background, opacity } = config.watermark;
+  const place = usePlayerState((state) => (position === 'alternate' ? CORNERS[Math.floor(state.currentTime / Math.max(1, interval)) % CORNERS.length] : position));
   const content = fillTemplate(text, viewer);
-  if (!content) return null;
-  const places = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
-  return <div className="pp-watermark" data-position={places[corner]} style={{ color, background, opacity: opacity / 100 }}>{content}</div>;
+  if (!content && !image) return null;
+  return (
+    <div className="pp-watermark" data-position={place} style={{ color, opacity: opacity / 100, '--pp-watermark-scale': size / 100 } as CSSProperties}>
+      {image && <img src={image} alt="" />}
+      {content && <span style={{ background }}>{content}</span>}
+    </div>
+  );
 }
 
 export function TimedOverlayView({ overlay }: { overlay: TimedOverlay }) {

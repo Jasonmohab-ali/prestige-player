@@ -5,6 +5,7 @@ import { googleAnalytics, reportTo } from '../core/analytics';
 import { Playlist, type PlaylistProps } from '../react/Playlist';
 import { Popup, type PopupProps } from '../react/Popup';
 import { PrestigePlayer, type PrestigePlayerProps } from '../react/PrestigePlayer';
+import { RemotePlayer, type RemotePlayerProps } from '../react/RemotePlayer';
 import { VideoReport } from '../react/VideoReport';
 import styles from '../styles.css?inline';
 
@@ -33,14 +34,18 @@ function render<P extends object>(target: Element | string, component: Component
 }
 
 export const mount = (target: Element | string, props: PrestigePlayerProps) => render(target, PrestigePlayer, props);
+export const mountRemote = (target: Element | string, props: RemotePlayerProps) => render(target, RemotePlayer, props);
 export const mountPlaylist = (target: Element | string, props: PlaylistProps) => render(target, Playlist, props);
 export const mountPopup = (target: Element | string, props: Omit<PopupProps, 'children'>) => render(target, Popup, props);
 export const mountReport = (target: Element | string, props: Parameters<typeof VideoReport>[0]) => render(target, VideoReport, props);
 export { findPlayer, googleAnalytics, reportTo };
 
-/** Leest <prestige-player src="..." preset="course" autoplay>. Uitgebreide instellingen mogen als JSON in "config". */
+/**
+ * Leest <prestige-player src="..." preset="course" autoplay>. Uitgebreide instellingen mogen als JSON in "config".
+ * <prestige-player media="les-1"> haalt de video uit het beheer op de server waar dit bestand vandaan komt.
+ */
 class PrestigePlayerElement extends HTMLElement {
-  static observedAttributes = ['src', 'title', 'poster', 'preset', 'aspect-ratio', 'config'];
+  static observedAttributes = ['media', 'server', 'src', 'title', 'poster', 'preset', 'aspect-ratio', 'config'];
   private stop: (() => void) | null = null;
 
   connectedCallback() {
@@ -65,12 +70,14 @@ class PrestigePlayerElement extends HTMLElement {
     const poster = text('poster');
     const preset = text('preset');
     const aspectRatio = text('aspect-ratio');
-    this.stop = mount(this, {
+    const media = text('media');
+    const props: PrestigePlayerProps = {
       ...(config && (JSON.parse(config) as PrestigePlayerProps)),
       ...(src && { src }), ...(title && { title }), ...(poster && { poster }), ...(preset && { preset }), ...(aspectRatio && { aspectRatio }),
       ...(this.hasAttribute('autoplay') && { autoplay: true }),
       ...(this.hasAttribute('muted-preview') && { mutedPreview: true }),
-    });
+    };
+    this.stop = media ? mountRemote(this, { ...props, id: media, server: text('server') ?? new URL(import.meta.url).origin }) : mount(this, props);
   }
 }
 

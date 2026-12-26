@@ -30,12 +30,13 @@
   "scripts": {
     "prepare": "npm run build",
     "dev": "vite demo --config vite.demo.config.ts",
-    "build": "vite build && vite build --config vite.standalone.config.ts && tsc -p tsconfig.build.json",
+    "dev:admin": "vite admin --config vite.admin.config.ts",
+    "build": "vite build && vite build --config vite.standalone.config.ts && vite build admin --config vite.admin.config.ts && tsc -p tsconfig.build.json",
     "build:demo": "vite build demo --config vite.demo.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "node test/browser/run.mjs",
-    "test:worker": "npm run build && node test/browser/worker.mjs",
+    "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/admin.mjs",
     "worker:dev": "npm run build && wrangler d1 migrations apply prestige-player --local && wrangler dev"
   },
   "peerDependencies": {

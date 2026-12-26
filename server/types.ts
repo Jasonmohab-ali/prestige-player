@@ -6,18 +6,34 @@ export interface Statement {
   run(): Promise<unknown>;
 }
 
+export interface StreamVideo {
+  id: string;
+  thumbnail: string;
+  duration: number;
+  readyToStream: boolean;
+  requireSignedURLs: boolean | null;
+  hlsPlaybackUrl: string;
+  meta: Record<string, string>;
+}
+
 export interface Env {
   DB: { prepare(sql: string): Statement };
   /** Levert de losse spelerbestanden aan de instant videopagina. */
   ASSETS?: { fetch(request: Request): Promise<Response> };
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Cloudflare Stream, voor kijktokens en automatische ondertitels. */
+  /** Strengere grens voor inlogpogingen. */
+  LOGIN_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Cloudflare Stream, voor uploads, kijktokens en automatische ondertitels. */
   STREAM?: {
     video(id: string): {
       generateToken(options: { expiresAt: number }): Promise<string>;
+      update(changes: { requireSignedURLs: boolean }): Promise<unknown>;
       captions: { generate(language: string): Promise<unknown> };
     };
+    videos: { list(options: { limit: number }): Promise<StreamVideo[]> };
+    createDirectUpload(options: { maxDurationSeconds: number; meta: Record<string, string> }): Promise<{ id: string; uploadURL: string }>;
   };
+  /** Wachtwoord van het beheer en token voor de API. */
   ADMIN_TOKEN: string;
   /** Websites die mogen meten en e-mails versturen, gescheiden door komma's. */
   ALLOWED_ORIGINS: string;

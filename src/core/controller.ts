@@ -42,6 +42,7 @@ export interface ControllerOptions {
   interrupts?: Interrupt[];
   autoplay?: boolean;
   mutedPreview?: boolean;
+  previewSeconds?: number;
   previewCaptions?: boolean;
   playsInline?: boolean;
   performance?: Performance;
@@ -443,7 +444,8 @@ export class PlayerController {
     this.set(changes);
     if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
     if (changes.currentTime !== undefined) this.updateCue();
-    if (changes.ended) {
+    const { previewSeconds } = this.options;
+    if (changes.ended || (previewSeconds && this.state.currentTime >= previewSeconds)) {
       this.set({ ended: false, currentTime: 0 });
       this.provider?.seek(0);
       this.startPlayback();

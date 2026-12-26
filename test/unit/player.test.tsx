@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { providers } from '../../src/core/providers';
 import type { ProviderOptions } from '../../src/core/providers/types';
 import { PrestigePlayer } from '../../src/react/PrestigePlayer';
+import { RemotePlayer } from '../../src/react/RemotePlayer';
 import { PrestigeProvider } from '../../src/react/context';
 import { VideoReport } from '../../src/react/VideoReport';
 
@@ -75,6 +76,48 @@ describe('PrestigePlayer', () => {
     expect(screen.getByRole('region', { name: 'Introductie' })).toBeTruthy();
     rerender(<PrestigeProvider media={{}}><PrestigePlayer mediaId="intro" /></PrestigeProvider>);
     expect(screen.getByRole('alert').textContent).toContain('intro');
+  });
+});
+
+describe('uiterlijk', () => {
+  it('toont het gekozen laadsymbool en watermerk', async () => {
+    const { container } = render(<PrestigePlayer src="/film.mp4" title="Film" viewer={{ email: 'kijker@voorbeeld.nl' }}
+      options={{ style: { loader: 'dots', playShape: 'wide' }, watermark: { enabled: true, image: '/merk.svg', position: 'center' } }} />);
+    expect(container.querySelector('.pp-start')?.getAttribute('data-shape')).toBe('wide');
+    fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));
+    await waitFor(() => expect(container.querySelectorAll('.pp-loader[data-kind="dots"] i')).toHaveLength(3));
+    const mark = container.querySelector('.pp-watermark');
+    expect(mark?.getAttribute('data-position')).toBe('center');
+    expect(mark?.querySelector('img')?.getAttribute('src')).toBe('/merk.svg');
+    expect(mark?.textContent).toBe('kijker@voorbeeld.nl');
+  });
+  it('herhaalt alleen het gekozen stuk als voorproefje', async () => {
+    render(<PrestigePlayer src="/film.mp4" title="Film" mutedPreview previewSeconds={5} />);
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    const provider = await vi.mocked(providers.file).mock.results[0]!.value;
+    send({ ready: true, duration: 60, playing: true, currentTime: 4 });
+    expect(provider.seek).not.toHaveBeenCalled();
+    send({ currentTime: 5.1 });
+    expect(provider.seek).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('RemotePlayer', () => {
+  const server = 'https://video.voorbeeld.nl';
+  it('toont de video met de stijl uit het beheer', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'les', title: 'Les', private: false, config: { src: '/film.mp4', preset: { style: { radius: 30 } } } }));
+    render(<RemotePlayer server={`${server}/`} id="les" />);
+    const region = await screen.findByRole('region', { name: 'Les' });
+    expect(region.style.getPropertyValue('--pp-radius')).toBe('30px');
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${server}/api/player/les`);
+  });
+  it('laat opnieuw proberen na een fout', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Video niet gevonden.' }, { status: 404 }))
+      .mockResolvedValue(Response.json({ id: 'les', title: 'Les', private: false, config: { src: '/film.mp4' } }));
+    render(<RemotePlayer server={server} id="les" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Video niet gevonden.');
+    fireEvent.click(screen.getByRole('button', { name: 'Opnieuw proberen' }));
+    expect(await screen.findByRole('region', { name: 'Les' })).toBeTruthy();
   });
 });
 

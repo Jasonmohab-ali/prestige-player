@@ -48,3 +48,4 @@ export const savePreferences = (changes: Preferences) => write('preferences', { 
 /** Wie zijn e-mailadres al gaf, krijgt het formulier op deze site niet opnieuw. */
 export const hasGivenEmail = () => read('email-given') === true;
 export const rememberEmailGiven = () => write('email-given', true);
+export const forgetEmailGiven = () => write('email-given', null);

@@ -1,6 +1,9 @@
 export * from './core';
 export { PrestigePlayer } from './react/PrestigePlayer';
 export type { PrestigePlayerProps } from './react/PrestigePlayer';
+export { RemotePlayer } from './react/RemotePlayer';
+export type { RemotePlayerProps } from './react/RemotePlayer';
+export { Loader } from './react/Loader';
 export { Playlist } from './react/Playlist';
 export type { PlaylistItem, PlaylistProps } from './react/Playlist';
 export { Popup } from './react/Popup';
