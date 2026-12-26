@@ -94,14 +94,14 @@ function FindCode({ example }: { example: Media | undefined }) {
   return (
     <section className="find-code" aria-labelledby="lek">
       <div>
-      <h2 id="lek">Video gelekt? Zoek op wie er keek</h2>
-      <p>In elke beveiligde video staat een code van zes tekens. Vul hem in zoals hij in de opname te zien is.</p>
-      <form onSubmit={(event) => void submit(event)}>
-        <span className="code"><input aria-label="Kijkcode" placeholder="K7PQ2M" value={code} onChange={(event) => setCode(event.currentTarget.value.toUpperCase())} required maxLength={6} autoComplete="off" spellCheck={false} /></span>
-        <button type="submit" className="primary" disabled={busy}>Opzoeken</button>
-      </form>
-      {error && <Notice>{error}</Notice>}
-      {found && <p className="found" role="status"><strong>{found.viewer ?? 'Een kijker zonder account'}</strong> opende "{found.title ?? 'een verwijderde video'}" op {when(found.created_at)}.</p>}
+        <h2 id="lek">Video gelekt? Zoek op wie er keek</h2>
+        <p>In elke beveiligde video staat een code van zes tekens. Vul hem in zoals hij in de opname te zien is.</p>
+        <form onSubmit={(event) => void submit(event)}>
+          <span className="code"><input aria-label="Kijkcode" placeholder="K7PQ2M" value={code} onChange={(event) => setCode(event.currentTarget.value.toUpperCase())} required maxLength={6} autoComplete="off" spellCheck={false} /></span>
+          <button type="submit" className="primary" disabled={busy}>Opzoeken</button>
+        </form>
+        {error && <Notice>{error}</Notice>}
+        {found && <p className="found" role="status"><strong>{found.viewer ?? 'Een kijker zonder account'}</strong> opende "{found.title ?? 'een verwijderde video'}" op {when(found.created_at)}.</p>}
       </div>
       <figure>
         {example ? <Thumb config={playable(example)}><b>{code || 'K7PQ2M'}</b></Thumb> : <span className="thumb"><b>{code || 'K7PQ2M'}</b></span>}

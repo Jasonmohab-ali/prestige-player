@@ -265,7 +265,8 @@ tr[data-current] th button { font-weight: 700; text-decoration-thickness: 2px; }
   .shell nav { position: fixed; inset: auto 0 0; z-index: 6; flex-direction: row; gap: 2px; height: 66px; padding: 5px; }
   .shell nav ul { display: flex; gap: 0; }
   .shell nav li { flex: 1; min-width: 0; }
-  .shell nav button { width: auto; margin: 0; align-self: center; }
+  .shell nav button { width: auto; height: 100%; margin: 0; align-content: center; }
+  .shell nav a { height: 100%; align-content: center; }
   .shell nav :is(a, button) { gap: 2px; padding: 6px 1px 4px; font-size: .6875rem; font-stretch: 85%; }
   .video-row { grid-template-columns: 112px minmax(0, 1fr) auto; column-gap: 16px; }
   .video-row > :is(.watch, .thumb) { grid-column: 1; }
