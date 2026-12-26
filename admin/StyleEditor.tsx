@@ -5,9 +5,11 @@ import { go, useUnsavedGuard } from './route';
 import { SettingsFields } from './SettingsFields';
 import { SAMPLE, Stage } from './Stage';
 import { styleSections, themes } from './style-settings';
-import { Choice, EditorBar, Pending, Tabs, Text, Toggle } from './ui';
+import { Choice, EditorBar, Groups, Pending, Text, Toggle } from './ui';
 
 const SKINS: Record<Skin, string> = { modern: 'Over de video', pill: 'Zwevend', stacked: 'Onder de video', basic: 'Eén regel', business: 'Gekleurde balk' };
+/** Tekening van een speler met de knoppen op hun plek. */
+const drawSkin = (skin: string) => <span className="skin" data-skin={skin}><i /></span>;
 
 const load = async (signal: AbortSignal) => {
   const [styles, settings, media] = await Promise.all([api.styles(signal), api.settings(signal), api.media(signal)]);
@@ -37,6 +39,7 @@ function StyleEditor({ saved, start, styles, settings, media }: StyleEditorProps
   const [isDefault, setDefault] = useState(saved ? settings.defaultStyle === saved.id : styles.length === 0);
   const [sampleId, setSampleId] = useState('');
   const [stored, setStored] = useState(() => (saved ? JSON.stringify([start.name, start.config, isDefault]) : ''));
+  const [group, setGroup] = useState<string | null>('Basis');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = JSON.stringify([name, config, isDefault]) !== stored;
@@ -77,12 +80,12 @@ function StyleEditor({ saved, start, styles, settings, media }: StyleEditorProps
           </select></label>
         )}
       </div>
-      <Tabs label="Instellingen van de stijl" tabs={[
+      <Groups label="Instellingen van de stijl" active={group} onActive={setGroup} groups={[
         { title: 'Basis', content: (
           <>
             <Text label="Naam" value={name} onChange={setName} />
             <Toggle label="Standaard voor alle video's zonder eigen stijl" checked={isDefault} onChange={setDefault} />
-            <Choice label="Plaats van de knoppen" value={mergePresets(config).skin} options={SKINS} onChange={(skin) => setConfig({ ...config, skin: skin as Skin })} />
+            <Choice label="Plaats van de knoppen" value={mergePresets(config).skin} options={SKINS} draw={drawSkin} onChange={(skin) => setConfig({ ...config, skin: skin as Skin })} />
             {saved && <button type="button" className="quiet danger" disabled={busy} onClick={remove}>Stijl verwijderen</button>}
           </>
         ) },

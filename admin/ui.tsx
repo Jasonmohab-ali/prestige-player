@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { defaultPoster, fetchPoster, parseSource, type MediaItem } from '../src';
 import { api, messageOf, type Media } from './api';
 import { Icon } from './icons';
@@ -13,36 +13,33 @@ export function Pending({ error, onRetry }: { error: string | null; onRetry: () 
   return <div className="pending"><Notice>{error}</Notice><button type="button" onClick={onRetry}>Opnieuw proberen</button></div>;
 }
 
-export interface Tab {
+export interface Group {
   title: string;
   content: ReactNode;
 }
 
-/** Groepen instellingen naast elkaar, zodat er steeds één in beeld is. Pijltjes wisselen van groep. */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+/** Groepen instellingen onder elkaar, met steeds hooguit één open. */
+export function Groups({ label, groups, active, onActive }: { label: string; groups: Group[]; active: string | null; onActive: (title: string | null) => void }) {
   const id = useId();
-  const list = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const next = (active + step + tabs.length) % tabs.length;
-    setActive(next);
-    list.current?.querySelectorAll('button')[next]?.focus();
-  };
+  const open = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  // Boven de nieuwe groep klapt er een dicht, waardoor de kop buiten beeld kan schuiven.
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else open.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   return (
-    <>
-      <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
-        {tabs.map(({ title }, index) => (
-          <button key={title} type="button" role="tab" id={`${id}-${index}`} aria-selected={index === active} aria-controls={`${id}-panel`} tabIndex={index === active ? 0 : -1} onClick={() => setActive(index)}>{title}</button>
-        ))}
-      </div>
-      <div className="panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`} key={active}>
-        <h2>{tabs[active]!.title}</h2>
-        {tabs[active]!.content}
-      </div>
-    </>
+    <section className="panel" aria-label={label}>
+      {groups.map(({ title, content }, index) => {
+        const isOpen = title === active;
+        return (
+          <div className="group" key={title} data-open={isOpen || undefined}>
+            <h2 ref={isOpen ? open : undefined}><button type="button" aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${index}` : undefined} onClick={() => onActive(isOpen ? null : title)}>{title}<Icon name="uitklappen" /></button></h2>
+            {isOpen && <div className="group-fields" id={`${id}-${index}`}>{content}</div>}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -192,7 +189,7 @@ export function ImageField({ label, value, onChange, help }: { label: string; va
 }
 
 /** Stilstaand beeld van een video. Loom en Vimeo geven dat pas na een verzoek. */
-export function Thumb({ config, large, children }: { config: MediaItem; large?: boolean; children?: ReactNode }) {
+export function Thumb({ config, children }: { config: MediaItem; children?: ReactNode }) {
   const source = parseSource(config.src);
   const known = config.poster ?? defaultPoster(source);
   const [fetched, setFetched] = useState<string | null>(null);
@@ -204,7 +201,7 @@ export function Thumb({ config, large, children }: { config: MediaItem; large?: 
     return () => request.abort();
   }, [key]);
   const url = known ?? fetched;
-  return <span className="thumb">{url && <img src={large ? url : url.replace('maxresdefault', 'mqdefault')} alt="" loading="lazy" />}{children}</span>;
+  return <span className="thumb">{url && <img src={url.replace('maxresdefault', 'mqdefault')} alt="" loading="lazy" />}{children}</span>;
 }
 
 export function CopyCode({ label, code }: { label: string; code: string }) {

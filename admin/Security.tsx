@@ -10,6 +10,9 @@ const load = async (signal: AbortSignal) => {
   return { media, canLock: settings.connections.stream };
 };
 
+/** Wat open staat en op slot kan eerst, dan wat niet op slot kan, dan wat al op slot zit. */
+const urgency = (media: Media) => (media.protected ? 2 : parseSource(media.config.src).type === 'cloudflare' ? 0 : 1);
+
 /** Overzicht van wat er wel en niet op slot zit, en het opzoeken van een kijkcode uit een gelekte opname. */
 export function Security() {
   const { data, error, reload, set } = useLoad(load);
@@ -30,7 +33,7 @@ export function Security() {
   return (
     <main className="page">
       <h1>Beveiliging</h1>
-      <FindCode />
+      <FindCode example={data?.media.find((item) => item.protected)} />
       <section aria-labelledby="sloten">
         <h2 id="sloten">Welke video's op slot zitten</h2>
         {failed && <Notice>{failed}</Notice>}
@@ -38,7 +41,7 @@ export function Security() {
           <>
             {!data.canLock && <Notice tone="info">Het kopieerslot werkt pas als de koppeling met Cloudflare Stream aanstaat. In de handleiding staat hoe.</Notice>}
             <ul className="locks">
-              {data.media.map((media) => {
+              {[...data.media].sort((a, b) => urgency(a) - urgency(b)).map((media) => {
                 const { type } = parseSource(media.config.src);
                 return (
                   <li key={media.id} data-locked={media.protected || undefined}>
@@ -71,18 +74,18 @@ export function Security() {
   );
 }
 
-function FindCode() {
+function FindCode({ example }: { example: Media | undefined }) {
+  const [code, setCode] = useState('');
   const [found, setFound] = useState<PlayRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get('code')).trim();
     setBusy(true);
     setFound(null);
     setError(null);
     try {
-      setFound(await api.findPlay(code));
+      setFound(await api.findPlay(code.trim()));
     } catch (cause) {
       setError(messageOf(cause));
     }
@@ -90,14 +93,20 @@ function FindCode() {
   };
   return (
     <section className="find-code" aria-labelledby="lek">
+      <div>
       <h2 id="lek">Video gelekt? Zoek op wie er keek</h2>
       <p>In elke beveiligde video staat een code van zes tekens. Vul hem in zoals hij in de opname te zien is.</p>
       <form onSubmit={(event) => void submit(event)}>
-        <input name="code" aria-label="Kijkcode" placeholder="Bijvoorbeeld K7PQ2M" required maxLength={6} autoComplete="off" spellCheck={false} />
+        <span className="code"><input aria-label="Kijkcode" placeholder="K7PQ2M" value={code} onChange={(event) => setCode(event.currentTarget.value.toUpperCase())} required maxLength={6} autoComplete="off" spellCheck={false} /></span>
         <button type="submit" className="primary" disabled={busy}>Opzoeken</button>
       </form>
       {error && <Notice>{error}</Notice>}
       {found && <p className="found" role="status"><strong>{found.viewer ?? 'Een kijker zonder account'}</strong> opende "{found.title ?? 'een verwijderde video'}" op {when(found.created_at)}.</p>}
+      </div>
+      <figure>
+        {example ? <Thumb config={playable(example)}><b>{code || 'K7PQ2M'}</b></Thumb> : <span className="thumb"><b>{code || 'K7PQ2M'}</b></span>}
+        <figcaption>Zo staat de code in beeld.</figcaption>
+      </figure>
     </section>
   );
 }

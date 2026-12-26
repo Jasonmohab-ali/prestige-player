@@ -3,8 +3,9 @@ import { builtInPresets, formatTime, mergePresets, parseSource, parseTime, type 
 import { api, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { setting, SettingsFields, type Setting } from './SettingsFields';
-import { Stage } from './Stage';
-import { Choice, CopyCode, EditorBar, ImageField, Notice, Pending, Range, Status, Tabs, Text, Toggle, Upload } from './ui';
+import { jumpTo, Stage } from './Stage';
+import { Timeline } from './Timeline';
+import { Choice, CopyCode, EditorBar, Groups, ImageField, Notice, Pending, Range, Status, Text, Toggle, Upload } from './ui';
 
 const load = async (signal: AbortSignal) => {
   const [media, styles, settings] = await Promise.all([api.media(signal), api.styles(signal), api.settings(signal)]);
@@ -56,6 +57,7 @@ const barSettings: Setting[] = [
   setting('actionBar', 'buttonRadius', 'Ronding van de knop', rounding, { when: ({ actionBar }) => actionBar.enabled && actionBar.button !== 'none' }),
 ];
 const RATIOS = { '16:9': 'Liggend 16:9', '9:16': 'Staand 9:16', '1:1': 'Vierkant 1:1', '4:3': 'Klassiek 4:3', '21:9': 'Breed 21:9' };
+const drawRatio = (ratio: string) => <span className="ratio" style={{ aspectRatio: ratio.replace(':', ' / ') }} />;
 const PRESETS: Record<keyof typeof builtInPresets, string> = { default: 'Standaardspeler', course: 'Cursus', simple: 'Weinig knoppen', minimal: 'Alleen de startknop', youtube: 'YouTube zonder titel' };
 const POSITIONS: Record<OverlayPosition, string> = { 'top-left': 'Linksboven', 'top-right': 'Rechtsboven', 'bottom-left': 'Linksonder', 'bottom-right': 'Rechtsonder', center: 'Midden' };
 
@@ -98,6 +100,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
   const [controller, setController] = useState<PlayerController | null>(null);
   /** De bron waarop het slot nu echt zit; het voorbeeld speelt die via de beveiligde weg af. */
   const [lockedSrc, setLockedSrc] = useState(saved.protected ? saved.config.src : null);
+  const [group, setGroup] = useState<string | null>('Video');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ text: string; snapshot: string } | null>(null);
 
@@ -152,13 +155,11 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     <main className="editor">
       <EditorBar back="#/videos" backLabel="Terug naar je video's" title={title || 'Video'} dirty={dirty} busy={busy} error={error} onSave={() => void save()}><Status media={{ published }} /></EditorBar>
       <div className="hall">
-        <Stage key={preview.src === config.src ? 'open' : 'slot'} media={preview} title={title} style={style} onController={setController}
-          moments={[
-            ...(effective.emailCapture.enabled ? [{ label: 'E-mailformulier', at: effective.emailCapture.at }] : []),
-            ...(effective.callToAction.enabled ? [{ label: 'Aanbod', at: effective.callToAction.at }] : []),
-          ]} />
+        <Stage key={preview.src === config.src ? 'open' : 'slot'} media={preview} title={title} style={style} onController={setController} />
       </div>
-      <Tabs label="Instellingen van de video" tabs={[
+      <Timeline controller={controller} chapters={config.chapters ?? []} overlays={overlays} config={effective}
+        onOpen={(next, percent) => { setGroup(next); if (controller) void jumpTo(controller, percent); }} />
+      <Groups label="Instellingen van de video" active={group} onActive={setGroup} groups={[
         { title: 'Video', content: (
           <>
             <Toggle label="Gepubliceerd" checked={published} onChange={setPublished} help={published ? undefined : 'Alleen jij ziet deze video, zolang je bent ingelogd.'} />
@@ -174,7 +175,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
               </select>
               <small><a href={styles.some((item) => item.id === styleId) ? `#/stijlen/${styleId}` : '#/stijlen'}>Stijl aanpassen</a></small>
             </div>
-            <Choice label="Verhouding" value={base.aspectRatio ?? '16:9'} options={RATIOS} onChange={(aspectRatio) => patch({ aspectRatio })} />
+            <Choice label="Verhouding" value={base.aspectRatio ?? '16:9'} options={RATIOS} draw={drawRatio} onChange={(aspectRatio) => patch({ aspectRatio })} />
             <Text label="Beschrijving" value={base.description ?? ''} multiline help="Voor Google en de deelbare pagina." onChange={(description) => patch({ description })} />
             <button type="button" className="quiet danger" disabled={busy} onClick={remove}>Video verwijderen</button>
           </>

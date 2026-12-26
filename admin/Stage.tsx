@@ -10,7 +10,7 @@ export const SAMPLE: MediaItem = {
 const DEMO_VIEWER = { email: 'kijker@voorbeeld.nl', name: 'Voorbeeldkijker', id: '1024' };
 
 /** Springt naar een percentage van de video, ook als die nog niet geladen is. */
-async function jumpTo(controller: PlayerController, percent: number): Promise<void> {
+export async function jumpTo(controller: PlayerController, percent: number): Promise<void> {
   await controller.load();
   const jump = () => {
     const { duration } = controller.getState();
@@ -26,15 +26,13 @@ interface StageProps {
   media: MediaItem;
   title: string;
   style: PresetInput | string | undefined;
-  /** Momenten waar je vanaf hier naartoe kunt, zoals het aanbod. */
-  moments?: Array<{ label: string; at: number }>;
   onController?: (controller: PlayerController | null) => void;
   /** Vult watermerk en gegevens in met een voorbeeldkijker. */
   demoViewer?: boolean;
 }
 
 /** Live voorbeeld naast de instellingen. Wat hier gebeurt, telt niet mee in de kijkcijfers. */
-export function Stage({ media, title, style, moments = [], onController, demoViewer }: StageProps) {
+export function Stage({ media, title, style, onController, demoViewer }: StageProps) {
   const [view, setView] = useState<'player' | 'loading'>('player');
   const [run, setRun] = useState(() => { forgetEmailGiven(); return 0; });
   const [controller, setController] = useState<PlayerController | null>(null);
@@ -60,7 +58,6 @@ export function Stage({ media, title, style, moments = [], onController, demoVie
         <button type="button" onClick={restart}>Startscherm</button>
         <button type="button" onClick={() => act((target) => { target.setMuted(true); void target.play(); })} disabled={view === 'loading'}>Afspelen</button>
         <button type="button" aria-pressed={view === 'loading'} onClick={() => setView(view === 'loading' ? 'player' : 'loading')}>Laadsymbool</button>
-        {moments.map(({ label, at }) => <button key={label} type="button" disabled={view === 'loading'} onClick={() => act((target) => void jumpTo(target, at))}>{label}</button>)}
       </div>
     </section>
   );

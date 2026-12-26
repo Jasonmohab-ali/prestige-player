@@ -96,7 +96,7 @@ Daarvoor is een Cloudflare Worker meegeleverd. Zie [docs/cloudflare.md](docs/clo
 
 ## Beheer
 
-De Worker heeft een eigen beheer op `/beheer`. Daar voeg je video's toe, maak je stijlen met een direct voorbeeld ernaast en bekijk je kijkcijfers en e-mailadressen. Een video uit het beheer plaats je met zijn naam; wijzig je later de stijl, dan verandert hij overal mee.
+De Worker heeft een eigen beheer op `/beheer`. Daar voeg je video's toe, maak je stijlen met een direct voorbeeld ernaast en bekijk je kijkcijfers en e-mailadressen. Per video zie je in de lijst hoeveel kijkers er overblijven en of hij op slot zit. Onder het voorbeeld staat een tijdlijn met alles wat tijdens de video in beeld komt; een klik opent de instellingen erbij. Een video uit het beheer plaats je met zijn naam; wijzig je later de stijl, dan verandert hij overal mee.
 
 ```tsx
 <RemotePlayer server="https://video.jouwdomein.nl" id="les-1" />

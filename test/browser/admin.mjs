@@ -19,7 +19,7 @@ const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
-const open = (title) => page.getByRole('tab', { name: title, exact: true }).click();
+const open = (title) => page.locator('.panel').getByRole('button', { name: title, exact: true, expanded: false }).click();
 const range = async (label, value) => page.getByRole('slider', { name: label, exact: true }).fill(String(value));
 const saved = () => page.getByText('Alles is opgeslagen').waitFor();
 const variable = (name) => page.locator('.hall .pp').evaluate((element, key) => element.style.getPropertyValue(key), name);
@@ -61,7 +61,7 @@ try {
   await page.getByText('Watermerk tonen').click();
   await page.locator('input[type=file]').last().setInputFiles({ name: 'merk.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="36" fill="#fff"/></svg>') });
   await page.getByAltText('Gekozen: afbeelding').waitFor();
-  await page.getByRole('button', { name: 'Startscherm' }).click();
+  await page.locator('.stage-actions').getByRole('button', { name: 'Startscherm' }).click();
   await page.getByRole('button', { name: 'Afspelen', exact: true }).click();
   await page.locator('.hall .pp-watermark img').waitFor({ timeout: 20000 });
   assert.ok(await page.locator('.hall .pp-watermark img').evaluate((image) => image.naturalWidth > 0), 'geüpload watermerk laadt');
@@ -80,7 +80,7 @@ try {
   await page.getByRole('button', { name: 'Video toevoegen' }).click();
   await page.waitForURL(/videos\/welkom-bij-de-cursus$/);
   assert.equal(await variable('--pp-radius'), '40px', 'de standaardstijl geldt meteen');
-  await page.getByText('Gepubliceerd', { exact: true }).click();
+  await page.locator('.panel').getByText('Gepubliceerd', { exact: true }).click();
   await open('Hoofdstukken');
   await page.getByRole('button', { name: 'Hoofdstuk toevoegen' }).click();
   await page.getByLabel('Tijd', { exact: true }).fill('0:10');
@@ -91,7 +91,7 @@ try {
   await page.getByText('E-mailadres vragen').click();
   await range('Moment in de video', 20);
   await page.getByLabel('Kop').fill('Verder kijken? Laat je e-mailadres achter');
-  await page.getByRole('group', { name: 'Voorbeeld bekijken' }).getByRole('button', { name: 'E-mailformulier' }).click();
+  await page.getByRole('region', { name: 'Tijdlijn' }).getByRole('button', { name: 'E-mailformulier' }).click();
   await page.locator('.hall').getByRole('textbox', { name: 'E-mailadres' }).waitFor({ timeout: 20000 });
   await shot('beheer-video');
   await page.getByRole('button', { name: 'Opslaan' }).click();
