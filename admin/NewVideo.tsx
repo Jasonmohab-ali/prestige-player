@@ -6,11 +6,12 @@ import { Notice, Pending } from './ui';
 
 const MAX_UPLOAD = 200 * 1024 * 1024;
 
-/** Maakt een concept en opent het bewerkscherm. */
+/** Maakt een concept en opent het bewerkscherm. Wat op slot kan, gaat meteen op slot. */
 async function create(title: string, src: string): Promise<void> {
-  parseSource(src);
+  const { type } = parseSource(src);
+  const { connections } = await api.settings();
   const id = freeId(title, ['nieuw', ...(await api.media()).map((item) => item.id)]);
-  await api.saveMedia({ id, title, published: false, private: false, config: { src } });
+  await api.saveMedia({ id, title, published: false, private: false, protected: type === 'cloudflare' && connections.stream, config: { src } });
   go(`videos/${id}`);
 }
 
@@ -45,6 +46,7 @@ export function NewVideo() {
   return (
     <main className="page narrow">
       <h1>Video toevoegen</h1>
+      <p className="lead">Alleen video's op Cloudflare kunnen tegen kopiëren worden beveiligd. YouTube, Loom en Vimeo geven de video zelf vrij, en een link naar een los bestand kan iedereen openen.</p>
       <form className="stack" onSubmit={(event) => void submit(event)}>
         <label className="field"><span>Link naar de video</span><input name="src" required placeholder="https://www.loom.com/share/…" autoFocus /><small>Van Cloudflare, YouTube, Loom of Vimeo, of een link naar een mp4-, m3u8- of mp3-bestand.</small></label>
         <label className="field"><span>Titel</span><input name="title" required maxLength={200} /></label>
@@ -87,12 +89,12 @@ function CloudflareVideos() {
       </label>
       {error && <Notice>{error}</Notice>}
       {!list.data ? <Pending error={list.error} onRetry={list.reload} /> : list.data.length === 0 ? <p>Er staan nog geen video's in je Cloudflare-account.</p> : (
-        <ul className="videos">
+        <ul className="wall">
           {list.data.map((item) => (
             <li key={item.id}>
-              <button type="button" disabled={!item.ready} onClick={() => create(item.name, item.src).catch((cause: unknown) => setError(messageOf(cause)))}>
+              <button type="button" className="poster" disabled={!item.ready} onClick={() => create(item.name, item.src).catch((cause: unknown) => setError(messageOf(cause)))}>
                 <span className="thumb">{item.ready && !item.private && <img src={item.thumbnail} alt="" loading="lazy" />}</span>
-                <span className="video-name"><strong>{item.name}</strong><span>{item.ready ? formatTime(item.duration) : 'Wordt nog verwerkt'}</span></span>
+                <strong>{item.name}</strong><span className="poster-facts">{item.ready ? formatTime(item.duration) : 'Wordt nog verwerkt'}</span>
               </button>
             </li>
           ))}

@@ -32,7 +32,7 @@ Vergeleken met de publieke website en handleiding van Presto Player 4.5, decembe
 | Toestemming vragen voordat YouTube of een andere dienst laadt | `consent` |
 | Gegevens voor Google | `VideoSchema` |
 | Kijkcijfers met afhaakpunt, Google Analytics | `VideoReport`, `reportTo`, `googleAnalytics` |
-| E-maillijst, CSV, webhook, mediabibliotheek, deelbare pagina, kijktokens, automatische ondertitels | [Worker](cloudflare.md) |
+| E-maillijst, CSV, webhook, mediabibliotheek, deelbare pagina, [kopieerslot](cloudflare.md#kopieerslot) met kijkcode, automatische ondertitels | [Worker](cloudflare.md) |
 
 Loom en Vimeo als volwaardige bron en de versie zonder React zijn toegevoegd voor deze speler.
 
@@ -42,7 +42,7 @@ Loom en Vimeo als volwaardige bron en de versie zonder React zijn toegevoegd voo
 - Meerdere gebruikers met eigen rechten in het beheer. Er is één wachtwoord.
 - Koppelingen die alleen in WordPress bestaan: paginabouwers, cursusplugins en SEO-plugins.
 - Kant-en-klare koppelingen met losse mailprogramma's. De webhook stuurt adressen door naar Make, n8n of een eigen adres.
-- Bunny.net als eigen bron. Een HLS-link van Bunny werkt wel, afscherming via Bunny niet.
+- Bunny.net als eigen bron. Een HLS-link van Bunny werkt wel, het kopieerslot niet.
 - Presto Capture, het losse opnameprogramma, en de AI-opdrachten voor WordPress.
 
 ## Grenzen van de videodiensten
@@ -52,6 +52,6 @@ Loom en Vimeo als volwaardige bron en de versie zonder React zijn toegevoegd voo
 | Loom | Snelheid is niet te wijzigen; die knop verdwijnt. Kwaliteit en ondertitels regelt Loom zelf. Loom toont kort eigen tekst bij het starten. |
 | YouTube | Toont de eerste seconden titel en knoppen. `hideYoutubeUi` snijdt die buiten beeld, maar YouTube kan daar bezwaar tegen hebben; lees eerst hun voorwaarden. Bij de preset `youtube` staat dit aan. Kwaliteit is niet te kiezen. |
 | Vimeo | Eigen knoppen verbergen kan alleen als het abonnement van de video-eigenaar dat toelaat. |
-| YouTube, Loom, Vimeo | Geen afscherming met tokens en geen klein venster. |
+| YouTube, Loom, Vimeo | Geen kopieerslot en geen klein venster. |
 | Ondertitels uit de stream zelf | Doorzoekbaar voor zover ze geladen zijn. Geef een VTT-bestand mee voor zoeken in de hele video. |
 | iPhone | Volume is door websites niet te regelen; dempen wel. |

@@ -37,7 +37,7 @@ export interface PrestigePlayerProps extends Partial<MediaItem> {
 }
 
 const SERVICE: Record<VideoSource['type'], string> = {
-  cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', hls: 'een andere server', file: 'een andere server', audio: 'een andere server',
+  cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', hls: 'een andere server', file: 'een andere server', audio: 'een andere server', protected: 'de videoserver van deze website',
 };
 
 interface Resolved {
@@ -195,6 +195,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
   const error = usePlayerState((state) => state.error);
   const needsDirectTap = usePlayerState((state) => state.needsDirectTap);
   const hasProgress = usePlayerState((state) => state.currentTime > 0);
+  const mark = usePlayerState((state) => state.mark);
   const poster = usePoster(source, props);
   const audio = source.type === 'audio';
   const { sticky, dismiss } = useSticky(controller, slot, behavior.stickyOnScroll);
@@ -256,7 +257,8 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
         data-fullscreen={mode !== 'off' || undefined} data-page={mode === 'page' || undefined} data-idle={idle || undefined}
         role="region" aria-label={title || controller.videoId} tabIndex={-1}
         style={styleVariables(style) as CSSProperties}
-        onKeyDown={onKeyDown} onPointerMove={wake} onFocus={wake} onPointerLeave={sleep}
+        onKeyDown={onKeyDown} onContextMenu={(event) => { if (!(event.target as HTMLElement).closest('input, a')) event.preventDefault(); }}
+        onDragStart={(event) => event.preventDefault()} onPointerMove={wake} onFocus={wake} onPointerLeave={sleep}
         onPointerEnter={() => { if (props.performance !== 'extreme') void controller.load(); }}>
         <div className="pp-stage" style={{ aspectRatio: audio ? undefined : ratioStyle(props.aspectRatio) }}>
           <div className="pp-video" ref={mediaRef} data-frame={isFrame || undefined} />
@@ -270,7 +272,7 @@ function Shell({ props, source, viewer, mediaRef, onEmail }: ShellProps) {
           )}
           {previewing && props.previewImage && <img className="pp-preview" src={props.previewImage} alt="" />}
           {previewing && playing && !props.previewImage && <span className="pp-sound">{labels.tapForSound}</span>}
-          {config.watermark.enabled && started && <Watermark viewer={viewer} />}
+          {(config.watermark.enabled || mark) && started && <Watermark viewer={viewer} mark={mark} />}
           {(props.overlays ?? []).map((overlay) => <TimedOverlayView key={overlay.id} overlay={overlay} />)}
           {style.logo && !style.hideLogo && <Logo url={style.logo} link={style.logoLink} position={style.logoPosition} />}
           <Captions />

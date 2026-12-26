@@ -19,7 +19,7 @@ body { font: 1rem/1.5 system-ui, sans-serif; background: transparent; }
 /** Kant-en-klare deelbare pagina voor één video, of alleen de speler voor in een iframe. */
 export function videoPage(row: MediaRow, config: MediaItem, url: URL, embed: boolean): Response {
   const { id, title } = row;
-  const isPrivate = row.private === 1;
+  const hidden = row.private === 1 || embed;
   const schema = videoSchema({ ...config, title, uploadDate: row.updated_at.slice(0, 10), pageUrl: `${url.origin}${url.pathname}` });
   const html = `<!doctype html>
 <html lang="nl">
@@ -29,7 +29,7 @@ export function videoPage(row: MediaRow, config: MediaItem, url: URL, embed: boo
 <title>${escapeHtml(title)}</title>
 ${config.description ? `<meta name="description" content="${escapeHtml(config.description)}">` : ''}
 <meta property="og:title" content="${escapeHtml(title)}">
-${isPrivate || embed ? '<meta name="robots" content="noindex">' : `<script type="application/ld+json">${scriptJson(schema)}</script>`}
+${hidden ? '<meta name="robots" content="noindex">' : `<script type="application/ld+json">${scriptJson(schema)}</script>`}
 <style>
 ${embed ? EMBED_CSS : PAGE_CSS}
 </style>
@@ -51,7 +51,6 @@ mount('#player', {
   ...${scriptJson({ ...config, title, videoId: id })},
   analytics: [reportTo('/api/views')],
   onEmail: (email, videoId) => post('/api/emails', { email, videoId }),
-  ${isPrivate ? `getToken: async () => (await post('/api/token/' + ${scriptJson(id)}, {})).token,` : ''}
 });
 </script>
 </body>

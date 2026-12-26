@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Loader, mergePresets, PrestigePlayer, styleVariables, type MediaItem, type PlayerController, type PresetInput } from '../src';
 import { forgetEmailGiven } from '../src/core/storage';
-import { api } from './api';
 
 export const SAMPLE: MediaItem = {
   src: 'https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8',
@@ -29,19 +28,16 @@ interface StageProps {
   style: PresetInput | string | undefined;
   /** Momenten waar je vanaf hier naartoe kunt, zoals het aanbod. */
   moments?: Array<{ label: string; at: number }>;
-  /** Alleen bij een opgeslagen, afgeschermde video. */
-  privateId?: string | undefined;
   onController?: (controller: PlayerController | null) => void;
   /** Vult watermerk en gegevens in met een voorbeeldkijker. */
   demoViewer?: boolean;
 }
 
 /** Live voorbeeld naast de instellingen. Wat hier gebeurt, telt niet mee in de kijkcijfers. */
-export function Stage({ media, title, style, moments = [], privateId, onController, demoViewer }: StageProps) {
+export function Stage({ media, title, style, moments = [], onController, demoViewer }: StageProps) {
   const [view, setView] = useState<'player' | 'loading'>('player');
   const [run, setRun] = useState(() => { forgetEmailGiven(); return 0; });
   const [controller, setController] = useState<PlayerController | null>(null);
-  const [getToken] = useState(() => async () => (await api.watchToken(privateId ?? '')).token);
   const [receive] = useState(() => (next: PlayerController | null) => { setController(next); onController?.(next); });
   const restart = () => { forgetEmailGiven(); setView('player'); setRun(run + 1); };
   const act = (action: (target: PlayerController) => void) => {
@@ -57,7 +53,7 @@ export function Stage({ media, title, style, moments = [], privateId, onControll
           ? <div className="pp" style={styleVariables(look)}><div className="pp-stage"><Loader style={look} label="Voorbeeld van het laadsymbool" /></div></div>
           : (
             <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}`} {...media} autoplay={false} title={title} videoId="voorbeeld" {...(style !== undefined && { preset: style })} onController={receive}
-              onEmail={() => undefined} {...(demoViewer && { viewer: DEMO_VIEWER })} {...(privateId && { getToken })} />
+              onEmail={() => undefined} {...(demoViewer && { viewer: DEMO_VIEWER })} />
           )}
       </div>
       <div className="stage-actions" role="group" aria-label="Voorbeeld bekijken">

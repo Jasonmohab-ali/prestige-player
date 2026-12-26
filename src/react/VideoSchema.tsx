@@ -16,6 +16,8 @@ function urls(source: VideoSource): { embedUrl?: string; contentUrl?: string } {
     case 'vimeo': return { embedUrl: `https://player.vimeo.com/video/${source.id}` };
     case 'loom': return { embedUrl: `https://www.loom.com/embed/${source.id}` };
     case 'cloudflare': return { embedUrl: `${cloudflareBase(source)}/iframe`, contentUrl: `${cloudflareBase(source)}/manifest/video.m3u8` };
+    // Een beveiligd adres zegt Google niets en hoort niet in de pagina.
+    case 'protected': return {};
     default: return { contentUrl: source.id };
   }
 }

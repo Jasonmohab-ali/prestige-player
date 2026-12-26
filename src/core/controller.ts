@@ -60,7 +60,7 @@ const INITIAL: PlayerState = {
   loading: false, started: false, previewing: false, ready: false, playing: false, buffering: false, ended: false,
   currentTime: 0, duration: 0, buffered: 0, volume: 1, muted: false, rate: 1, qualities: [], quality: -1,
   nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, needsDirectTap: false,
-  capabilities: { rate: true, pip: false, quality: false }, error: null,
+  capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null,
 };
 const REPORT_INTERVAL = 15000;
 const START_TIMEOUT = 4000;
@@ -373,6 +373,12 @@ export class PlayerController {
       this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'De video kon niet worden geladen.' });
       this.emit('error', this.state.error ?? undefined);
     }
+  }
+
+  /** Stopt met een melding, bijvoorbeeld als er met de speler is geknoeid. */
+  fail(message: string): void {
+    this.provider?.pause();
+    this.receive({ error: message, playing: false });
   }
 
   /** Laadt na een fout de bron opnieuw, op dezelfde plek en met een nieuw token. */

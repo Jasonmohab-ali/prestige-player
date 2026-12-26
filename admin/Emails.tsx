@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { api, messageOf, useLoad } from './api';
+import { api, messageOf, useLoad, when } from './api';
 import { Notice, Pending } from './ui';
 
-const when = (value: string) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' });
 const load = async (signal: AbortSignal) => {
   const [emails, media] = await Promise.all([api.emails(signal), api.media(signal)]);
   return { emails, titles: new Map(media.map((item) => [item.id, item.title])) };

@@ -55,6 +55,7 @@ export function parseSource(input: string | VideoSource): VideoSource {
     const customerCode = url.hostname.match(/^customer-([a-z0-9]+)\./)?.[1];
     return { type: 'cloudflare', id, ...(customerCode && { customerCode }) };
   }
+  if (/\/api\/play\/[\w-]+$/.test(url.pathname)) return { type: 'protected', id: value };
   if (/\.m3u8$/i.test(url.pathname)) return { type: 'hls', id: value };
   if (AUDIO.test(url.pathname) || value.startsWith('data:audio/')) return { type: 'audio', id: value };
   return { type: 'file', id: value };

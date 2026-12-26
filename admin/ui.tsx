@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { defaultPoster, fetchPoster, parseSource, type MediaItem } from '../src';
-import { api, messageOf } from './api';
+import { api, messageOf, type Media } from './api';
+import { Icon } from './icons';
 
 export function Notice({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) {
   return <p className="notice" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>;
@@ -12,8 +13,55 @@ export function Pending({ error, onRetry }: { error: string | null; onRetry: () 
   return <div className="pending"><Notice>{error}</Notice><button type="button" onClick={onRetry}>Opnieuw proberen</button></div>;
 }
 
-export function Section({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
-  return <details className="section" open={open}><summary>{title}</summary><div>{children}</div></details>;
+export interface Tab {
+  title: string;
+  content: ReactNode;
+}
+
+/** Groepen instellingen naast elkaar, zodat er steeds één in beeld is. Pijltjes wisselen van groep. */
+export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (active + step + tabs.length) % tabs.length;
+    setActive(next);
+    list.current?.querySelectorAll('button')[next]?.focus();
+  };
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
+        {tabs.map(({ title }, index) => (
+          <button key={title} type="button" role="tab" id={`${id}-${index}`} aria-selected={index === active} aria-controls={`${id}-panel`} tabIndex={index === active ? 0 : -1} onClick={() => setActive(index)}>{title}</button>
+        ))}
+      </div>
+      <div className="panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`} key={active}>
+        <h2>{tabs[active]!.title}</h2>
+        {tabs[active]!.content}
+      </div>
+    </>
+  );
+}
+
+/** Kop van een bewerkscherm, met de bewaarknop altijd in beeld. */
+export function EditorBar({ back, backLabel, title, dirty, busy, error, onSave, children }: SaveState & { back: string; backLabel: string; title: string; children?: ReactNode }) {
+  return (
+    <header className="editor-bar">
+      <a className="back" href={back} aria-label={backLabel}><Icon name="terug" /></a>
+      <h1>{title}</h1>
+      {children}
+      <span className="save-state" role="status">{dirty ? 'Nog niet opgeslagen' : 'Alles is opgeslagen'}</span>
+      <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Bezig met opslaan' : 'Opslaan'}</button>
+      {error && <Notice>{error}</Notice>}
+    </header>
+  );
+}
+
+export function Status({ media }: { media: Pick<Media, 'published'> }) {
+  return <span className="status" data-on={media.published || undefined}>{media.published ? 'Gepubliceerd' : 'Concept'}</span>;
 }
 
 export function Text({ label, value, onChange, help, multiline, ...input }: {
@@ -144,7 +192,7 @@ export function ImageField({ label, value, onChange, help }: { label: string; va
 }
 
 /** Stilstaand beeld van een video. Loom en Vimeo geven dat pas na een verzoek. */
-export function Thumb({ config }: { config: MediaItem }) {
+export function Thumb({ config, large, children }: { config: MediaItem; large?: boolean; children?: ReactNode }) {
   const source = parseSource(config.src);
   const known = config.poster ?? defaultPoster(source);
   const [fetched, setFetched] = useState<string | null>(null);
@@ -156,7 +204,7 @@ export function Thumb({ config }: { config: MediaItem }) {
     return () => request.abort();
   }, [key]);
   const url = known ?? fetched;
-  return <span className="thumb">{url && <img src={url.replace('maxresdefault', 'mqdefault')} alt="" loading="lazy" />}</span>;
+  return <span className="thumb">{url && <img src={large ? url : url.replace('maxresdefault', 'mqdefault')} alt="" loading="lazy" />}{children}</span>;
 }
 
 export function CopyCode({ label, code }: { label: string; code: string }) {
@@ -174,15 +222,21 @@ export function CopyCode({ label, code }: { label: string; code: string }) {
   );
 }
 
-/** Bewaarbalk onder een bewerkscherm. */
-export function SaveBar({ dirty, busy, error, onSave, onDelete }: { dirty: boolean; busy: boolean; error: string | null; onSave: () => void; onDelete?: (() => void) | undefined }) {
+interface SaveState {
+  dirty: boolean;
+  busy: boolean;
+  error: string | null;
+  onSave: () => void;
+}
+
+/** Bewaarbalk onder een gewoon formulier. */
+export function SaveBar({ dirty, busy, error, onSave }: SaveState) {
   return (
     <div className="savebar">
       {error && <Notice>{error}</Notice>}
       <div>
         <button type="button" className="primary" disabled={busy || !dirty} onClick={onSave}>{busy ? 'Bezig met opslaan' : 'Opslaan'}</button>
         <span role="status">{dirty ? 'Nog niet opgeslagen' : 'Alles is opgeslagen'}</span>
-        {onDelete && <button type="button" className="quiet danger" disabled={busy} onClick={onDelete}>Verwijderen</button>}
       </div>
     </div>
   );

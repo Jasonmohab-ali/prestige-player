@@ -10,6 +10,7 @@ export const providers: Record<SourceType, ProviderFactory> = {
   hls: createHtml5,
   file: createHtml5,
   audio: createHtml5,
+  protected: createHtml5,
   youtube: createYouTube,
   vimeo: createVimeo,
   loom: createLoom,

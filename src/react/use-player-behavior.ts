@@ -102,7 +102,8 @@ export function useFullscreen(controller: PlayerController, root: RefObject<HTML
     else if (root.current?.requestFullscreen) root.current.requestFullscreen().catch(() => setMode('page'));
     else {
       const video = controller.video as WebkitVideo | null;
-      if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      // Het volledige scherm van de iPhone zelf toont geen watermerk.
+      if (video?.webkitEnterFullscreen && !controller.getState().mark) video.webkitEnterFullscreen();
       else setMode('page');
     }
   };

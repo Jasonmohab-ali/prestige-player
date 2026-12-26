@@ -9,6 +9,7 @@ export const dutch = {
   consentTitle: 'Deze video komt van {service}', consentText: '{service} kan cookies plaatsen zodra de video laadt.',
   consentButton: 'Accepteren en laden', upNext: 'Hierna: {title}', playNow: 'Nu afspelen', cancel: 'Annuleren',
   nowPlaying: 'Speelt nu', watched: 'Bekeken', subscribe: 'Abonneren', playVideo: 'Video afspelen: {title}',
+  markRemoved: 'De video is gestopt omdat het watermerk is weggehaald.',
 };
 
 export type Labels = typeof dutch;
@@ -24,6 +25,7 @@ export const english: Labels = {
   consentTitle: 'This video comes from {service}', consentText: '{service} may set cookies once the video loads.',
   consentButton: 'Accept and load', upNext: 'Up next: {title}', playNow: 'Play now', cancel: 'Cancel',
   nowPlaying: 'Now playing', watched: 'Watched', subscribe: 'Subscribe', playVideo: 'Play video: {title}',
+  markRemoved: 'The video stopped because the watermark was removed.',
 };
 
 export function fill(template: string, values: Record<string, string>): string {

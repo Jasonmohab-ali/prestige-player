@@ -1,6 +1,7 @@
 import type Hls from 'hls.js';
 import { cloudflareBase } from '../source';
 import type { CaptionOption } from '../types';
+import { openLockedStream } from './locked-stream';
 import type { ProviderFactory } from './types';
 
 const MEDIA_ERRORS: Record<number, string> = {
@@ -12,10 +13,12 @@ const MEDIA_ERRORS: Record<number, string> = {
 /** Cloudflare Stream, HLS, mp4/webm en audio via het eigen videoelement van de browser. */
 export const createHtml5: ProviderFactory = async (container, options) => {
   const { source, onChange } = options;
-  const isHls = source.type === 'cloudflare' || source.type === 'hls';
-  const url = source.type === 'cloudflare'
-    ? `${cloudflareBase(source, options.token)}/manifest/video.m3u8`
-    : source.id;
+  const isLocked = source.type === 'protected';
+  const isHls = isLocked || source.type === 'cloudflare' || source.type === 'hls';
+  const locked = isLocked ? await openLockedStream(new URL(source.id, window.location.href).href) : null;
+  const url = locked?.manifest ?? (source.type === 'cloudflare' ? `${cloudflareBase(source, options.token)}/manifest/video.m3u8` : source.id);
+  // Een los venster en een ander scherm laten het watermerk weg.
+  const canPip = !isLocked && source.type !== 'audio' && document.pictureInPictureEnabled === true;
 
   const video = document.createElement('video');
   video.className = 'pp-media';
@@ -24,6 +27,10 @@ export const createHtml5: ProviderFactory = async (container, options) => {
   video.muted = options.muted;
   video.volume = options.volume;
   video.setAttribute('aria-label', options.title);
+  if (isLocked) {
+    video.disablePictureInPicture = true;
+    video.disableRemotePlayback = true;
+  }
   container.append(video);
 
   const listeners = new AbortController();
@@ -65,12 +72,12 @@ export const createHtml5: ProviderFactory = async (container, options) => {
     video.textTracks.addEventListener(type, reportCaptions, { signal: listeners.signal });
   }
 
-  onChange({ capabilities: { rate: true, quality: false, pip: source.type !== 'audio' && document.pictureInPictureEnabled === true } });
+  onChange({ capabilities: { rate: true, quality: false, pip: canPip }, mark: locked?.mark ?? null });
 
   if (isHls) {
     const { default: HlsPlayer } = await import('hls.js');
     if (HlsPlayer.isSupported()) {
-      const instance = new HlsPlayer({ startPosition: options.startAt > 0 ? options.startAt : -1, capLevelToPlayerSize: true });
+      const instance = new HlsPlayer({ ...(locked && { loader: locked.loader }), startPosition: options.startAt > 0 ? options.startAt : -1, capLevelToPlayerSize: true });
       hls = instance;
       instance.subtitleDisplay = false;
       instance.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
@@ -81,7 +88,7 @@ export const createHtml5: ProviderFactory = async (container, options) => {
         onChange({
           qualities,
           quality: -1,
-          capabilities: { rate: true, pip: document.pictureInPictureEnabled === true, quality: qualities.length > 1 },
+          capabilities: { rate: true, pip: canPip, quality: qualities.length > 1 },
         });
       });
       instance.on(HlsPlayer.Events.ERROR, (_, data) => {
@@ -99,6 +106,8 @@ export const createHtml5: ProviderFactory = async (container, options) => {
       });
       instance.loadSource(url);
       instance.attachMedia(video);
+    } else if (isLocked) {
+      throw new Error('Deze browser is te oud voor beveiligde video. Werk hem bij, of gebruik iOS 17.1 of nieuwer.');
     } else {
       video.src = url;
     }

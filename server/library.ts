@@ -12,6 +12,7 @@ export interface MediaRow {
   title: string;
   config: string;
   private: number;
+  protected: number;
   published: number;
   updated_at: string;
 }
@@ -33,7 +34,7 @@ export interface Settings {
 export const findMedia = (env: Env, id: string) => env.DB.prepare('SELECT * FROM media WHERE id = ?1').bind(id).first<MediaRow>();
 
 export const present = (row: MediaRow) => ({
-  id: row.id, title: row.title, private: row.private === 1, published: row.published === 1, updatedAt: row.updated_at, config: JSON.parse(row.config) as MediaItem,
+  id: row.id, title: row.title, private: row.private === 1, protected: row.protected === 1, published: row.published === 1, updatedAt: row.updated_at, config: JSON.parse(row.config) as MediaItem,
 });
 const presentStyle = (row: StyleRow) => ({ id: row.id, name: row.name, updatedAt: row.updated_at, config: JSON.parse(row.config) as PresetInput });
 
@@ -43,8 +44,9 @@ export async function listMedia(env: Env) {
 }
 
 /** Vervangt de naam van een stijl door de stijl zelf, zodat de speler niets hoeft op te zoeken. */
-export async function resolveMedia(env: Env, row: MediaRow) {
+export async function resolveMedia(env: Env, row: MediaRow, origin: string) {
   const media = present(row);
+  if (media.protected) media.config = { ...media.config, src: `${origin}/api/play/${row.id}`, poster: media.config.poster || `${origin}/poster/${row.id}` };
   const chosen = media.config.preset ?? (await readSettings(env)).defaultStyle ?? undefined;
   if (typeof chosen !== 'string') return media;
   const style = await env.DB.prepare('SELECT * FROM styles WHERE id = ?1').bind(chosen).first<StyleRow>();
@@ -67,18 +69,21 @@ export async function saveMedia(request: Request, env: Env, id: string): Promise
     throw new HttpError(400, error instanceof Error ? error.message : 'Ongeldige videolink.');
   }
   const isPrivate = body.private === true;
-  if (isPrivate && source.type !== 'cloudflare') throw new HttpError(400, "Afschermen kan alleen bij Cloudflare-video's.");
-  const wasPrivate = (await findMedia(env, id))?.private === 1;
+  // Alleen voor leden zonder slot zou schijnveiligheid zijn: één lid kan dan de link doorgeven.
+  const isProtected = isPrivate || body.protected === true;
+  if (isProtected && source.type !== 'cloudflare') throw new HttpError(400, "Het kopieerslot werkt alleen bij Cloudflare-video's.");
+  if (isProtected && !env.STREAM) throw new HttpError(501, 'Zet eerst de koppeling met Cloudflare Stream aan. Zonder die koppeling blijft de gewone link open.');
+  const wasProtected = (await findMedia(env, id))?.protected === 1;
   // Zonder deze stap blijft de video met de gewone Cloudflare-link te bekijken. Ook bij een bestaande video, want de link kan gewijzigd zijn.
-  if ((isPrivate || wasPrivate) && source.type === 'cloudflare' && env.STREAM) {
-    await env.STREAM.video(source.id).update({ requireSignedURLs: isPrivate }).catch((error: unknown) => {
+  if ((isProtected || wasProtected) && source.type === 'cloudflare' && env.STREAM) {
+    await env.STREAM.video(source.id).update({ requireSignedURLs: isProtected }).catch((error: unknown) => {
       console.error(error);
       throw new HttpError(502, 'Cloudflare kon de afscherming van deze video niet wijzigen. Staat de video in dit account?');
     });
   }
-  await env.DB.prepare(`INSERT INTO media (id, title, config, private, published) VALUES (?1, ?2, ?3, ?4, ?5)
-    ON CONFLICT (id) DO UPDATE SET title = ?2, config = ?3, private = ?4, published = ?5, updated_at = datetime('now')`)
-    .bind(id, body.title.trim(), JSON.stringify(config), isPrivate ? 1 : 0, body.published === true ? 1 : 0).run();
+  await env.DB.prepare(`INSERT INTO media (id, title, config, private, published, protected) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+    ON CONFLICT (id) DO UPDATE SET title = ?2, config = ?3, private = ?4, published = ?5, protected = ?6, updated_at = datetime('now')`)
+    .bind(id, body.title.trim(), JSON.stringify(config), isPrivate ? 1 : 0, body.published === true ? 1 : 0, isProtected ? 1 : 0).run();
   return json(present((await findMedia(env, id))!));
 }
 
@@ -173,7 +178,9 @@ export async function createUpload(request: Request, env: Env): Promise<Response
   const { name, seconds } = await readJson(request);
   if (typeof seconds !== 'number' || !(seconds > 0) || seconds > MAX_SECONDS) throw new HttpError(400, 'Een video mag maximaal 6 uur duren.');
   // Iets ruimer, omdat browsers de lengte afronden.
-  const upload = await requireStream(env).createDirectUpload({ maxDurationSeconds: Math.ceil(seconds) + 5, meta: { name: String(name ?? 'Video').slice(0, 200) } });
+  const upload = await requireStream(env).createDirectUpload({
+    // Vanaf de eerste seconde dicht, dus ook voordat de video hier is toegevoegd.
+    maxDurationSeconds: Math.ceil(seconds) + 5, requireSignedURLs: true, meta: { name: String(name ?? 'Video').slice(0, 200) } });
   return json({ id: upload.id, uploadURL: upload.uploadURL });
 }
 

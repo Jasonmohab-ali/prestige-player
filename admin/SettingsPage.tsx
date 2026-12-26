@@ -35,13 +35,13 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
   };
   return (
     <div className="stack">
-      <Text label="Websites die de speler mogen gebruiken" value={sites} multiline onChange={setSites} help="Eén adres per regel, bijvoorbeeld https://jouwdomein.nl. Met en zonder www zijn twee adressen. Voor het iframe is dit niet nodig." />
+      <Text label="Websites die de speler mogen gebruiken" value={sites} multiline onChange={setSites} help="Eén adres per regel, bijvoorbeeld https://jouwdomein.nl. Met en zonder www zijn twee adressen. Voor het iframe is dit alleen nodig bij video's met kopieerslot." />
       <div className="field"><label htmlFor="default-style">Standaardstijl</label>
         <select id="default-style" value={defaultStyle} onChange={(event) => setDefaultStyle(event.currentTarget.value)}><option value="">Geen</option>{styles.map((style) => <option key={style.id} value={style.id}>{style.name}</option>)}</select>
       </div>
       <h2>Koppelingen</h2>
       <dl className="connections">
-        <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'Aan: uploaden, afschermen en ondertitels maken' : 'Uit'}</dd></div>
+        <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'Aan: uploaden, op slot zetten en ondertitels maken' : "Uit: video's kunnen niet op slot"}</dd></div>
         <div><dt>Mailprogramma</dt><dd>{saved.connections.emailWebhook ? 'Aan: nieuwe adressen worden doorgestuurd' : 'Uit: adressen staan alleen hier'}</dd></div>
       </dl>
       <p className="hint">Koppelingen en het wachtwoord stel je in bij Cloudflare. De stappen staan in de handleiding.</p>

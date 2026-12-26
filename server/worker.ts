@@ -1,4 +1,5 @@
 import { parseSource } from '../src/core/source';
+import { findPlay, openPlay, readPart, readPoster } from './copy-lock';
 import { HttpError, json, readJson } from './http';
 import {
   createUpload, deleteStyle, describeSettings, findMedia, listMedia, listStream, listStyles, present, readFile, readSettings, requireStream, resolveMedia,
@@ -8,14 +9,17 @@ import { videoPage } from './page';
 import { isAdmin, signIn, signOut } from './session';
 import type { Context, Env } from './types';
 
-/** Zes uur: lang genoeg voor een lange video met pauzes, kort genoeg om doorgestuurde links te laten verlopen. */
-const TOKEN_LIFETIME = 6 * 3600;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const ID = /^[\w:./?=&%-]{1,300}$/;
 
+type Access = boolean | { viewer: string };
+
 export interface WorkerOptions {
-  /** Bepaalt wie een afgeschermde video mag zien, bijvoorbeeld door je eigen sessiecookie te controleren. */
-  authorize?: (request: Request, mediaId: string, env: Env) => Promise<boolean> | boolean;
+  /**
+   * Bepaalt wie een video voor leden mag zien, bijvoorbeeld door je eigen sessiecookie te controleren.
+   * Geef `{ viewer: 'naam@voorbeeld.nl' }` terug om de kijker in het watermerk te zetten.
+   */
+  authorize?: (request: Request, mediaId: string, env: Env) => Promise<Access> | Access;
 }
 
 const number = (value: unknown, max: number) =>
@@ -89,6 +93,7 @@ async function deleteEmail(request: Request, env: Env): Promise<Response> {
   const { email } = await readJson(request);
   if (typeof email !== 'string') throw new HttpError(400, 'Geef het e-mailadres op.');
   await env.DB.prepare('DELETE FROM emails WHERE email = ?1').bind(email).run();
+  await env.DB.prepare('UPDATE plays SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(email).run();
   return new Response(null, { status: 204 });
 }
 
@@ -106,18 +111,14 @@ async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
 }
 
 /** Geeft de video als deze kijker hem mag zien. Een beheerder ziet ook concepten. */
-async function openMedia(request: Request, env: Env, id: string, options: WorkerOptions): Promise<MediaRow> {
+async function openMedia(request: Request, env: Env, id: string, options: WorkerOptions): Promise<{ row: MediaRow; viewer: string | null }> {
   const row = await findMedia(env, id);
   const admin = await isAdmin(request, env);
   if (!row || (row.published === 0 && !admin)) throw new HttpError(404, 'Video niet gevonden.');
-  if (row.private === 1 && !admin && !(await options.authorize?.(request, row.id, env))) throw new HttpError(403, 'Je hebt geen toegang tot deze video.');
-  return row;
-}
-
-async function createToken(request: Request, env: Env, id: string, options: WorkerOptions): Promise<Response> {
-  const row = await openMedia(request, env, id, options);
-  const expiresAt = Math.floor(Date.now() / 1000) + TOKEN_LIFETIME;
-  return json({ token: await streamVideo(env, row).generateToken({ expiresAt }) });
+  if (row.private !== 1 || admin) return { row, viewer: null };
+  const access = await options.authorize?.(request, row.id, env);
+  if (!access) throw new HttpError(403, 'Je hebt geen toegang tot deze video.');
+  return { row, viewer: access === true ? null : access.viewer.slice(0, 120) };
 }
 
 function streamVideo(env: Env, row: MediaRow) {
@@ -141,8 +142,15 @@ async function route(request: Request, env: Env, context: Context, options: Work
   const call = `${request.method} /${area ?? ''}/${name ?? ''}`;
 
   if ((area === 'v' || area === 'embed') && name && request.method === 'GET') {
-    const row = await openMedia(request, env, name, options);
-    return videoPage(row, (await resolveMedia(env, row)).config, url, area === 'embed');
+    const { row } = await openMedia(request, env, name, options);
+    const page = videoPage(row, (await resolveMedia(env, row, url.origin)).config, url, area === 'embed');
+    if (row.protected === 1) page.headers.set('Content-Security-Policy', `frame-ancestors 'self' ${(await allowedSites(env)).join(' ')}`);
+    return page;
+  }
+  if (area === 'poster' && name && request.method === 'GET') {
+    const row = await findMedia(env, name);
+    if (!row || (row.published === 0 && !(await isAdmin(request, env)))) throw new HttpError(404, 'Geen beeld gevonden.');
+    return readPoster(env, row);
   }
   if (area === 'files' && name && request.method === 'GET') return readFile(env, name);
   if (url.pathname === '/' && request.method === 'GET') return Response.redirect(`${url.origin}/beheer/`, 302);
@@ -158,8 +166,13 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (env.LIMITER && !(await env.LIMITER.limit({ key: visitor })).success) throw new HttpError(429, 'Te veel verzoeken.');
     return name === 'views' ? saveView(request, env) : saveEmail(request, env, context);
   }
-  if (call === 'POST /api/token' && id) return createToken(request, env, id, options);
-  if (call === 'GET /api/player' && id) return json(await resolveMedia(env, await openMedia(request, env, id, options)));
+  if (call === 'GET /api/player' && id) return json(await resolveMedia(env, (await openMedia(request, env, id, options)).row, url.origin));
+  if (call === 'POST /api/play' && id) {
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: `play:${visitor}` })).success) throw new HttpError(429, 'Te vaak geopend. Wacht een minuut.');
+    const { row, viewer } = await openMedia(request, env, id, options);
+    return openPlay(request, env, row, viewer);
+  }
+  if (call === 'POST /api/part') return readPart(request, env);
 
   if (area === 'api') {
     if (!(await isAdmin(request, env))) throw new HttpError(401, 'Beheertoken ontbreekt of klopt niet.');
@@ -174,6 +187,7 @@ async function route(request: Request, env: Env, context: Context, options: Work
       }
       return json(await listMedia(env));
     }
+    if (call === 'GET /api/plays' && id) return findPlay(env, id);
     if (call === 'POST /api/captions' && id) return createCaptions(request, env, id);
     if (call === 'PUT /api/media' && id) return saveMedia(request, env, id);
     if (call === 'DELETE /api/media' && id) {
@@ -194,9 +208,12 @@ async function route(request: Request, env: Env, context: Context, options: Work
   throw new HttpError(404, 'Niet gevonden.');
 }
 
+async function allowedSites(env: Env): Promise<string[]> {
+  return [...(env.ALLOWED_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean), ...(await readSettings(env)).sites];
+}
+
 async function isAllowedSite(origin: string, own: string, env: Env): Promise<boolean> {
-  if (origin === own || (env.ALLOWED_ORIGINS ?? '').split(',').map((item) => item.trim()).includes(origin)) return true;
-  return (await readSettings(env)).sites.includes(origin);
+  return origin === own || (await allowedSites(env)).includes(origin);
 }
 
 /** Maakt de Worker. Zonder authorize krijgt niemand toegang tot afgeschermde video's. */
@@ -211,6 +228,7 @@ export function createWorker(options: WorkerOptions = {}) {
         cors.set('Access-Control-Allow-Origin', origin);
         cors.set('Access-Control-Allow-Credentials', 'true');
         cors.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+        cors.set('Access-Control-Max-Age', '600');
         cors.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
       }
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });

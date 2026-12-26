@@ -36,7 +36,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "node test/browser/run.mjs",
-    "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/admin.mjs",
+    "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/aanval.mjs && node test/browser/admin.mjs",
     "worker:dev": "npm run build && wrangler d1 migrations apply prestige-player --local && wrangler dev"
   },
   "peerDependencies": {

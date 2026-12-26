@@ -1,32 +1,17 @@
 // Draait de Worker lokaal en speelt een video af via de instant pagina en via gewone HTML zonder React.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { startWorker, VIDEO } from './start-worker.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const base = 'http://localhost:8799';
-const state = mkdtempSync(join(tmpdir(), 'prestige-'));
+const { base, stop, log } = await startWorker(8799);
 const admin = { Authorization: 'Bearer lokaal', 'Content-Type': 'application/json' };
-const wrangler = 'node_modules/.bin/wrangler';
-execFileSync(wrangler, ['d1', 'migrations', 'apply', 'prestige-player', '--local', '--persist-to', state], { stdio: 'pipe', env: { ...process.env, CI: '1' } });
-const server = spawn(wrangler, ['dev', '--port', '8799', '--persist-to', state, '--var', 'ADMIN_TOKEN:lokaal'], { stdio: ['ignore', 'pipe', 'pipe'] });
-let output = '';
-for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => { output += chunk; });
 const browser = await chromium.launch();
 let failed = false;
 
 try {
-  for (let attempt = 0; ; attempt += 1) {
-    const ready = await fetch(`${base}/api/media`, { headers: admin }).then((response) => response.ok, () => false);
-    if (ready) break;
-    assert.ok(attempt < 60, 'Worker start niet');
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
   const config = {
-    src: 'https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8',
+    src: VIDEO,
     description: 'Een korte voorbeeldvideo.', preset: { emailCapture: { enabled: true, at: 5 } },
   };
   const saved = await fetch(`${base}/api/media/welkom`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'Welkom', published: true, config }) });
@@ -84,9 +69,8 @@ try {
   console.log('goed   gedempt voorproefje, tijdlaag, focusstand en verder kijken');
 } catch (error) {
   failed = true;
-  console.log(`FOUT   ${error.message}\n${output.slice(-1500)}`);
+  console.log(`FOUT   ${error.message}\n${log()}`);
 }
 await browser.close();
-server.kill('SIGTERM');
-rmSync(state, { recursive: true, force: true });
+stop();
 process.exit(failed ? 1 : 0);

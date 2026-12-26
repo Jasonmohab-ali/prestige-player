@@ -1,8 +1,8 @@
-export type SourceType = 'cloudflare' | 'youtube' | 'vimeo' | 'loom' | 'hls' | 'file' | 'audio';
+export type SourceType = 'cloudflare' | 'youtube' | 'vimeo' | 'loom' | 'hls' | 'file' | 'audio' | 'protected';
 
 export interface VideoSource {
   type: SourceType;
-  /** Video-id bij Cloudflare, YouTube, Vimeo en Loom; de volledige URL bij hls, file en audio. */
+  /** Video-id bij Cloudflare, YouTube, Vimeo en Loom; de volledige URL bij hls, file, audio en protected. */
   id: string;
   /** Klantcode uit customer-<code>.cloudflarestream.com. */
   customerCode?: string;
@@ -270,6 +270,8 @@ export interface MediaState {
   quality: number;
   nativeCaptions: CaptionOption[];
   capabilities: Capabilities;
+  /** Verplicht watermerk bij een video met kopieerslot: wie er kijkt en de kijkcode. */
+  mark: string | null;
   error: string | null;
 }
 

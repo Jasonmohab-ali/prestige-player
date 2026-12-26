@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { mergePresets, type PresetInput, type Skin } from '../src';
-import { api, freeId, messageOf, useLoad, type Media, type SavedStyle, type Settings } from './api';
+import { api, freeId, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { SettingsFields } from './SettingsFields';
 import { SAMPLE, Stage } from './Stage';
 import { styleSections, themes } from './style-settings';
-import { Choice, Pending, SaveBar, Section, Text, Toggle } from './ui';
+import { Choice, EditorBar, Pending, Tabs, Text, Toggle } from './ui';
 
 const SKINS: Record<Skin, string> = { modern: 'Over de video', pill: 'Zwevend', stacked: 'Onder de video', basic: 'Eén regel', business: 'Gekleurde balk' };
 
@@ -68,24 +68,26 @@ function StyleEditor({ saved, start, styles, settings, media }: StyleEditorProps
 
   return (
     <main className="editor">
+      <EditorBar back="#/stijlen" backLabel="Terug naar je stijlen" title={saved ? name || 'Stijl' : 'Nieuwe stijl'} dirty={dirty} busy={busy} error={error} onSave={() => void save()} />
       <div className="hall">
-        <Stage key={sampleId} media={sample ? { ...sample.config, options: {} } : SAMPLE} title={sample?.title ?? 'Voorbeeldvideo'} style={config} privateId={sample?.private ? sample.id : undefined} demoViewer />
+        <Stage key={sampleId} media={sample ? { ...playable(sample), options: {} } : SAMPLE} title={sample?.title ?? 'Voorbeeldvideo'} style={config} demoViewer />
         {media.length > 0 && (
           <label className="sample">Voorbeeld met <select value={sampleId} onChange={(event) => setSampleId(event.currentTarget.value)}>
             <option value="">een testvideo</option>{media.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select></label>
         )}
       </div>
-      <div className="panel">
-        <header><a href="#/stijlen">Stijlen</a><h1>{saved ? name || 'Stijl' : 'Nieuwe stijl'}</h1></header>
-        <Text label="Naam" value={name} onChange={setName} />
-        <Toggle label="Standaard voor alle video's zonder eigen stijl" checked={isDefault} onChange={setDefault} />
-        <Choice label="Plaats van de knoppen" value={mergePresets(config).skin} options={SKINS} onChange={(skin) => setConfig({ ...config, skin: skin as Skin })} />
-        {styleSections.map(({ title, settings: fields }, index) => (
-          <Section key={title} title={title} open={index === 0}><SettingsFields settings={fields} config={config} onChange={setConfig} /></Section>
-        ))}
-        <SaveBar dirty={dirty} busy={busy} error={error} onSave={() => void save()} onDelete={saved ? remove : undefined} />
-      </div>
+      <Tabs label="Instellingen van de stijl" tabs={[
+        { title: 'Basis', content: (
+          <>
+            <Text label="Naam" value={name} onChange={setName} />
+            <Toggle label="Standaard voor alle video's zonder eigen stijl" checked={isDefault} onChange={setDefault} />
+            <Choice label="Plaats van de knoppen" value={mergePresets(config).skin} options={SKINS} onChange={(skin) => setConfig({ ...config, skin: skin as Skin })} />
+            {saved && <button type="button" className="quiet danger" disabled={busy} onClick={remove}>Stijl verwijderen</button>}
+          </>
+        ) },
+        ...styleSections.map(({ title, settings: fields }) => ({ title, content: <SettingsFields settings={fields} config={config} onChange={setConfig} /> })),
+      ]} />
     </main>
   );
 }

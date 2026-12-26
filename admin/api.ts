@@ -4,7 +4,10 @@ import type { MediaItem, PresetInput, VideoStats } from '../src';
 export interface Media {
   id: string;
   title: string;
+  /** Alleen voor kijkers die de eigen website toelaat. */
   private: boolean;
+  /** Kopieerslot. */
+  protected: boolean;
   published: boolean;
   updatedAt: string;
   config: MediaItem;
@@ -24,6 +27,12 @@ export interface CollectedEmail {
   email: string;
   video_id: string;
   created_at: string;
+}
+export interface PlayRecord {
+  code: string;
+  viewer: string | null;
+  created_at: string;
+  title: string | null;
 }
 export interface StreamItem {
   id: string;
@@ -59,10 +68,10 @@ export const api = {
   signIn: (password: string) => call<void>('POST', '/api/login', { password }),
   signOut: () => call<void>('POST', '/api/logout'),
   media: (signal?: AbortSignal) => call<Media[]>('GET', '/api/media', undefined, signal),
-  saveMedia: ({ id, title, config, published, private: isPrivate }: Omit<Media, 'updatedAt'>) =>
-    call<Media>('PUT', path('media', id), { title, config, published, private: isPrivate }),
+  saveMedia: ({ id, title, config, published, private: isPrivate, protected: isProtected }: Omit<Media, 'updatedAt'>) =>
+    call<Media>('PUT', path('media', id), { title, config, published, private: isPrivate, protected: isProtected }),
   deleteMedia: (id: string) => call<void>('DELETE', path('media', id)),
-  watchToken: (id: string) => call<{ token: string }>('POST', path('token', id), {}),
+  findPlay: (code: string) => call<PlayRecord>('GET', path('plays', code)),
   createCaptions: (id: string, language: string) => call<void>('POST', path('captions', id), { language }),
   styles: (signal?: AbortSignal) => call<SavedStyle[]>('GET', '/api/styles', undefined, signal),
   saveStyle: ({ id, name, config }: Omit<SavedStyle, 'updatedAt'>) => call<SavedStyle>('PUT', path('styles', id), { name, config }),
@@ -90,6 +99,15 @@ export function sendVideo(url: string, file: File, onProgress: (percent: number)
     request.send(body);
   });
 }
+
+/** Het adres waarop een video met kopieerslot af te spelen is, ook als concept in het beheer. */
+export function playable({ id, config, protected: isProtected }: Pick<Media, 'id' | 'config' | 'protected'>): MediaItem {
+  if (!isProtected) return config;
+  return { ...config, src: `${window.location.origin}/api/play/${id}`, poster: config.poster ?? `/poster/${id}` };
+}
+
+/** Tijdstip uit de database, in de tijdzone van de beheerder. */
+export const when = (value: string) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' });
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

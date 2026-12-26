@@ -1,21 +1,11 @@
 // Doorloopt het beheer zoals een gebruiker: inloggen, stijl maken, video toevoegen, publiceren en op een andere website tonen.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { startWorker, VIDEO } from './start-worker.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const base = 'http://localhost:8798';
-const state = mkdtempSync(join(tmpdir(), 'prestige-beheer-'));
-const wrangler = 'node_modules/.bin/wrangler';
-const VIDEO = 'https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8';
-execFileSync(wrangler, ['d1', 'migrations', 'apply', 'prestige-player', '--local', '--persist-to', state], { stdio: 'pipe', env: { ...process.env, CI: '1' } });
-const server = spawn(wrangler, ['dev', '--port', '8798', '--persist-to', state, '--var', 'ADMIN_TOKEN:lokaal'], { stdio: ['ignore', 'pipe', 'pipe'] });
-let output = '';
-for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => { output += chunk; });
+const { base, stop, log } = await startWorker(8798);
 const site = createServer((_request, response) => {
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.end(`<!doctype html><body style="margin:40px;font-family:sans-serif"><script type="module" src="${base}/prestige-player.js"></script>
@@ -29,18 +19,13 @@ const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
-const open = (title) => page.locator('summary', { hasText: new RegExp(`^${title}$`) }).click();
+const open = (title) => page.getByRole('tab', { name: title, exact: true }).click();
 const range = async (label, value) => page.getByRole('slider', { name: label, exact: true }).fill(String(value));
 const saved = () => page.getByText('Alles is opgeslagen').waitFor();
 const variable = (name) => page.locator('.hall .pp').evaluate((element, key) => element.style.getPropertyValue(key), name);
 let failed = false;
 
 try {
-  for (let attempt = 0; ; attempt += 1) {
-    if (await fetch(`${base}/api/session`).then((response) => response.ok, () => false)) break;
-    assert.ok(attempt < 60, 'Worker start niet');
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
   await page.goto(base);
   await page.getByLabel('Wachtwoord').fill('fout');
   await page.keyboard.press('Enter');
@@ -57,6 +42,7 @@ try {
   await shot('beheer-stijlen');
   await page.getByRole('link', { name: 'Zacht' }).click();
   await page.getByLabel('Naam', { exact: true }).fill('Mijn stijl');
+  await open('Kleur en vorm');
   await range('Ronding van de speler', 40);
   assert.equal(await variable('--pp-radius'), '40px');
   await page.getByLabel('Merkkleur', { exact: true }).fill('#0f7a5a');
@@ -66,8 +52,6 @@ try {
   await page.locator('.hall .pp-start[data-shape="wide"]').waitFor();
   await page.waitForTimeout(800);
   await shot('beheer-stijl');
-  await open('Kleur en vorm');
-  await open('Startscherm');
   await open('Laadsymbool');
   await page.getByRole('group', { name: 'Voorbeeld bekijken' }).getByRole('button', { name: 'Laadsymbool' }).click();
   await page.getByRole('radio', { name: 'Balkjes' }).check();
@@ -121,6 +105,8 @@ try {
   await shot('beheer-instellingen');
   assert.deepEqual(errors, [], 'geen fouten in het beheer');
 
+  await page.getByRole('link', { name: 'Beveiliging' }).click();
+  await page.getByText('Op slot', { exact: true }).waitFor();
   const visitor = await (await browser.newContext({ viewport: { width: 1000, height: 1200 } })).newPage();
   await visitor.goto('http://localhost:5197');
   const player = visitor.locator('prestige-player');
@@ -131,14 +117,26 @@ try {
   const frame = visitor.frameLocator('iframe');
   assert.equal(await frame.locator('.pp').evaluate((element) => Math.round(element.getBoundingClientRect().height) === window.innerHeight), true, 'speler vult het iframe');
   if (process.env.SHOTS) await visitor.screenshot({ path: `${process.env.SHOTS}/beheer-website.png` });
+  const mark = await player.locator('.pp-watermark').innerText();
   await visitor.goto('about:blank');
   await visitor.waitForTimeout(1000);
   console.log('goed   zelfde speler op een andere website, los en als iframe');
 
+  const code = mark.split(' ').at(-1);
+  await page.getByLabel('Kijkcode').fill(code.toLowerCase());
+  await page.getByRole('button', { name: 'Opzoeken' }).click();
+  await page.getByText(/opende "Welkom bij de cursus"/).waitFor();
+  await shot('beheer-beveiliging');
+  await page.getByRole('link', { name: "Video's" }).first().click();
+  await page.getByText(/1 weergave/).waitFor();
+  await page.waitForTimeout(800);
+  await shot('beheer-videos');
+  console.log('goed   kopieerslot staat aan en de kijkcode is op te zoeken');
+
   await page.getByRole('link', { name: 'Kijkcijfers' }).click();
   await page.getByRole('row', { name: /Welkom bij de cursus/ }).waitFor();
   await shot('beheer-kijkcijfers');
-  await page.getByRole('link', { name: 'E-mailadressen' }).click();
+  await page.getByRole('link', { name: 'E-mails' }).click();
   await page.getByText('bezoeker@voorbeeld.nl').waitFor();
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: /bezoeker@voorbeeld.nl verwijderen/ }).click();
@@ -156,10 +154,9 @@ try {
 } catch (error) {
   failed = true;
   await shot('beheer-fout');
-  console.log(`FOUT   ${error.message}\n${errors.join('\n')}\n${output.slice(-1200)}`);
+  console.log(`FOUT   ${error.message}\n${errors.join('\n')}\n${log()}`);
 }
 await browser.close();
 site.close();
-server.kill('SIGTERM');
-rmSync(state, { recursive: true, force: true });
+stop();
 process.exit(failed ? 1 : 0);

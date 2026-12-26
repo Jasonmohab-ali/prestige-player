@@ -23,6 +23,8 @@ export interface Env {
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** Strengere grens voor inlogpogingen. */
   LOGIN_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Remt het leegtrekken van een video met kopieerslot. */
+  PART_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** Cloudflare Stream, voor uploads, kijktokens en automatische ondertitels. */
   STREAM?: {
     video(id: string): {
@@ -31,7 +33,7 @@ export interface Env {
       captions: { generate(language: string): Promise<unknown> };
     };
     videos: { list(options: { limit: number }): Promise<StreamVideo[]> };
-    createDirectUpload(options: { maxDurationSeconds: number; meta: Record<string, string> }): Promise<{ id: string; uploadURL: string }>;
+    createDirectUpload(options: { maxDurationSeconds: number; requireSignedURLs: boolean; meta: Record<string, string> }): Promise<{ id: string; uploadURL: string }>;
   };
   /** Wachtwoord van het beheer en token voor de API. */
   ADMIN_TOKEN: string;

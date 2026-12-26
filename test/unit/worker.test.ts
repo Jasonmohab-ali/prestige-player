@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { signStreamToken } from '../../server/stream-token';
 import type { Env } from '../../server/types';
@@ -26,10 +26,25 @@ const view = (sessionId: string, watched: number, extra = {}) => call('/api/view
   body: JSON.stringify({ sessionId, videoId: 'les', title: 'Les', duration: 100, secondsWatched: watched, percentReached: watched, buckets: '1'.repeat(watched).padEnd(100, '0'), ...extra }),
 });
 
+interface Opened { ticket: string; manifest: string; mark: string; secret: CryptoKey }
+const newKeys = () => crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+const encode = (bytes: ArrayBuffer) => Buffer.from(bytes).toString('base64url');
+const post = (id: string, body: unknown, headers = {}, target = worker) => call(`/api/play/${id}`, { method: 'POST', headers, body: JSON.stringify(body) }, target);
+const open = async (id: string, headers = {}, extra = {}, target = worker) => post(id, { key: encode(await crypto.subtle.exportKey('raw', (await newKeys()).publicKey)), ...extra }, headers, target);
+/** Doet wat de speler doet: sleutel afspreken en het ticket bewaren. */
+async function openPlay(id: string, headers = {}, extra = {}, target = worker): Promise<Opened> {
+  const keys = await newKeys();
+  const response = await post(id, { key: encode(await crypto.subtle.exportKey('raw', keys.publicKey)), ...extra }, headers, target);
+  expect(response.status).toBe(200);
+  const answer = (await response.json()) as { ticket: string; manifest: string; mark: string; key: string };
+  const theirs = await crypto.subtle.importKey('raw', Buffer.from(answer.key, 'base64url'), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  return { ...answer, secret: await crypto.subtle.deriveKey({ name: 'ECDH', public: theirs }, keys.privateKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']) };
+}
+
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_beheer'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_beheer', '0003_kopieerslot'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'geheim', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -102,20 +117,91 @@ describe("video's en toegang", () => {
     expect(page).not.toContain('<script>alert(1)');
     expect(page).toContain('"@type":"VideoObject"');
   });
-  it('geeft alleen leden een token voor een afgeschermde video', async () => {
+  it('laat alleen leden een video voor leden openen', async () => {
     await put('leden', { title: 'Leden', published: true, private: true, config: { src: CF } });
     for (const path of ['/v/leden', '/api/player/leden']) expect((await call(path)).status).toBe(403);
     expect(update).toHaveBeenLastCalledWith({ requireSignedURLs: true });
-    expect((await call('/api/token/leden', { method: 'POST' })).status).toBe(403);
-    expect((await call('/api/token/leden', { method: 'POST', headers: { Cookie: 'lid=ja' } }, createWorker())).status).toBe(403);
-    const allowed = await call('/api/token/leden', { method: 'POST', headers: { Cookie: 'lid=ja' } });
-    expect(await allowed.json()).toEqual({ token: 'kijktoken' });
+    expect((await open('leden')).status).toBe(403);
+    expect((await open('leden', { Cookie: 'lid=ja' }, {}, createWorker())).status).toBe(403);
+    expect((await open('leden', { Cookie: 'lid=ja' })).status).toBe(200);
     expect(await (await call('/v/leden', { headers: { Cookie: 'lid=ja' } })).text()).toContain('noindex');
   });
   it('start automatische ondertitels', async () => {
     const response = await call('/api/captions/open', { method: 'POST', headers: admin, body: '{"language":"nl"}' });
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ language: 'nl', status: 'inprogress' });
+  });
+});
+
+describe('kopieerslot', () => {
+  const master = '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI="stream_geluid.m3u8"\nstream_beeld.m3u8\n';
+  const read = async (opened: Opened, part: string, extra = {}) => {
+    const response = await call('/api/part', { method: 'POST', body: JSON.stringify({ ticket: opened.ticket, part: part.split('/').pop(), ...extra }) });
+    return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('geeft nergens een videolink prijs', async () => {
+    await put('slot', { title: 'Slot', published: true, protected: true, config: { src: CF } });
+    const config = await (await call('/api/player/slot')).text();
+    const page = await (await call('/v/slot')).text();
+    for (const text of [config, page]) {
+      expect(text).toContain('/api/play/slot');
+      expect(text).not.toContain(CF);
+      expect(text).not.toContain('cloudflarestream');
+    }
+    expect((await call('/api/token/slot', { method: 'POST', headers: admin })).status).toBe(404);
+    expect((await call('/embed/slot')).headers.get('Content-Security-Policy')).toContain(`frame-ancestors 'self' ${SITE}`);
+  });
+  it('levert stukjes alleen versleuteld en zonder leesbare adressen', async () => {
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(master));
+    const opened = await openPlay('slot');
+    expect(JSON.stringify(opened)).not.toMatch(/kijktoken|cloudflare/);
+    const { status, data } = await read(opened, opened.manifest);
+    expect(status).toBe(200);
+    expect(String(upstream.mock.calls[0]![0])).toContain('/kijktoken/manifest/video.m3u8');
+    expect(new TextDecoder().decode(data)).not.toContain('EXTM3U');
+    const playlist = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, opened.secret, data.slice(12)));
+    expect(playlist).toContain('#EXTM3U');
+    expect(playlist).not.toContain('stream_');
+    expect(playlist.match(/https:\/\/deel\.invalid\//g)).toHaveLength(2);
+    await read(opened, playlist.trim().split('\n').at(-1)!, { range: 'bytes=0-99' });
+    expect(String(upstream.mock.calls[1]![0])).toMatch(/kijktoken\/manifest\/stream_beeld\.m3u8$/);
+    expect(upstream.mock.calls[1]![1]).toEqual({ headers: { Range: 'bytes=0-99' } });
+  });
+  it('weigert verlopen tickets, andermans stukjes en zelfgemaakte verwijzingen', async () => {
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(master));
+    await put('ander', { title: 'Ander', published: true, protected: true, config: { src: CF } });
+    const [slot, ander] = [await openPlay('slot'), await openPlay('ander')];
+    expect((await read(slot, ander.manifest)).status).toBe(403);
+    expect((await read(slot, 'zelfgemaakt')).status).toBe(403);
+    expect((await read({ ...slot, ticket: 'zelfgemaakt' }, slot.manifest)).status).toBe(403);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+    expect((await read(slot, slot.manifest)).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it('houdt bij verlengen dezelfde kijkcode en vindt de kijker terug', async () => {
+    const lid = createWorker({ authorize: () => ({ viewer: 'lid@voorbeeld.nl' }) });
+    const first = await openPlay('leden', {}, {}, lid);
+    const second = await openPlay('leden', {}, { ticket: first.ticket }, lid);
+    expect(first.mark).toMatch(/^lid@voorbeeld\.nl [A-Z2-9]{6}$/);
+    expect(second.mark).toBe(first.mark);
+    expect((await openPlay('leden', {}, {}, lid)).mark).not.toBe(first.mark);
+    const code = first.mark.split(' ')[1]!;
+    expect((await call(`/api/plays/${code}`)).status).toBe(401);
+    expect(await (await call(`/api/plays/${code.toLowerCase()}`, { headers: admin })).json()).toMatchObject({ viewer: 'lid@voorbeeld.nl', title: 'Leden' });
+  });
+  it('remt wie de video in één keer leeg wil trekken', async () => {
+    const opened = await openPlay('slot');
+    const busy = { ...env, PART_LIMITER: { limit: async () => ({ success: false }) } };
+    const response = await worker.fetch(new Request(`${BASE}/api/part`, { method: 'POST', body: JSON.stringify({ ticket: opened.ticket, part: opened.manifest.split('/').pop() }) }), busy, { waitUntil: () => undefined });
+    expect(response.status).toBe(503);
+  });
+  it('belooft geen slot dat er niet is', async () => {
+    expect((await put('buis', { title: 'Buis', protected: true, config: { src: 'https://youtu.be/aqz-KE-bpKQ' } })).status).toBe(400);
+    const { STREAM: _stream, ...without } = env;
+    const response = await worker.fetch(new Request(`${BASE}/api/media/x`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'X', protected: true, config: { src: CF } }) }), without, { waitUntil: () => undefined });
+    expect(response.status).toBe(501);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react';
 import { rememberEmailGiven } from '../core/storage';
 import { parseTime, percentOf } from '../core/time';
 import { fillTemplate } from '../core/watermark';
@@ -123,17 +123,40 @@ export function ActionBar() {
   );
 }
 
+/** Een verplicht watermerk blijft leesbaar, ook als de stijl het bijna doorzichtig maakt. */
+const MIN_MARK_OPACITY = 40;
 const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
 
-export function Watermark({ viewer }: { viewer: Viewer | undefined }) {
+/** Stopt de video zodra iemand een verplicht watermerk verwijdert of onzichtbaar maakt. */
+function useGuardedMark(element: RefObject<HTMLDivElement | null>, mark: string | null) {
+  const { controller, labels } = usePlayer();
+  useEffect(() => {
+    if (!mark) return;
+    const timer = window.setInterval(() => {
+      const node = element.current;
+      if (!node || !controller.getState().playing) return;
+      const box = node.getBoundingClientRect();
+      const frame = node.closest('.pp')?.getBoundingClientRect();
+      const inside = frame && box.width > 0 && box.right > frame.left && box.left < frame.right && box.bottom > frame.top && box.top < frame.bottom;
+      const visible = inside && node.textContent?.includes(mark) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      if (!visible) controller.fail(labels.markRemoved);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [controller, element, labels, mark]);
+}
+
+export function Watermark({ viewer, mark }: { viewer: Viewer | undefined; mark: string | null }) {
   const { config } = usePlayer();
+  const element = useRef<HTMLDivElement>(null);
+  useGuardedMark(element, mark);
   const { text, image, position, interval, size, color, background, opacity } = config.watermark;
   const place = usePlayerState((state) => (position === 'alternate' ? CORNERS[Math.floor(state.currentTime / Math.max(1, interval)) % CORNERS.length] : position));
-  const content = fillTemplate(text, viewer);
+  const own = config.watermark.enabled ? fillTemplate(text, viewer) : '';
+  const content = mark ? [mark.includes(own) ? '' : own, mark].filter(Boolean).join(' ') : own;
   if (!content && !image) return null;
   return (
-    <div className="pp-watermark" data-position={place} style={{ color, opacity: opacity / 100, '--pp-watermark-scale': size / 100 } as CSSProperties}>
-      {image && <img src={image} alt="" />}
+    <div ref={element} className="pp-watermark" data-position={place} style={{ color, opacity: Math.max(opacity, mark ? MIN_MARK_OPACITY : 0) / 100, '--pp-watermark-scale': size / 100 } as CSSProperties}>
+      {config.watermark.enabled && image && <img src={image} alt="" />}
       {content && <span style={{ background }}>{content}</span>}
     </div>
   );

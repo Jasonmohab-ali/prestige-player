@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { builtInPresets, formatTime, mergePresets, parseSource, parseTime, type CaptionTrack, type Chapter, type MediaItem, type OverlayPosition, type PlayerController, type TimedOverlay } from '../src';
-import { api, messageOf, useLoad, type Media, type SavedStyle, type Settings } from './api';
+import { api, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { setting, SettingsFields, type Setting } from './SettingsFields';
 import { Stage } from './Stage';
-import { Choice, CopyCode, ImageField, Notice, Pending, Range, SaveBar, Section, Text, Toggle, Upload } from './ui';
+import { Choice, CopyCode, EditorBar, ImageField, Notice, Pending, Range, Status, Tabs, Text, Toggle, Upload } from './ui';
 
 const load = async (signal: AbortSignal) => {
   const [media, styles, settings] = await Promise.all([api.media(signal), api.styles(signal), api.settings(signal)]);
@@ -91,19 +91,20 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
   const [base, setBase] = useState(saved.config);
   const [published, setPublished] = useState(saved.published);
   const [isPrivate, setPrivate] = useState(saved.private);
+  const [isProtected, setProtected] = useState(saved.protected);
   const [chapters, setChapters] = useState(() => withKeys(saved.config.chapters));
   const [captions, setCaptions] = useState(() => withKeys(saved.config.captions));
   const [overlays, setOverlays] = useState(saved.config.overlays ?? []);
   const [controller, setController] = useState<PlayerController | null>(null);
-  /** Het voorbeeld heeft pas een kijktoken nodig als de afscherming is opgeslagen. */
-  const [guarded, setGuarded] = useState(saved.private);
+  /** De bron waarop het slot nu echt zit; het voorbeeld speelt die via de beveiligde weg af. */
+  const [lockedSrc, setLockedSrc] = useState(saved.protected ? saved.config.src : null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ text: string; snapshot: string } | null>(null);
 
   const invalid = linkError(link);
   // Tijdens het typen blijft het voorbeeld op de laatste bruikbare link staan.
   const config = tidy({ ...base, chapters: withoutKeys<Chapter>(chapters), captions: withoutKeys<CaptionTrack>(captions).filter((track) => track.src), overlays });
-  const snapshot = JSON.stringify({ title, link, config, published, isPrivate });
+  const snapshot = JSON.stringify({ title, link, config, published, isPrivate, isProtected });
   const [stored, setStored] = useState(snapshot);
   const dirty = snapshot !== stored;
   useUnsavedGuard(dirty);
@@ -114,6 +115,8 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
   const options = base.options ?? {};
   const setOptions = (next: NonNullable<MediaItem['options']>) => patch({ options: next });
   const source = parseSource(base.src);
+  const canLock = source.type === 'cloudflare' && settings.connections.stream;
+  const preview = playable({ id: saved.id, config, protected: config.src === lockedSrc });
   const effective = mergePresets(options);
   const chosen = typeof base.preset === 'string' ? base.preset : '';
   const styleId = chosen || settings.defaultStyle || '';
@@ -135,9 +138,9 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     if (!title.trim()) throw new Error('Geef de video een titel.');
     const wrong = chapters.find((chapter) => parseTime(chapter.time) === null || !chapter.title.trim());
     if (wrong) throw new Error(`Hoofdstuk "${wrong.title || wrong.time}" mist een titel of een tijd zoals 1:20.`);
-    await api.saveMedia({ id: saved.id, title, config, published, private: isPrivate });
+    await api.saveMedia({ id: saved.id, title, config, published, private: isPrivate, protected: isProtected });
     setStored(snapshot);
-    setGuarded(isPrivate);
+    setLockedSrc(isProtected ? config.src : null);
   });
   const remove = () => {
     if (window.confirm(`"${title}" verwijderen? De speler verdwijnt dan overal. Het bestand bij de videodienst blijft bestaan.`)) {
@@ -147,81 +150,99 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
 
   return (
     <main className="editor">
+      <EditorBar back="#/videos" backLabel="Terug naar je video's" title={title || 'Video'} dirty={dirty} busy={busy} error={error} onSave={() => void save()}><Status media={{ published }} /></EditorBar>
       <div className="hall">
-        <Stage key={String(guarded)} media={config} title={title} style={style} privateId={guarded ? saved.id : undefined} onController={setController}
+        <Stage key={preview.src === config.src ? 'open' : 'slot'} media={preview} title={title} style={style} onController={setController}
           moments={[
             ...(effective.emailCapture.enabled ? [{ label: 'E-mailformulier', at: effective.emailCapture.at }] : []),
             ...(effective.callToAction.enabled ? [{ label: 'Aanbod', at: effective.callToAction.at }] : []),
           ]} />
       </div>
-      <div className="panel">
-        <header><a href="#/videos">Video's</a><h1>{title || 'Video'}</h1></header>
-        <Toggle label="Gepubliceerd" checked={published} onChange={setPublished} help={published ? undefined : 'Alleen jij ziet deze video, zolang je bent ingelogd.'} />
-        <Section title="Video" open>
-          <Text label="Titel" value={title} onChange={setTitle} />
-          <Text label="Link naar de video" value={link} onChange={(value) => { setLink(value); if (!linkError(value)) patch({ src: value.trim() }); }} />
-          {invalid && <Notice>{invalid}</Notice>}
-          <div className="field">
-            <label htmlFor="style">Stijl</label>
-            <select id="style" value={chosen} onChange={(event) => patch({ preset: event.currentTarget.value || undefined })}>
-              <option value="">Standaard{settings.defaultStyle ? `: ${styles.find((item) => item.id === settings.defaultStyle)?.name ?? ''}` : ''}</option>
-              {styles.length > 0 && <optgroup label="Jouw stijlen">{styles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
-              <optgroup label="Ingebouwd">{Object.entries(PRESETS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</optgroup>
-            </select>
-            <small><a href={styles.some((item) => item.id === styleId) ? `#/stijlen/${styleId}` : '#/stijlen'}>Stijl aanpassen</a></small>
-          </div>
-          <Choice label="Verhouding" value={base.aspectRatio ?? '16:9'} options={RATIOS} onChange={(aspectRatio) => patch({ aspectRatio })} />
-          <Text label="Beschrijving" value={base.description ?? ''} multiline help="Voor Google en de deelbare pagina." onChange={(description) => patch({ description })} />
-          <Toggle label="Afschermen" checked={isPrivate} disabled={source.type !== 'cloudflare' && !isPrivate} onChange={setPrivate}
-            help={source.type === 'cloudflare' ? 'Alleen wie jouw website toelaat kan kijken. De gewone Cloudflare-link werkt daarna niet meer.' : 'Kan alleen bij Cloudflare.'} />
-        </Section>
-        <Section title="Beeld en voorvertoning">
-          <ImageField label="Stilstaand beeld" value={base.poster} help="Leeg: het beeld van de videodienst." onChange={(poster) => patch({ poster })} />
-          <Toggle label="Zonder geluid alvast laten spelen" checked={base.mutedPreview ?? false} help="Een klik start de video vanaf het begin, met geluid." onChange={(mutedPreview) => patch({ mutedPreview })} />
-          {base.mutedPreview && (
-            <>
-              <Range label="Lengte van het voorproefje" value={base.previewSeconds ?? 0} min={0} max={60} unit={base.previewSeconds ? ' s' : ' (hele video)'} onChange={(previewSeconds) => patch({ previewSeconds: previewSeconds || undefined })} />
-              <ImageField label="Afbeelding over het voorproefje" value={base.previewImage} onChange={(previewImage) => patch({ previewImage })} />
-              <Toggle label="Ondertitels tonen in het voorproefje" checked={base.previewCaptions ?? false} onChange={(previewCaptions) => patch({ previewCaptions })} />
-            </>
-          )}
-          <Toggle label="Meteen starten met geluid" checked={base.autoplay ?? false} help="Browsers houden dit vaak tegen; dan blijft de startknop staan." onChange={(autoplay) => patch({ autoplay })} />
-        </Section>
-        <Section title="Hoofdstukken">
-          {chapters.map((chapter) => (
-            <div className="row" key={chapter.key}>
-              <input aria-label="Tijd" className="time" value={typeof chapter.time === 'number' ? formatTime(chapter.time) : chapter.time} onChange={(event) => { const time = event.currentTarget.value; setChapters((list) => list.map((item) => (item.key === chapter.key ? { ...item, time } : item))); }} />
-              <input aria-label="Titel van het hoofdstuk" value={chapter.title} onChange={(event) => { const text = event.currentTarget.value; setChapters((list) => list.map((item) => (item.key === chapter.key ? { ...item, title: text } : item))); }} />
-              <button type="button" className="quiet" aria-label={`Hoofdstuk ${chapter.title} verwijderen`} onClick={() => setChapters((list) => list.filter((item) => item.key !== chapter.key))}>Wissen</button>
+      <Tabs label="Instellingen van de video" tabs={[
+        { title: 'Video', content: (
+          <>
+            <Toggle label="Gepubliceerd" checked={published} onChange={setPublished} help={published ? undefined : 'Alleen jij ziet deze video, zolang je bent ingelogd.'} />
+            <Text label="Titel" value={title} onChange={setTitle} />
+            <Text label="Link naar de video" value={link} onChange={(value) => { setLink(value); if (!linkError(value)) patch({ src: value.trim() }); }} />
+            {invalid && <Notice>{invalid}</Notice>}
+            <div className="field">
+              <label htmlFor="style">Stijl</label>
+              <select id="style" value={chosen} onChange={(event) => patch({ preset: event.currentTarget.value || undefined })}>
+                <option value="">Standaard{settings.defaultStyle ? `: ${styles.find((item) => item.id === settings.defaultStyle)?.name ?? ''}` : ''}</option>
+                {styles.length > 0 && <optgroup label="Jouw stijlen">{styles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
+                <optgroup label="Ingebouwd">{Object.entries(PRESETS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</optgroup>
+              </select>
+              <small><a href={styles.some((item) => item.id === styleId) ? `#/stijlen/${styleId}` : '#/stijlen'}>Stijl aanpassen</a></small>
             </div>
-          ))}
-          <button type="button" onClick={() => setChapters((list) => [...list, { key: crypto.randomUUID(), time: now(), title: '' }])}>Hoofdstuk toevoegen</button>
-          <small>Een nieuw hoofdstuk krijgt de tijd waarop het voorbeeld nu staat.</small>
-        </Section>
-        <Section title="Ondertitels">
-          {captions.map((track) => (
-            <div className="row" key={track.key}>
-              <input aria-label="Naam van de taal" value={track.label} onChange={(event) => { const label = event.currentTarget.value; setCaptions((list) => list.map((item) => (item.key === track.key ? { ...item, label } : item))); }} />
-              <input aria-label="Taalcode" className="time" value={track.lang} onChange={(event) => { const lang = event.currentTarget.value; setCaptions((list) => list.map((item) => (item.key === track.key ? { ...item, lang } : item))); }} />
-              <button type="button" className="quiet" aria-label={`Ondertitels ${track.label} verwijderen`} onClick={() => setCaptions((list) => list.filter((item) => item.key !== track.key))}>Wissen</button>
-            </div>
-          ))}
-          <Upload label="Ondertitels uploaden" accept=".vtt,.srt,text/vtt" prepare={(file) => new Blob([file], { type: 'text/vtt' })}
-            onUploaded={(src) => setCaptions((list) => [...list, { key: crypto.randomUUID(), src, label: 'Nederlands', lang: 'nl' }])} />
-          {source.type === 'cloudflare' && settings.connections.stream && <GenerateCaptions id={saved.id} />}
-        </Section>
-        <Section title="Teksten en beelden in de video">
-          {overlays.map((overlay) => (
-            <OverlayFields key={overlay.id} overlay={overlay} onChange={(next) => setOverlays((list) => list.map((item) => (item.id === overlay.id ? next : item)))} onRemove={() => setOverlays((list) => list.filter((item) => item.id !== overlay.id))} />
-          ))}
-          <button type="button" onClick={() => setOverlays((list) => [...list, { id: crypto.randomUUID(), text: 'Nieuwe tekst', from: now(), position: 'top-left' }])}>Tekst of beeld toevoegen</button>
-        </Section>
-        <Section title="E-mailformulier"><SettingsFields settings={emailSettings} config={options} onChange={setOptions} /></Section>
-        <Section title="Aanbod"><SettingsFields settings={offerSettings} config={options} onChange={setOptions} /></Section>
-        <Section title="Balk onder de video"><SettingsFields settings={barSettings} config={options} onChange={setOptions} /></Section>
-        <Section title="Op je website zetten"><EmbedCode media={saved} published={published} ratio={base.aspectRatio ?? '16:9'} hasSites={settings.sites.length > 0} /></Section>
-        <SaveBar dirty={dirty} busy={busy} error={error} onSave={() => void save()} onDelete={remove} />
-      </div>
+            <Choice label="Verhouding" value={base.aspectRatio ?? '16:9'} options={RATIOS} onChange={(aspectRatio) => patch({ aspectRatio })} />
+            <Text label="Beschrijving" value={base.description ?? ''} multiline help="Voor Google en de deelbare pagina." onChange={(description) => patch({ description })} />
+            <button type="button" className="quiet danger" disabled={busy} onClick={remove}>Video verwijderen</button>
+          </>
+        ) },
+        { title: 'Beveiliging', content: (
+          <>
+            {!canLock && <Notice tone="info">{source.type === 'cloudflare' ? 'Zet eerst de koppeling met Cloudflare Stream aan. In de handleiding staat hoe.' : 'Deze video is te downloaden en dat kan geen speler tegenhouden: de videodienst geeft hem zelf vrij. Upload hem naar Cloudflare om hem op slot te zetten.'}</Notice>}
+            <Toggle label="Kopieerslot" checked={isProtected} disabled={!canLock && !isProtected} onChange={(on) => { setProtected(on); if (!on) setPrivate(false); }}
+              help="De video komt versleuteld binnen, zonder link om te downloaden. In beeld staat een kijkcode waarmee je een lek terugvindt." />
+            <Toggle label="Alleen voor leden" checked={isPrivate} disabled={!canLock && !isPrivate} onChange={(on) => { setPrivate(on); if (on) setProtected(true); }}
+              help="Alleen wie op jouw website is ingelogd kan kijken. Je website moet dat aan de videoserver doorgeven." />
+            <small>Schermopnames houdt dit niet tegen. <a href="#/beveiliging">Wat het kopieerslot wel en niet doet</a></small>
+          </>
+        ) },
+        { title: 'Beeld', content: (
+          <>
+            <ImageField label="Stilstaand beeld" value={base.poster} help="Leeg: het beeld van de videodienst." onChange={(poster) => patch({ poster })} />
+            <Toggle label="Zonder geluid alvast laten spelen" checked={base.mutedPreview ?? false} help="Een klik start de video vanaf het begin, met geluid." onChange={(mutedPreview) => patch({ mutedPreview })} />
+            {base.mutedPreview && (
+              <>
+                <Range label="Lengte van het voorproefje" value={base.previewSeconds ?? 0} min={0} max={60} unit={base.previewSeconds ? ' s' : ' (hele video)'} onChange={(previewSeconds) => patch({ previewSeconds: previewSeconds || undefined })} />
+                <ImageField label="Afbeelding over het voorproefje" value={base.previewImage} onChange={(previewImage) => patch({ previewImage })} />
+                <Toggle label="Ondertitels tonen in het voorproefje" checked={base.previewCaptions ?? false} onChange={(previewCaptions) => patch({ previewCaptions })} />
+              </>
+            )}
+            <Toggle label="Meteen starten met geluid" checked={base.autoplay ?? false} help="Browsers houden dit vaak tegen; dan blijft de startknop staan." onChange={(autoplay) => patch({ autoplay })} />
+          </>
+        ) },
+        { title: 'Hoofdstukken', content: (
+          <>
+            {chapters.map((chapter) => (
+              <div className="row" key={chapter.key}>
+                <input aria-label="Tijd" className="time" value={typeof chapter.time === 'number' ? formatTime(chapter.time) : chapter.time} onChange={(event) => { const time = event.currentTarget.value; setChapters((list) => list.map((item) => (item.key === chapter.key ? { ...item, time } : item))); }} />
+                <input aria-label="Titel van het hoofdstuk" value={chapter.title} onChange={(event) => { const text = event.currentTarget.value; setChapters((list) => list.map((item) => (item.key === chapter.key ? { ...item, title: text } : item))); }} />
+                <button type="button" className="quiet" aria-label={`Hoofdstuk ${chapter.title} verwijderen`} onClick={() => setChapters((list) => list.filter((item) => item.key !== chapter.key))}>Wissen</button>
+              </div>
+            ))}
+            <button type="button" onClick={() => setChapters((list) => [...list, { key: crypto.randomUUID(), time: now(), title: '' }])}>Hoofdstuk toevoegen</button>
+            <small>Een nieuw hoofdstuk krijgt de tijd waarop het voorbeeld nu staat.</small>
+          </>
+        ) },
+        { title: 'Ondertitels', content: (
+          <>
+            {captions.map((track) => (
+              <div className="row" key={track.key}>
+                <input aria-label="Naam van de taal" value={track.label} onChange={(event) => { const label = event.currentTarget.value; setCaptions((list) => list.map((item) => (item.key === track.key ? { ...item, label } : item))); }} />
+                <input aria-label="Taalcode" className="time" value={track.lang} onChange={(event) => { const lang = event.currentTarget.value; setCaptions((list) => list.map((item) => (item.key === track.key ? { ...item, lang } : item))); }} />
+                <button type="button" className="quiet" aria-label={`Ondertitels ${track.label} verwijderen`} onClick={() => setCaptions((list) => list.filter((item) => item.key !== track.key))}>Wissen</button>
+              </div>
+            ))}
+            <Upload label="Ondertitels uploaden" accept=".vtt,.srt,text/vtt" prepare={(file) => new Blob([file], { type: 'text/vtt' })}
+              onUploaded={(src) => setCaptions((list) => [...list, { key: crypto.randomUUID(), src, label: 'Nederlands', lang: 'nl' }])} />
+            {source.type === 'cloudflare' && settings.connections.stream && <GenerateCaptions id={saved.id} />}
+          </>
+        ) },
+        { title: 'Lagen', content: (
+          <>
+            {overlays.map((overlay) => (
+              <OverlayFields key={overlay.id} overlay={overlay} onChange={(next) => setOverlays((list) => list.map((item) => (item.id === overlay.id ? next : item)))} onRemove={() => setOverlays((list) => list.filter((item) => item.id !== overlay.id))} />
+            ))}
+            <button type="button" onClick={() => setOverlays((list) => [...list, { id: crypto.randomUUID(), text: 'Nieuwe tekst', from: now(), position: 'top-left' }])}>Tekst of beeld toevoegen</button>
+          </>
+        ) },
+        { title: 'E-mailformulier', content: <SettingsFields settings={emailSettings} config={options} onChange={setOptions} /> },
+        { title: 'Aanbod', content: <SettingsFields settings={offerSettings} config={options} onChange={setOptions} /> },
+        { title: 'Balk eronder', content: <SettingsFields settings={barSettings} config={options} onChange={setOptions} /> },
+        { title: 'Plaatsen', content: <EmbedCode media={{ ...saved, protected: isProtected }} published={published} ratio={base.aspectRatio ?? '16:9'} hasSites={settings.sites.length > 0} /> },
+      ]} />
     </main>
   );
 }
@@ -266,7 +287,7 @@ function EmbedCode({ media, published, ratio, hasSites }: { media: Media; publis
       <CopyCode label="Overal: iframe" code={`<iframe src="${origin}/embed/${media.id}" title="${media.title.replace(/"/g, '&quot;')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="width:100%;aspect-ratio:${ratio.replace(':', '/')};border:0"></iframe>`} />
       <CopyCode label="React" code={`import { RemotePlayer } from 'prestige-player';\nimport 'prestige-player/styles.css';\n\n<RemotePlayer server="${origin}" id="${media.id}" />`} />
       <CopyCode label="Gewone HTML" code={`<script type="module" src="${origin}/prestige-player.js"></script>\n<prestige-player media="${media.id}"></prestige-player>`} />
-      {!hasSites && <small>React en gewone HTML werken pas als je website bij <a href="#/instellingen">Instellingen</a> staat. Het iframe werkt meteen.</small>}
+      {!hasSites && <small>{media.protected ? 'Dit werkt pas' : 'React en gewone HTML werken pas'} als je website bij <a href="#/instellingen">Instellingen</a> staat.{!media.protected && ' Het iframe werkt meteen.'}</small>}
       <p><a href={`/v/${media.id}`} target="_blank" rel="noopener">Deelbare pagina openen</a></p>
     </>
   );

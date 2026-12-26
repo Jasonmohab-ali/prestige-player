@@ -4,6 +4,10 @@ Videospeler voor React en gewone JavaScript. Eén speler met dezelfde knoppen en
 
 Nagebouwd op basis van wat Presto Player publiek laat zien en documenteert. Er is geen code van Presto Player gebruikt. Wat wel en niet is overgenomen staat in [docs/functies.md](docs/functies.md).
 
+## Kopiëren tegenhouden
+
+Video's op Cloudflare krijgen een kopieerslot: ze komen in versleutelde stukjes binnen, zonder link die iemand uit de ontwikkelaarstools kan halen, met een kijkcode in beeld om een lek terug te vinden. Het werkt via de Worker en het beheer, met `RemotePlayer`, `<prestige-player media="…">` of het iframe. Een `PrestigePlayer` met een losse `src` is niet beveiligd. Hoe het werkt en wat het niet tegenhoudt staat in [docs/cloudflare.md](docs/cloudflare.md#kopieerslot).
+
 ## Installeren
 
 ```bash

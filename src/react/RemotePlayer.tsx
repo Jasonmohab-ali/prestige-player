@@ -15,7 +15,6 @@ export interface RemotePlayerProps extends Omit<PrestigePlayerProps, 'mediaId' |
 interface RemoteMedia {
   id: string;
   title: string;
-  private: boolean;
   config: MediaItem;
 }
 
@@ -70,7 +69,6 @@ function LoadedPlayer({ id, server, ...props }: RemotePlayerProps) {
   return (
     <PrestigePlayer {...media.config} title={media.title} videoId={media.id} analytics={analytics}
       onEmail={async (email, videoId) => { await post(`${base}/api/emails`, { email, videoId }); }}
-      {...(media.private && { getToken: async () => (await post<{ token: string }>(`${base}/api/token/${encodeURIComponent(id)}`, {})).token })}
       {...props} />
   );
 }
