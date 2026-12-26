@@ -1,28 +1,61 @@
+<div align="center">
+
 # Prestige Player
 
-An open-source video player for React and plain JavaScript, with its own admin and a copy lock.
+**An open-source video player for React and plain JavaScript, with its own admin and a copy lock.**
+
+[![CI](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml/badge.svg)](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Jasonmohab-ali/prestige-player?color=b3203f)](https://github.com/Jasonmohab-ali/prestige-player/releases)
+[![MIT license](https://img.shields.io/badge/license-MIT-0f7a5a)](LICENSE)
+![React 18 and newer](https://img.shields.io/badge/React-18%2B-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?logo=cloudflare&logoColor=white)
+
+<img src="docs/images/demo.gif" width="720" alt="The player starts a video, finds the word butterfly in the captions despite a typo, opens the chapters, changes style three times and asks for an email address">
+
+[Quick start](#quick-start) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
+
+</div>
 
 One player with the same buttons and features for Cloudflare Stream, YouTube, Loom, Vimeo, HLS, mp4 and audio. The optional admin runs on your own Cloudflare account: add videos, design the player, build playlists and see who watches what.
 
-- **Player**: chapters, searchable captions, speed, quality, playlists, popups, overlays, email form, offers, muted previews, resume where you left off
-- **Styling**: five control layouts, corner radius, colors, start button, loading indicator, logo and watermark, all with a live preview
-- **Copy lock**: encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files
-- **Analytics**: where viewers drop off, and per person which parts they saw
-- **Languages**: English and Dutch, or your own texts
+## What it does
 
-## What the copy lock does and does not do
+| | |
+| --- | --- |
+| **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
+| **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
+| **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
+| **Playlists** | A list next to the player with a countdown to the next video |
+| **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |
+| **Analytics** | Where viewers drop off, and per person which parts they saw |
+| **Languages** | English and Dutch, or your own texts |
 
-Videos on Cloudflare Stream and audio you upload arrive in encrypted pieces. There is no video link to take from the developer tools, and the picture carries a code that tells you whose copy leaked.
+### Every look is yours
 
-It is not DRM. Screen recordings and software written to imitate the player are not stopped, and no web player can fully stop them. YouTube, Loom, Vimeo and plain mp4 or m3u8 links cannot be locked at all, because those services hand out the video themselves. A `PrestigePlayer` with its own `src` is not locked either; the lock works through the admin. [How it works](docs/cloudflare.md#copy-lock)
+<img src="docs/images/skins.webp" alt="The five control layouts modern, pill, stacked, business and basic, and a start screen with a wide orange start button">
 
-## Install
+### Works with
+
+| Service | Paste this as `src` | Speed | Quality | Own captions | Copy lock |
+| --- | --- | :---: | :---: | :---: | :---: |
+| Cloudflare Stream | The m3u8 link or the video id | Yes | Yes | Yes | In the admin |
+| YouTube | `https://youtu.be/VIDEO_ID` | Yes | No | Yes | No |
+| Loom | `https://www.loom.com/share/VIDEO_ID` | No | No | Yes | No |
+| Vimeo | `https://vimeo.com/VIDEO_ID` | Mostly | No | Yes | No |
+| HLS | `https://example.com/video.m3u8` | Yes | Yes | Yes | No |
+| mp4, webm | `https://example.com/video.mp4` | Yes | No | Yes | No |
+| Audio | `https://example.com/lesson.mp3` | Yes | No | Yes | mp3 in the admin |
+
+[Limits of each service](docs/features.md#limits-of-the-video-services)
+
+## Quick start
 
 ```bash
 npm install github:Jasonmohab-ali/prestige-player
 ```
 
-## Use in React
+### Use in React
 
 ```tsx
 import { PrestigePlayer } from 'prestige-player';
@@ -38,9 +71,9 @@ import 'prestige-player/styles.css';
 
 `src` can be an ordinary YouTube, Loom or Vimeo link. The player recognizes the service.
 
-### Turn features on
+## Turn features on
 
-`options` only changes what you mention. Every option is explained in [src/core/types.ts](src/core/types.ts).
+`options` only changes what you mention. [All options and their defaults](docs/options.md)
 
 ```tsx
 <PrestigePlayer
@@ -90,7 +123,7 @@ Buttons are in English. Use `language="nl"` for Dutch, or give `PrestigeProvider
 
 ## Use without React
 
-`npm run build` creates `dist/standalone/`. Put `prestige-player.js` and `hls.js` on your server.
+Download the zip from the [latest release](https://github.com/Jasonmohab-ali/prestige-player/releases/latest), or run `npm run build` and take `dist/standalone/`. Put `prestige-player.js` and `hls.js` on your server.
 
 ```html
 <script type="module" src="/prestige-player.js"></script>
@@ -102,6 +135,19 @@ Buttons are in English. Use `language="nl"` for Dutch, or give `PrestigeProvider
 More settings go in the `config` attribute as JSON, or through `import { mount } from '/prestige-player.js'`.
 
 ## Admin
+
+<img src="docs/images/admin-videos.webp" alt="List of videos in the admin, each with a chart of where viewers drop off and the status of the copy lock">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/admin-style.webp" alt="Style editor with a live preview and settings for color, corner radius, border and shadow"><br>Design the player with a live preview</td>
+<td width="50%"><img src="docs/images/admin-playlist.webp" alt="Playlist editor with five lessons and a preview next to it"><br>Put playlists together</td>
+</tr>
+<tr>
+<td><img src="docs/images/admin-analytics.webp" alt="Analytics with a chart of how many viewers are still watching at each moment"><br>See where viewers drop off</td>
+<td><img src="docs/images/admin-viewer.webp" alt="Page of one viewer with bars that show which parts of each video they saw"><br>See which parts one person saw</td>
+</tr>
+</table>
 
 The admin is a Cloudflare Worker with a D1 database. [Put it online](docs/cloudflare.md#put-it-online), then open `/admin`. You place a video or playlist by its name; change its style later and it changes everywhere.
 
@@ -117,6 +163,43 @@ The admin is a Cloudflare Worker with a D1 database. [Put it online](docs/cloudf
 ```
 
 Does a website not allow scripts? Use the iframe code from the admin.
+
+### How the parts fit together
+
+```mermaid
+flowchart LR
+    Site[Your website] --> Player[Prestige Player]
+    Player -->|"YouTube, Loom, Vimeo, HLS, mp4"| Services[Video services]
+    Player -->|Videos from the admin| Worker[Your Cloudflare Worker]
+    Admin["Admin at /admin"] --> Worker
+    Worker --> D1[("D1: videos, styles, views")]
+    Worker --> Stream[Cloudflare Stream]
+    Worker --> R2[("R2: audio, optional")]
+    Worker --> Hook["Webhook, optional"]
+```
+
+The player works on its own. The Worker is only needed for the admin, analytics and the copy lock.
+
+## What the copy lock does and does not do
+
+Videos on Cloudflare Stream and audio you upload arrive in encrypted pieces. There is no video link to take from the developer tools, and the picture carries a code that tells you whose copy leaked.
+
+```mermaid
+sequenceDiagram
+    participant Browser as Player in the browser
+    participant Worker as Your Worker
+    participant Stream as Cloudflare Stream
+    Browser->>Worker: Asks to open the video
+    Worker->>Browser: Agrees on a key and a viewer code
+    loop Every few seconds
+        Browser->>Worker: Asks for the next piece
+        Worker->>Stream: Fetches it with a signed address
+        Stream-->>Worker: Piece of video
+        Worker-->>Browser: Encrypted piece, without an address
+    end
+```
+
+It is not DRM. Screen recordings and software written to imitate the player are not stopped, and no web player can fully stop them. YouTube, Loom, Vimeo and plain mp4 or m3u8 links cannot be locked at all, because those services hand out the video themselves. A `PrestigePlayer` with its own `src` is not locked either; the lock works through the admin. [How it works](docs/cloudflare.md#copy-lock)
 
 ## Keyboard shortcuts
 
@@ -139,8 +222,78 @@ The last two use Playwright. Install it once with `npm install --no-save playwri
 
 Tested in Chromium with public sample videos and a simulated Cloudflare Stream connection. Not tested yet: a real Stream account with signed videos, and Safari on iPhone. Reports are welcome.
 
+## Questions
+
+<details>
+<summary>Do I need Cloudflare?</summary>
+
+No. The player works with only a video link. You need a Cloudflare account for the admin, stored analytics and the copy lock. Cloudflare Stream is a paid service; see [their prices](https://developers.cloudflare.com/stream/pricing/).
+</details>
+
+<details>
+<summary>Can nobody download my video anymore?</summary>
+
+It becomes much harder, not impossible. There is no link to copy, but a screen recording always works. [What it does not stop](docs/cloudflare.md#what-it-does-not-stop)
+</details>
+
+<details>
+<summary>Can I lock a YouTube or Loom video?</summary>
+
+No. Those services send the video to the viewer themselves. Upload it to Cloudflare Stream to lock it.
+</details>
+
+<details>
+<summary>Does it work with Vue, Svelte or a plain website?</summary>
+
+Yes, with the [version without React](#use-without-react). It is a `<prestige-player>` element that works on any page.
+</details>
+
+<details>
+<summary>Which data does it collect?</summary>
+
+The player itself sends nothing by default. YouTube, Loom and Vimeo do their own tracking; with `consent={false}` they only load after the viewer agrees. If you connect analytics, the Worker stores how far each session watched. Names or email addresses are only kept if you turn that on, and "Forget this viewer" removes them. [Viewers](docs/cloudflare.md#viewers)
+</details>
+
+<details>
+<summary>May I use it in a paid product?</summary>
+
+Yes. The MIT license allows that, as long as you keep the license text.
+</details>
+
+## Plans
+
+Not promises, but the list to choose from. Want one of these? [Open a request](https://github.com/Jasonmohab-ali/prestige-player/issues/new/choose).
+
+- [ ] Test with a real Cloudflare Stream account and signed videos
+- [ ] Test Safari on iPhone and iPad
+- [ ] Publish on npm
+- [ ] An admin screen for popups
+- [ ] Several admin users with their own permissions
+- [ ] More languages for the buttons
+- [ ] A public demo page
+
+What changed per version is in the [changelog](CHANGELOG.md).
+
+## Made by
+
+Jason Mohab-Ali. I build with AI and show how on my channels.
+
+<a href="https://jasonmohabali.nl"><img src="docs/images/buttons/website.gif" height="44" alt="Website of Jason Mohab-Ali"></a>
+<a href="https://www.youtube.com/@jasonmohabali"><img src="docs/images/buttons/youtube.gif" height="44" alt="YouTube"></a>
+<a href="https://www.instagram.com/jasonmohabali/"><img src="docs/images/buttons/instagram.gif" height="44" alt="Instagram"></a>
+<a href="https://www.linkedin.com/in/jasonmohab-ali/"><img src="docs/images/buttons/linkedin.gif" height="44" alt="LinkedIn"></a>
+<a href="https://www.tiktok.com/@jason.mohabali"><img src="docs/images/buttons/tiktok.gif" height="44" alt="TikTok"></a>
+<a href="https://www.threads.com/@jasonmohabali"><img src="docs/images/buttons/threads.gif" height="44" alt="Threads"></a>
+<a href="https://aibuildprint.nl"><img src="docs/images/buttons/ai-buildprint.gif" height="44" alt="AI Buildprint"></a>
+
+Is this useful to you? A star helps others find it.
+
+<a href="https://github.com/Jasonmohab-ali/prestige-player"><img src="docs/images/buttons/star.gif" height="44" alt="Star this project on GitHub"></a>
+
 ## License
 
 [MIT](LICENSE). The built files contain hls.js, Preact and the Instrument Sans font; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The pictures on this page show [Big Buck Bunny](https://peach.blender.org), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The names and numbers in them are made up.
 
 Prestige Player is an independent project. It contains no code from Presto Player and is not affiliated with it. [Feature comparison](docs/features.md)

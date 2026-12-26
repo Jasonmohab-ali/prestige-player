@@ -1,0 +1,203 @@
+# Options
+
+Everything you can set on a player. The types with short explanations are in [src/core/types.ts](../src/core/types.ts); your editor shows them while you type.
+
+- [The video](#the-video)
+- [The component](#the-component)
+- [Presets](#presets)
+- [Options](#options-1)
+- [Controlling the player from code](#controlling-the-player-from-code)
+- [Events](#events)
+
+## The video
+
+Props of `PrestigePlayer`, items of `Playlist` and entries of `media` in `PrestigeProvider`.
+
+| Prop | Type | Explanation |
+| --- | --- | --- |
+| `src` | link or `VideoSource` | YouTube, Loom, Vimeo, Cloudflare Stream, m3u8, mp4 or mp3. A bare Cloudflare video id works too |
+| `title`, `description` | text | Shown in lists and used for Google |
+| `poster` | link | Image before the video starts. YouTube, Cloudflare, Vimeo and Loom fill it in by themselves |
+| `chapters` | `{ time, title }[]` | `time` is seconds or text such as `'1:20'` |
+| `captions` | `{ src, label, lang }[]` | VTT or SRT |
+| `overlays` | `TimedOverlay[]` | Text, link or image with `from`, `to` and `position` |
+| `aspectRatio` | text | For example `'16:9'`, `'9:16'` or `'1:1'` |
+| `preset` | name or options | See [Presets](#presets) |
+| `options` | options | Changes parts of the preset for this video only |
+| `autoplay` | yes or no | Browsers only allow this without sound |
+| `mutedPreview` | yes or no | Plays without sound until the viewer clicks |
+| `previewSeconds` | number | Repeats only the first seconds as a preview |
+| `previewImage`, `previewCaptions` | link, yes or no | Shown over the preview |
+| `audio` | yes or no | Compact audio player, for links that do not end in .mp3 or similar |
+| `language` | `'en'` or `'nl'` | Language of the buttons |
+
+## The component
+
+| Prop | Explanation |
+| --- | --- |
+| `mediaId` | Takes the video from `media` in `PrestigeProvider` |
+| `videoId` | Name in analytics, saved position and `findPlayer` |
+| `performance` | `playback` loads right away, `page` on interaction, `extreme` does not load the poster in advance either |
+| `viewer` | `{ id, email, name }`, for the watermark and analytics |
+| `consent` | `false` loads nothing from the video service until the viewer agrees; `onConsent` tells you when |
+| `analytics` | List of adapters: `reportTo(url)`, `googleAnalytics()` or your own |
+| `onEvent`, `onEmail`, `onController` | See [Events](#events) and [Controlling the player](#controlling-the-player-from-code) |
+| `getToken` | Fetches an access token for a private Cloudflare video without the Worker |
+
+## Presets
+
+| Name | For |
+| --- | --- |
+| `default` | All buttons |
+| `course` | Control bar below the picture, remembers the position, search in captions |
+| `simple` | Without skip, speed, quality, picture in picture and chapters |
+| `minimal` | Only the large start button |
+| `youtube` | Crops the YouTube title bar out of view. Read YouTube's terms first |
+
+Add your own with `presets` in `PrestigeProvider`. Settings stack in this order, and the last one wins: `defaults`, preset, `options`.
+
+## Options
+
+### General
+
+| Option | Default | Choices |
+| --- | --- | --- |
+| `skin` | `modern` | `modern`, `business`, `stacked`, `basic`, `pill` |
+| `controls` | all `true` | `largePlay`, `play`, `rewind`, `forward`, `progress`, `time`, `volume`, `speed`, `quality`, `chapters`, `captions`, `pip`, `fullscreen` |
+
+### `behavior`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `autoHide` | `true` | Hides the buttons while watching |
+| `timeDisplay` | `remaining` | Or `elapsed` |
+| `savePosition` | `false` | Continues where the viewer stopped, on the same device |
+| `captionsOnByDefault` | `false` | |
+| `focusMode` | `false` | Only plays while the tab and the player are visible |
+| `stickyOnScroll` | `false` | Moves to the corner when the viewer scrolls past |
+| `onEnd` | `stop` | Or `restart` (back to the start) or `loop` |
+| `hideYoutubeUi` | `false` | Experimental: crops the YouTube title bar and logo |
+
+### `style`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `brandColor`, `onBrandColor` | | The second is for text on the brand color; empty picks black or white |
+| `background` | | Behind the video |
+| `font` | `page` | `page`, `system`, `rounded`, `serif`, `mono` |
+| `radius` | `8` | Corners of the player in pixels |
+| `borderWidth`, `borderColor` | `0`, `#ffffff` | |
+| `shadow` | `none` | `none`, `soft`, `strong` |
+| `playShape` | `circle` | `circle`, `rounded`, `square`, `wide`, `plain` |
+| `playSize` | `100` | Percent of the normal size |
+| `playColor`, `playIconColor` | | Empty follows the brand color |
+| `playPulse` | `false` | |
+| `posterDim` | `0` | Darkens the poster, in percent |
+| `showTitle` | `false` | Title over the poster |
+| `controlsBackground`, `controlsColor` | | |
+| `controlsOpacity` | `85` | Percent |
+| `controlsRadius` | `6` | Pixels |
+| `controlSize` | `100` | Percent |
+| `progressColor`, `progressHeight` | none, `5` | Height in pixels |
+| `loader` | `ring` | `ring`, `dots`, `bars`, `pulse`, `image`, `none` |
+| `loaderColor`, `loaderSize`, `loaderImage` | none, `100`, none | `loaderImage` goes with `loader: 'image'` |
+| `logo`, `logoLink` | | |
+| `hideLogo` | `false` | |
+| `logoPosition` | `top-right` | Also `top-left`, `bottom-left`, `bottom-right`, `center` |
+| `logoSize`, `logoOpacity` | `130`, `100` | Largest width in pixels, percent |
+| `captionStyle` | `default` | Or `full`, a bar across the whole width |
+| `captionBackground`, `captionColor`, `captionSize` | `#000000`, `#ffffff`, `100` | |
+
+### `emailCapture`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `at` | `0` | Moment in percent of the video |
+| `allowSkip` | `false` | |
+| `headline` | Enter your email address to watch | |
+| `bottomText` | | |
+| `buttonText` | Play | |
+| `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | |
+
+### `callToAction`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `at` | `100` | Moment in percent of the video |
+| `headline`, `bottomText` | Want to know more? | |
+| `link`, `openInNewTab` | none, `false` | |
+| `showButton`, `buttonText` | `true`, See the offer | |
+| `showRewatch` | `true` | Button to watch again |
+| `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, `6` | |
+| `backgroundOpacity` | `75` | Percent |
+
+### `actionBar`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `at` | `0` | Moment in percent of the video |
+| `text`, `background` | | |
+| `button` | `none` | `none`, `custom`, `youtube` |
+| `buttonText`, `buttonLink` | Read more | For `custom` |
+| `youtubeChannel` | | Channel id or `@name`, for `youtube` |
+| `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, `6` | |
+
+### `watermark`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `text` | `{email}` | May contain `{email}`, `{name}`, `{id}`, `{date}` and `{domain}` |
+| `image` | | |
+| `position` | `alternate` | Moves to another corner, or stays in one position |
+| `interval` | `10` | Seconds per corner |
+| `size`, `opacity` | `100`, `60` | Percent |
+| `color`, `background` | `#ffffff`, `#000000` | |
+
+This watermark is for show. Videos with the copy lock get their own, which cannot be turned off.
+
+### `search`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | Search in captions |
+| `placeholder` | Search captions | |
+| `minLength` | `2` | Letters before it starts to search |
+| `threshold` | `0.3` | `0` is literal, `1` matches everything |
+
+## Controlling the player from code
+
+```ts
+import { findPlayer } from 'prestige-player';
+
+const player = findPlayer('intro'); // the videoId or mediaId; empty takes the newest player on the page
+player?.play();
+player?.pause();
+player?.seek(30);
+player?.jump('1:20');
+```
+
+In React, `onController` gives you the same object.
+
+## Events
+
+`onEvent` receives `type`, `videoId`, `time`, `duration`, `percent`, `watchedPercent` and sometimes `detail`.
+
+| Type | When |
+| --- | --- |
+| `ready`, `play`, `pause`, `seek`, `ended`, `error` | Playback |
+| `milestone` | Every 10 percent |
+| `complete` | The video and every screen after it are finished. Skipping to the end counts too; check `watchedPercent` for what was really watched |
+| `email`, `email-skip` | Email form |
+| `cta-show`, `cta-click`, `action-click`, `overlay-click` | Offer, action bar and overlays |
+| `chapter` | The viewer picks a chapter; `detail` is its title |
+
+```tsx
+<PrestigePlayer
+  src="https://youtu.be/VIDEO_ID"
+  onEvent={(event) => { if (event.type === 'complete' && event.watchedPercent > 90) markLessonDone(event.videoId); }}
+/>
+```
