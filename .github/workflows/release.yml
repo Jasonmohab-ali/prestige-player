@@ -1,0 +1,40 @@
+name: Release
+
+# Makes a release as soon as main contains a version that has none yet.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v version="$VERSION" '/^## /{on = ($2 == version); next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no text for $VERSION"; exit 1; }
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm test
+          npm run build
+          zip -j "prestige-player-$VERSION.zip" dist/standalone/prestige-player.js dist/standalone/hls.js LICENSE THIRD_PARTY_NOTICES.md
+          gh release create "v$VERSION" "prestige-player-$VERSION.zip" --target "$GITHUB_SHA" --title "Prestige Player $VERSION" --notes-file notes.md

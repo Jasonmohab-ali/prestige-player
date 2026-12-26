@@ -1,0 +1,47 @@
+name: Something does not work
+description: Report a bug in the player, the admin or the Worker
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options: [Player in React, Player without React, Admin, Worker, Copy lock, Documentation]
+    validations:
+      required: true
+  - type: dropdown
+    id: service
+    attributes:
+      label: Where is the video?
+      options: [Cloudflare Stream, YouTube, Loom, Vimeo, HLS, mp4 or webm, Audio, Does not matter]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What do you do, and what happens?
+      description: Include the settings you use. Leave out passwords, keys and private links.
+      placeholder: |
+        1. I put a player on the page with ...
+        2. I click ...
+        3. I see ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari 26 on iPhone
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Prestige Player
+      placeholder: 0.1.0

@@ -40,4 +40,8 @@ If you change playback, also run `npm run test:browser`; for the Worker or the a
 - Only use code you wrote yourself or that has a compatible license. Do not copy from other video players.
 - Do not claim more for the copy lock than it does.
 
+## New version
+
+Raise `version` in `package.json` and describe the changes under the same number in `CHANGELOG.md`. Once that is on `main`, GitHub makes the release with the files for websites without React.
+
 By contributing you agree that your work is published under the [MIT License](LICENSE).
