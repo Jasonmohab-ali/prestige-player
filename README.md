@@ -1,8 +1,8 @@
 <div align="center">
 
-# Prestige Player
+# Prestige Player: open-source React video player
 
-**An open-source video player for React and plain JavaScript, with its own admin and a copy lock.**
+**One video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4, with its own admin, analytics and copy lock.<br>Works in React and in plain JavaScript.**
 
 [![CI](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml/badge.svg)](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Jasonmohab-ali/prestige-player?color=b3203f)](https://github.com/Jasonmohab-ali/prestige-player/releases)
@@ -13,11 +13,11 @@
 
 <img src="docs/images/demo.gif" width="720" alt="The player starts a video, finds the word butterfly in the captions despite a typo, opens the chapters, changes style three times and asks for an email address">
 
-[Quick start](#quick-start) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
+[Quick start](#quick-start) &nbsp; [Examples](docs/examples.md) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin-with-video-analytics) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
 
 </div>
 
-One player with the same buttons and features for Cloudflare Stream, YouTube, Loom, Vimeo, HLS, mp4 and audio. The optional admin runs on your own Cloudflare account: add videos, design the player, build playlists and see who watches what.
+Prestige Player is a React video player component, also available as a `<prestige-player>` element for any website. It gives every video the same buttons and features, wherever the video is hosted, and it plays audio too. The optional admin runs on your own Cloudflare account: add videos, design the player, build playlists and see who watches what.
 
 ## What it does
 
@@ -35,7 +35,7 @@ One player with the same buttons and features for Cloudflare Stream, YouTube, Lo
 
 <img src="docs/images/skins.webp" alt="The five control layouts modern, pill, stacked, business and basic, and a start screen with a wide orange start button">
 
-### Works with
+### Works with Cloudflare Stream, YouTube, Loom, Vimeo and HLS
 
 | Service | Paste this as `src` | Speed | Quality | Own captions | Copy lock |
 | --- | --- | :---: | :---: | :---: | :---: |
@@ -47,7 +47,7 @@ One player with the same buttons and features for Cloudflare Stream, YouTube, Lo
 | mp4, webm | `https://example.com/video.mp4` | Yes | No | Yes | No |
 | Audio | `https://example.com/lesson.mp3` | Yes | No | Yes | mp3 in the admin |
 
-[Limits of each service](docs/features.md#limits-of-the-video-services)
+[An example for each service](docs/examples.md) &nbsp; [Limits of each service](docs/features.md#limits-of-the-video-services)
 
 ## Quick start
 
@@ -55,7 +55,7 @@ One player with the same buttons and features for Cloudflare Stream, YouTube, Lo
 npm install github:Jasonmohab-ali/prestige-player
 ```
 
-### Use in React
+### Use the player in React
 
 ```tsx
 import { PrestigePlayer } from 'prestige-player';
@@ -121,7 +121,7 @@ Pass values that live outside the component, so the players do not redraw needle
 
 Buttons are in English. Use `language="nl"` for Dutch, or give `PrestigeProvider` your own `labels`; copy `english` from this package as a start.
 
-## Use without React
+## Use the player without React
 
 Download the zip from the [latest release](https://github.com/Jasonmohab-ali/prestige-player/releases/latest), or run `npm run build` and take `dist/standalone/`. Put `prestige-player.js` and `hls.js` on your server.
 
@@ -134,7 +134,7 @@ Download the zip from the [latest release](https://github.com/Jasonmohab-ali/pre
 
 More settings go in the `config` attribute as JSON, or through `import { mount } from '/prestige-player.js'`.
 
-## Admin
+## Admin with video analytics
 
 <img src="docs/images/admin-videos.webp" alt="List of videos in the admin, each with a chart of where viewers drop off and the status of the copy lock">
 
@@ -237,6 +237,12 @@ It becomes much harder, not impossible. There is no link to copy, but a screen r
 </details>
 
 <details>
+<summary>Is this an alternative to Presto Player without WordPress?</summary>
+
+It covers much of the same ground for websites that do not run on WordPress: chapters, captions, email forms, playlists and analytics, in React or plain JavaScript. It is built from scratch and is not affiliated with Presto Player. [Feature comparison](docs/features.md)
+</details>
+
+<details>
 <summary>Can I lock a YouTube or Loom video?</summary>
 
 No. Those services send the video to the viewer themselves. Upload it to Cloudflare Stream to lock it.
@@ -245,7 +251,7 @@ No. Those services send the video to the viewer themselves. Upload it to Cloudfl
 <details>
 <summary>Does it work with Vue, Svelte or a plain website?</summary>
 
-Yes, with the [version without React](#use-without-react). It is a `<prestige-player>` element that works on any page.
+Yes, with the [version without React](#use-the-player-without-react). It is a `<prestige-player>` element that works on any page.
 </details>
 
 <details>
@@ -276,7 +282,7 @@ What changed per version is in the [changelog](CHANGELOG.md).
 
 ## Made by
 
-Jason Mohab-Ali. I build with AI and show how on my channels.
+[Jason Mohab-Ali](https://jasonmohabali.nl). I build with AI and show how on my channels. More of my work is on [jasonmohabali.nl](https://jasonmohabali.nl), and free step-by-step guides in Dutch are on [AI Buildprint](https://aibuildprint.nl/gratis).
 
 <a href="https://jasonmohabali.nl"><img src="docs/images/buttons/website.gif" height="44" alt="Website of Jason Mohab-Ali"></a>
 <a href="https://www.youtube.com/@jasonmohabali"><img src="docs/images/buttons/youtube.gif" height="44" alt="YouTube"></a>
