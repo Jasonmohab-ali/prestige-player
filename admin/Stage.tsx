@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Loader, mergePresets, PrestigePlayer, styleVariables, type MediaItem, type PlayerController, type PresetInput } from '../src';
-import { forgetEmailGiven } from '../src/core/storage';
+import { forgetEmailGiven, saveRegistration } from '../src/core/storage';
 
 export const SAMPLE: MediaItem = {
   src: 'https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8',
   chapters: [{ time: 0, title: 'Start' }, { time: 10, title: 'Middle' }, { time: 22, title: 'End' }],
 };
+
+const PREVIEW_ID = 'sample';
+const forgetForms = () => { forgetEmailGiven(); saveRegistration(PREVIEW_ID, null); };
 
 const DEMO_VIEWER = { email: 'viewer@example.com', name: 'Sample viewer', id: '1024' };
 
@@ -34,10 +37,10 @@ interface StageProps {
 /** Live preview next to the settings. What happens here does not count in the analytics. */
 export function Stage({ media, title, style, onController, demoViewer }: StageProps) {
   const [view, setView] = useState<'player' | 'loading'>('player');
-  const [run, setRun] = useState(() => { forgetEmailGiven(); return 0; });
+  const [run, setRun] = useState(() => { forgetForms(); return 0; });
   const [controller, setController] = useState<PlayerController | null>(null);
   const [receive] = useState(() => (next: PlayerController | null) => { setController(next); onController?.(next); });
-  const restart = () => { forgetEmailGiven(); setView('player'); setRun(run + 1); };
+  const restart = () => { forgetForms(); setView('player'); setRun(run + 1); };
   const act = (action: (target: PlayerController) => void) => {
     setView('player');
     if (view === 'player' && controller) action(controller);
@@ -50,7 +53,7 @@ export function Stage({ media, title, style, onController, demoViewer }: StagePr
         {view === 'loading'
           ? <div className="pp" style={styleVariables(look)}><div className="pp-stage"><Loader style={look} label="Preview of the loading indicator" /></div></div>
           : (
-            <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}`} {...media} autoplay={false} title={title} videoId="sample" {...(style !== undefined && { preset: style })} onController={receive}
+            <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}|${media.options?.webinar?.enabled ?? false}`} {...media} autoplay={false} title={title} videoId={PREVIEW_ID} {...(style !== undefined && { preset: style })} onController={receive}
               onEmail={() => undefined} {...(demoViewer && { viewer: DEMO_VIEWER })} />
           )}
       </div>

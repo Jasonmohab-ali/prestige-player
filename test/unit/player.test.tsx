@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { providers } from '../../src/core/providers';
@@ -106,6 +106,52 @@ describe('uiterlijk', () => {
     expect(provider.seek).not.toHaveBeenCalled();
     send({ currentTime: 5.1 });
     expect(provider.seek).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('webinar', () => {
+  const register = () => {
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Guest' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'guest@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  };
+
+  it('asks for a registration before anything plays, and only once', async () => {
+    const onEmail = vi.fn();
+    const { unmount } = render(<StrictMode><PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" onEmail={onEmail} /></StrictMode>);
+    expect(screen.queryByRole('button', { name: /Play video/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(screen.getByRole('alert').textContent).toBe('Enter your name.');
+    register();
+    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    unmount();
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" onEmail={onEmail} />);
+    expect(screen.getByRole('button', { name: 'Play video: Webinar' })).toBeTruthy();
+  });
+
+  it('counts down to the start and then plays', async () => {
+    const startsAt = new Date(Date.now() + 1500).toISOString();
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" options={{ webinar: { startsAt } }} onEmail={() => undefined} />);
+    register();
+    await screen.findByRole('timer');
+    expect(providers.file).not.toHaveBeenCalled();
+    await waitFor(() => expect(providers.file).toHaveBeenCalled(), { timeout: 4000 });
+    expect(screen.queryByRole('timer')).toBeNull();
+  });
+
+  it('shows the offer from its moment on and keeps it', async () => {
+    const types: string[] = [];
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" options={{ stickyOffer: { enabled: true, at: '0:30', headline: 'Join us', link: '/offer' } }} onEvent={(event) => types.push(event.type)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Webinar' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100, playing: true, currentTime: 29 }));
+    expect(screen.queryByText('Join us')).toBeNull();
+    act(() => send({ currentTime: 30 }));
+    expect(screen.getByRole('link', { name: 'See the offer' }).getAttribute('href')).toBe('/offer');
+    act(() => send({ currentTime: 5 }));
+    expect(screen.getByText('Join us')).toBeTruthy();
+    expect(types.filter((type) => type === 'offer-show')).toHaveLength(1);
   });
 });
 

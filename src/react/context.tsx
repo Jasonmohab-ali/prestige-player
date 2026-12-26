@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNod
 import type { PlayerController, PlayerState } from '../core/controller';
 import type { AnalyticsAdapter, Language, MediaItem, PresetConfig, PresetInput, Viewer } from '../core/types';
 import { labelsFor, type Labels } from './labels';
+import type { OnEmail } from './Overlays';
 
 export interface PrestigeSettings {
   /** Media library: videos by id. Change a video here and it changes everywhere. */
@@ -14,7 +15,7 @@ export interface PrestigeSettings {
   labels?: Labels;
   viewer?: Viewer;
   analytics: AnalyticsAdapter[];
-  onEmail?: (email: string, videoId: string) => Promise<void> | void;
+  onEmail?: OnEmail;
 }
 
 const EMPTY: PrestigeSettings = { media: {}, presets: {}, defaults: {}, analytics: [] };

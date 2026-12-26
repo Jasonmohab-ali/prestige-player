@@ -13,7 +13,7 @@ const load = async (signal: AbortSignal) => {
 export function Viewers() {
   const { data, error, reload } = useLoad(load);
   const [query, setQuery] = useState('');
-  const shown = data?.viewers.filter((item) => item.viewer.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
+  const shown = data?.viewers.filter((item) => `${item.viewer} ${item.name ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
   return (
     <main className="page">
       <header className="page-head">
@@ -21,15 +21,15 @@ export function Viewers() {
         {data && data.viewers.length > 6 && <label className="search"><Icon name="search" /><input type="search" aria-label="Search viewers" placeholder="Search viewers" value={query} onChange={(event) => setQuery(event.currentTarget.value)} /></label>}
         {data?.viewers.some((item) => item.email) && <a className="primary" href="/api/emails.csv" download>Download email addresses</a>}
       </header>
-      {data && !data.isTracking && <Notice tone="info">You only see who filled in the email form. To also keep what each person watches, turn that on under <a href="#/settings">Settings</a>.</Notice>}
+      {data && !data.isTracking && <Notice tone="info">You only see who filled in the email form or registered. To also keep what each person watches, turn that on under <a href="#/settings">Settings</a>.</Notice>}
       {!data ? <Pending error={error} onRetry={reload} /> : data.viewers.length === 0
-        ? <div className="empty"><h2>No viewers known by name yet</h2><p>Turn on the email form for a video. Anyone who fills it in will show up here.</p></div>
+        ? <div className="empty"><h2>No viewers known by name yet</h2><p>Turn on the email form or registration for a video. Anyone who fills it in will show up here.</p></div>
         : shown.length === 0 ? <p>No viewer with this name.</p> : (
           <table>
             <thead><tr><th scope="col">Viewer</th><th scope="col">Videos</th><th scope="col">Watch time</th><th scope="col">Last seen</th></tr></thead>
             <tbody>
               {shown.map((item) => (
-                <tr key={item.viewer}><th scope="row"><a href={`#/viewers/${encodeURIComponent(item.viewer)}`}>{item.viewer}</a></th><td>{item.videos}</td><td>{formatTime(item.seconds)}</td><td>{when(item.lastSeen)}</td></tr>
+                <tr key={item.viewer}><th scope="row"><a href={`#/viewers/${encodeURIComponent(item.viewer)}`}>{item.viewer}</a>{item.name && <small>{item.name}</small>}</th><td>{item.videos}</td><td>{formatTime(item.seconds)}</td><td>{when(item.lastSeen)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -90,7 +90,7 @@ export function ViewerPage({ viewer }: { viewer: string }) {
           )}
           {data.emails.length > 0 && (
             <section aria-labelledby="forms">
-              <h2 id="forms">Filled in the email form</h2>
+              <h2 id="forms">Left an email address</h2>
               <ul>{data.emails.map((item) => <li key={item.videoId}>{data.titles.get(item.videoId) ?? item.videoId}, {when(item.createdAt)}</li>)}</ul>
             </section>
           )}

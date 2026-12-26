@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { parseTime, type Chapter, type PlayerController, type PresetConfig, type TimedOverlay } from '../src';
 
-type Group = 'Chapters' | 'Overlays' | 'Email form' | 'Offer' | 'Bar below';
+type Group = 'Chapters' | 'Overlays' | 'Email form' | 'Offer' | 'Bar below' | 'Webinar';
 
 /** Something that happens at a certain point in the video, in percent of its length. */
 interface Moment {
@@ -17,7 +17,7 @@ interface TimelineProps {
   controller: PlayerController | null;
   chapters: Chapter[];
   overlays: TimedOverlay[];
-  config: Pick<PresetConfig, 'emailCapture' | 'callToAction' | 'actionBar'>;
+  config: Pick<PresetConfig, 'emailCapture' | 'callToAction' | 'actionBar' | 'stickyOffer'>;
   onOpen: (group: Group, percent: number) => void;
 }
 
@@ -68,13 +68,15 @@ export function Timeline({ controller, chapters, overlays, config, onOpen }: Tim
   const subscribe = controller?.subscribe ?? nothing;
   const duration = useSyncExternalStore(subscribe, () => controller?.getState().duration ?? 0);
   const time = useSyncExternalStore(subscribe, () => controller?.getState().currentTime ?? 0);
-  const { emailCapture, callToAction, actionBar } = config;
+  const { emailCapture, callToAction, actionBar, stickyOffer } = config;
+  const offerAt = parseTime(stickyOffer.at) ?? 0;
   const parts = duration > 0 ? chapterMoments(chapters, duration) : [];
   const moments: Moment[] = [
     ...(duration > 0 ? overlayMoments(overlays, duration) : []),
     ...(emailCapture.enabled ? [{ id: 'email', label: 'Email form', group: 'Email form', from: emailCapture.at } as const] : []),
     ...(callToAction.enabled ? [{ id: 'aanbod', label: 'Offer', group: 'Offer', from: callToAction.at } as const] : []),
     ...(actionBar.enabled ? [{ id: 'balk', label: 'Bar below', group: 'Bar below', from: actionBar.at, to: 100 } as const] : []),
+    ...(stickyOffer.enabled && offerAt < duration ? [{ id: 'webinar', label: 'Offer that stays', group: 'Webinar', from: (offerAt / duration) * 100, to: 100 } as const] : []),
   ];
   const waiting = duration <= 0 && chapters.length + overlays.length > 0;
   const empty = !waiting && parts.length + moments.length === 0;

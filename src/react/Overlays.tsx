@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { rememberEmailGiven } from '../core/storage';
 import { parseTime, percentOf } from '../core/time';
 import { fillTemplate } from '../core/watermark';
-import type { TimedOverlay, Viewer } from '../core/types';
+import type { Registration, TimedOverlay, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { ReplayIcon } from './icons';
 
@@ -15,7 +15,7 @@ export function safeHref(link: string | undefined): string | undefined {
   return link && /^(https?:|mailto:|tel:|\/|#|\.)/i.test(link.trim()) ? link.trim() : undefined;
 }
 
-const buttonStyle = (color?: string, text?: string, radius?: number): CSSProperties => ({
+export const buttonStyle = (color?: string, text?: string, radius?: number): CSSProperties => ({
   ...(color && { background: color }), ...(text && { color: text }), ...(radius !== undefined && { borderRadius: radius }),
 });
 
@@ -30,53 +30,89 @@ export function Captions() {
   );
 }
 
-export function EmailCapture({ onEmail }: { onEmail: ((email: string, videoId: string) => Promise<void> | void) | undefined }) {
-  const { controller, config, labels } = usePlayer();
-  const settings = config.emailCapture;
-  const [status, setStatus] = useState<'idle' | 'sending'>('idle');
-  const [error, setError] = useState<string | null>(null);
+export type OnEmail = (email: string, videoId: string, details?: { name?: string }) => Promise<void> | void;
+
+interface ContactFormProps {
+  settings: { headline: string; bottomText: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
+  text?: string;
+  askName?: boolean;
+  /** Only for a form that follows a click, otherwise the page would scroll to it. */
+  takesFocus?: boolean;
+  onEmail: OnEmail | undefined;
+  onDone: (registration: Registration) => void;
+  children?: ReactNode;
+}
+
+/** Asks for an email address, and a name if you want that too. Continues only after the address has been stored. */
+export function ContactForm({ settings, text, askName, takesFocus, onEmail, onDone, children }: ContactFormProps) {
+  const { controller, labels } = usePlayer();
+  const [isSending, setSending] = useState(false);
+  const [error, setError] = useState<{ field: 'name' | 'email' | null; text: string } | null>(null);
   const id = useId();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
-    if (!EMAIL_PATTERN.test(email)) {
-      setError(labels.invalidEmail);
-      return;
-    }
-    setStatus('sending');
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get('email') ?? '').trim();
+    const name = String(data.get('name') ?? '').trim();
+    if (askName && !name) return setError({ field: 'name', text: labels.invalidName });
+    if (!EMAIL_PATTERN.test(email)) return setError({ field: 'email', text: labels.invalidEmail });
+    setSending(true);
     setError(null);
     try {
       if (!onEmail) throw new Error('Set onEmail to receive email addresses.');
-      await onEmail(email, controller.videoId);
-      rememberEmailGiven();
+      await (name ? onEmail(email, controller.videoId, { name }) : onEmail(email, controller.videoId));
       controller.identify(email);
-      controller.emit('email', email);
-      controller.resolveInterrupt(EMAIL_INTERRUPT);
+      onDone({ email, ...(name && { name }) });
     } catch (cause) {
       console.error('Prestige Player:', cause);
-      setError(labels.emailFailed);
-      setStatus('idle');
+      setError({ field: null, text: labels.emailFailed });
+      setSending(false);
     }
   };
+  const field = (name: 'name' | 'email') => ({
+    id: `${id}-${name}`, name, placeholder: labels[name], 'aria-invalid': error?.field === name,
+    'aria-describedby': error?.field === name ? `${id}-error` : undefined, style: { borderRadius: settings.radius },
+  });
 
   return (
     <form className="pp-modal" noValidate aria-labelledby={`${id}-title`} onSubmit={(event) => void submit(event)}>
       <p className="pp-headline" id={`${id}-title`}>{settings.headline}</p>
-      <div className="pp-field">
+      {text && <p className="pp-small">{text}</p>}
+      <div className="pp-field" data-stacked={askName || undefined}>
+        {askName && (
+          <>
+            <label className="pp-sr" htmlFor={`${id}-name`}>{labels.name}</label>
+            <input {...field('name')} type="text" autoComplete="name" maxLength={120} />
+          </>
+        )}
         <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
-        <input id={`${id}-email`} name="email" type="email" autoComplete="email" placeholder={labels.email} autoFocus
-          aria-invalid={error !== null} aria-describedby={error ? `${id}-error` : undefined} style={{ borderRadius: settings.radius }} />
-        <button type="submit" className="pp-cta" disabled={status === 'sending'} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
-          {status === 'sending' ? labels.sending : settings.buttonText}
+        <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
+        <button type="submit" className="pp-cta" disabled={isSending} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
+          {isSending ? labels.sending : settings.buttonText}
         </button>
       </div>
-      {error && <p className="pp-error" id={`${id}-error`} role="alert">{error}</p>}
+      {error && <p className="pp-error" id={`${id}-error`} role="alert">{error.text}</p>}
       {settings.bottomText && <p className="pp-small">{settings.bottomText}</p>}
+      {children}
+    </form>
+  );
+}
+
+export function EmailCapture({ onEmail }: { onEmail: OnEmail | undefined }) {
+  const { controller, config, labels } = usePlayer();
+  const settings = config.emailCapture;
+  return (
+    <ContactForm settings={settings} takesFocus onEmail={onEmail}
+      onDone={({ email }) => {
+        rememberEmailGiven();
+        controller.emit('email', email);
+        controller.resolveInterrupt(EMAIL_INTERRUPT);
+      }}>
       {settings.allowSkip && (
         <button type="button" className="pp-link" onClick={() => { controller.emit('email-skip'); controller.resolveInterrupt(EMAIL_INTERRUPT); }}>{labels.skip}</button>
       )}
-    </form>
+    </ContactForm>
   );
 }
 

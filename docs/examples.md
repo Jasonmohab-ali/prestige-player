@@ -15,6 +15,7 @@ import 'prestige-player/styles.css';
 - [Audio player in React](#audio-player-in-react)
 - [Video player with a playlist](#video-player-with-a-playlist)
 - [Video player for an online course](#video-player-for-an-online-course)
+- [Webinar with registration](#webinar-with-registration)
 - [JavaScript video player without React](#javascript-video-player-without-react)
 
 ## Cloudflare Stream player in React
@@ -119,6 +120,36 @@ The `course` preset puts the buttons below the picture, remembers where the stud
   viewer={{ email: user.email }}
 />
 ```
+
+## Webinar with registration
+
+People register, wait for the start if you set one, cannot skip ahead, and see your offer at the moment you choose.
+
+```tsx
+<PrestigePlayer
+  src="https://youtu.be/VIDEO_ID"
+  title="Build your first AI agent"
+  preset="webinar"
+  options={{
+    webinar: {
+      headline: 'Register for the free training',
+      bottomText: 'We use your address to send information about this training.',
+      startsAt: '2027-03-01T19:30:00+01:00', // leave out to start right after registering
+    },
+    stickyOffer: { enabled: true, at: '42:10', headline: 'Join the course', buttonText: 'See the course', link: '/course' },
+  }}
+  onEmail={async (email, videoId, details) => { await save(email, videoId, details?.name); }}
+/>
+```
+
+With the admin you set this per video under Webinar, and registrations arrive under Viewers. The [webhook](cloudflare.md#webhook) passes them on to your email program, which can send the confirmation and the reminder; the player itself sends no email.
+
+Good to know:
+
+- It is a recording. Tell your viewers so, and do not present it as live.
+- The registration and the skipping block run in the browser. They stop viewers, not someone with technical knowledge. For a video with the [copy lock](cloudflare.md#copy-lock) the server also keeps it closed until the start.
+- Many browsers block sound without a click. Someone who reloads during the countdown may have to press the start button once.
+- On iPhone, the player's own fullscreen shows no offer. It is visible again after leaving fullscreen.
 
 ## JavaScript video player without React
 

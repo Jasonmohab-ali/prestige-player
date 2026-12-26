@@ -70,6 +70,8 @@ export interface BehaviorConfig {
   focusMode: boolean;
   stickyOnScroll: boolean;
   onEnd: 'stop' | 'restart' | 'loop';
+  /** Viewers can go back, but not further than they have watched. Also limits the speed to normal. */
+  noSkipAhead: boolean;
   /** Experimental: crops the YouTube title bar and logo out of view. */
   hideYoutubeUi: boolean;
 }
@@ -168,6 +170,39 @@ export interface ActionBarConfig {
   buttonRadius: number;
 }
 
+/** Registration before the video, optionally with a fixed start. */
+export interface WebinarConfig {
+  enabled: boolean;
+  headline: string;
+  text: string;
+  askName: boolean;
+  buttonText: string;
+  /** Below the button, for example what you use the address for. */
+  bottomText: string;
+  /** Date and time with time zone, such as 2027-03-01T19:30:00+01:00. Until then viewers see a countdown. */
+  startsAt?: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  radius: number;
+}
+
+/** Offer that appears at a moment and then stays, while the video plays on. */
+export interface StickyOfferConfig {
+  enabled: boolean;
+  /** Seconds or text such as "42:10". */
+  at: number | string;
+  headline: string;
+  text: string;
+  link?: string;
+  openInNewTab: boolean;
+  buttonText: string;
+  background?: string;
+  color?: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  buttonRadius: number;
+}
+
 export interface WatermarkConfig {
   enabled: boolean;
   /** May contain {email}, {name}, {id}, {date} and {domain}. */
@@ -201,6 +236,8 @@ export interface PresetConfig {
   emailCapture: EmailCaptureConfig;
   callToAction: CallToActionConfig;
   actionBar: ActionBarConfig;
+  webinar: WebinarConfig;
+  stickyOffer: StickyOfferConfig;
   watermark: WatermarkConfig;
   search: SearchConfig;
 }
@@ -244,6 +281,12 @@ export interface Viewer {
   name?: string;
 }
 
+/** What a viewer filled in to watch a webinar. */
+export interface Registration {
+  email: string;
+  name?: string;
+}
+
 export interface Quality {
   id: number;
   label: string;
@@ -284,7 +327,7 @@ export interface MediaState {
 
 export type PlayerEventType =
   | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'ended' | 'complete' | 'error'
-  | 'email' | 'email-skip' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
+  | 'email' | 'email-skip' | 'register' | 'offer-show' | 'offer-click' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
 
 export interface PlayerEvent {
   type: PlayerEventType;

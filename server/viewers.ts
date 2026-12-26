@@ -1,7 +1,8 @@
 import { HttpError, json, readJson } from './http';
-import { readSettings } from './library';
+import { findMedia, readSettings } from './library';
 import type { Context, Env } from './types';
 import { notify, type HookEvent } from './webhook';
+import { readWebinar } from './webinar';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const ID = /^[\w:./?=&%-]{1,300}$/;
@@ -50,8 +51,17 @@ export async function saveEmail(request: Request, env: Env, context: Context): P
   const body = await readJson(request);
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!EMAIL.test(email) || typeof body.videoId !== 'string' || !ID.test(body.videoId)) throw new HttpError(400, 'Invalid email address.');
-  await env.DB.prepare('INSERT INTO emails (video_id, email) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(body.videoId, email).run();
-  notify(env, context, [{ type: 'email', videoId: body.videoId, email }]);
+  const { videoId } = body;
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) || null : null;
+  await env.DB.prepare('INSERT INTO emails (video_id, email, name) VALUES (?1, ?2, ?3) ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name)')
+    .bind(videoId, email, name).run();
+  if (env.WEBHOOK_URL) {
+    const row = await findMedia(env, videoId);
+    const webinar = row && await readWebinar(env, row);
+    notify(env, context, [webinar
+      ? { type: 'registration', videoId, title: row.title, email, name, startsAt: webinar.startsAt || null }
+      : { type: 'email', videoId, email, name }]);
+  }
   return json({ ok: true });
 }
 
@@ -100,22 +110,22 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
 const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
-  const { results } = await env.DB.prepare('SELECT email, video_id, created_at FROM emails ORDER BY created_at DESC LIMIT 50000')
-    .all<{ email: string; video_id: string; created_at: string }>();
+  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at FROM emails ORDER BY created_at DESC LIMIT 50000')
+    .all<{ email: string; name: string | null; video_id: string; created_at: string }>();
   if (!asCsv) return json(results);
-  const rows = results.map((row) => [row.email, row.video_id, row.created_at].map(csvCell).join(','));
-  return new Response(['email,video,date', ...rows].join('\r\n'), {
+  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at].map(csvCell).join(','));
+  return new Response(['email,name,video,date', ...rows].join('\r\n'), {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="emails.csv"', 'Cache-Control': 'no-store' },
   });
 }
 
 /** Everyone who left an email address or was recognized while watching. */
 export async function listViewers(env: Env): Promise<Response> {
-  const { results } = await env.DB.prepare(`SELECT viewer, SUM(videos) AS videos, SUM(seconds) AS seconds, MAX(last) AS lastSeen, MAX(email) AS email FROM (
-      SELECT viewer, COUNT(DISTINCT video_id) AS videos, SUM(seconds_watched) AS seconds, MAX(created_at) AS last, 0 AS email FROM views WHERE viewer IS NOT NULL GROUP BY viewer
-      UNION ALL SELECT email, 0, 0, MAX(created_at), 1 FROM emails GROUP BY email
+  const { results } = await env.DB.prepare(`SELECT viewer, SUM(videos) AS videos, SUM(seconds) AS seconds, MAX(last) AS lastSeen, MAX(email) AS email, MAX(name) AS name FROM (
+      SELECT viewer, COUNT(DISTINCT video_id) AS videos, SUM(seconds_watched) AS seconds, MAX(created_at) AS last, 0 AS email, NULL AS name FROM views WHERE viewer IS NOT NULL GROUP BY viewer
+      UNION ALL SELECT email, 0, 0, MAX(created_at), 1, MAX(name) FROM emails GROUP BY email
     ) GROUP BY viewer ORDER BY lastSeen DESC LIMIT 5000`)
-    .all<{ viewer: string; videos: number; seconds: number; lastSeen: string; email: number }>();
+    .all<{ viewer: string; videos: number; seconds: number; lastSeen: string; email: number; name: string | null }>();
   return json(results.map((row) => ({ ...row, email: row.email === 1 })));
 }
 

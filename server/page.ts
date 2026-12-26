@@ -74,7 +74,7 @@ const post = async (path, body) => {
 mount('#player', {
   ...${scriptJson({ ...config, title, videoId: id })},
   analytics: [reportTo('/api/views')],
-  onEmail: (email, videoId) => post('/api/emails', { email, videoId }),
+  onEmail: (email, videoId, details) => post('/api/emails', { ...details, email, videoId }),
 });`,
   });
 }

@@ -25,7 +25,7 @@ For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the sla
 
 | Screen | Does |
 | --- | --- |
-| Videos | Add by link, from Cloudflare or by uploading (video up to 200 MB, mp3 up to 60 MB). Chapters, captions, overlays, email form, offer and the code to place it |
+| Videos | Add by link, from Cloudflare or by uploading (video up to 200 MB, mp3 up to 60 MB). Chapters, captions, overlays, webinar, email form, offer and the code to place it |
 | Playlists | Put videos in order, set the countdown and get the code to place it |
 | Styles | Shape, color, start button, loading indicator, control bar, buttons, logo and watermark, with a live preview |
 | Security | Which videos are locked, and looking up a viewer code from a leaked recording |
@@ -39,7 +39,7 @@ Uploaded images and captions can be 1 MB, are stored in D1 and can be opened by 
 
 ## Viewers
 
-By default the admin only knows who filled in the email form, not what they watched. Turn on "Keep what each viewer watches" under Settings to see, per person, which parts of which video they saw. A person is recognized when:
+By default the admin only knows who filled in the email form or registered for a webinar, not what they watched. Turn on "Keep what each viewer watches" under Settings to see, per person, which parts of which video they saw. A person is recognized when:
 
 1. your website confirms who is watching a members-only video (`authorize`, see below),
 2. they filled in the email form on that page, or
@@ -55,7 +55,8 @@ Set the address with `npx wrangler secret put WEBHOOK_URL`. The Worker then send
 
 | `type` | When | Fields |
 | --- | --- | --- |
-| `email` | Someone fills in the email form | `email`, `videoId` |
+| `email` | Someone fills in the email form | `email`, `name`, `videoId` |
+| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt` |
 | `start` | A view begins | `videoId`, `title`, `sessionId`, `viewer`, `percent` |
 | `progress` | 25, 50 and 75 percent really watched; skipping ahead does not count | same |
 | `complete` | 95 percent really watched | same, with `percent: 100` |

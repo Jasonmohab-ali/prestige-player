@@ -23,7 +23,9 @@ interface ProgressProps {
 }
 
 export function Progress({ chapters, thumbnail }: ProgressProps) {
-  const { controller, labels } = usePlayer();
+  const { controller, config, labels } = usePlayer();
+  const { noSkipAhead } = config.behavior;
+  const limit = usePlayerState((state) => (noSkipAhead ? state.reached : state.duration));
   const duration = usePlayerState((state) => state.duration);
   const currentTime = usePlayerState((state) => state.currentTime);
   const buffered = usePlayerState((state) => state.buffered);
@@ -40,7 +42,7 @@ export function Progress({ chapters, thumbnail }: ProgressProps) {
 
   const timeFrom = (event: PointerEvent) => {
     const box = bar.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * duration;
+    return Math.min(limit, Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * duration);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -60,7 +62,7 @@ export function Progress({ chapters, thumbnail }: ProgressProps) {
   const tipTime = drag ?? hover;
 
   return (
-    <div className="pp-progress" ref={bar} role="slider" tabIndex={0} aria-label={labels.seek} aria-valuemin={0}
+    <div className="pp-progress" data-limited={noSkipAhead || undefined} ref={bar} role="slider" tabIndex={0} aria-label={labels.seek} aria-valuemin={0}
       aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(shown)} aria-valuetext={`${formatTime(shown)} / ${formatTime(duration)}`}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {

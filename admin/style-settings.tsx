@@ -85,6 +85,7 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
     setting('behavior', 'savePosition', 'Resume where the viewer left off', { kind: 'toggle' }),
     setting('behavior', 'stickyOnScroll', 'Stay visible in the corner when scrolling', { kind: 'toggle' }),
     setting('behavior', 'focusMode', 'Pause when the player is out of view', { kind: 'toggle' }),
+    setting('behavior', 'noSkipAhead', 'No skipping ahead', { kind: 'toggle' }, { help: 'Viewers can go back, but not past the point they have watched.' }),
     setting('behavior', 'onEnd', 'At the end', { kind: 'choice', options: { stop: 'Stop', restart: 'Back to start', loop: 'Repeat' } }),
     setting('behavior', 'hideYoutubeUi', 'Crop the YouTube title and logo out of view', { kind: 'toggle' }, { help: "Read YouTube's terms first; they may object to this." }),
   ] },

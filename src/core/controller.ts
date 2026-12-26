@@ -2,7 +2,7 @@ import { providers } from './providers';
 import type { Provider } from './providers/types';
 import { cueAt, cleanCueText, parseCaptions } from './captions';
 import { sourceKey } from './source';
-import { loadPosition, loadPreferences, savePosition, savePreferences } from './storage';
+import { loadPosition, loadPreferences, loadReached, savePosition, savePreferences, saveReached } from './storage';
 import { parseTime, percentOf } from './time';
 import { WatchTracker } from './watch-tracker';
 import type {
@@ -21,6 +21,8 @@ export interface PlayerState extends MediaState {
   cueText: string;
   /** Screen over the video that has to be handled first, such as the email form. */
   interrupt: string | null;
+  /** Furthest moment watched, in seconds. With noSkipAhead viewers cannot get past it. */
+  reached: number;
   /** The browser blocked starting; the viewer has to click in the video itself. */
   needsDirectTap: boolean;
 }
@@ -31,6 +33,8 @@ export interface Interrupt {
   at: number;
   /** Comes back when the viewer watches the video again. */
   repeats: boolean;
+  /** Shows right away instead of after pressing play. */
+  immediate?: boolean;
 }
 
 export interface ControllerOptions {
@@ -48,6 +52,7 @@ export interface ControllerOptions {
   performance?: Performance;
   savePosition?: boolean;
   captionsOnByDefault?: boolean;
+  noSkipAhead?: boolean;
   hideYoutubeUi?: boolean;
   onEnd?: 'stop' | 'restart' | 'loop';
   /** Fetches an access token for private Cloudflare videos. */
@@ -61,12 +66,14 @@ export interface ControllerOptions {
 const INITIAL: PlayerState = {
   loading: false, started: false, previewing: false, ready: false, playing: false, buffering: false, ended: false,
   currentTime: 0, duration: 0, buffered: 0, volume: 1, muted: false, rate: 1, qualities: [], quality: -1,
-  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, needsDirectTap: false,
+  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, reached: 0, needsDirectTap: false,
   capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null,
 };
 const REPORT_INTERVAL = 15000;
 const START_TIMEOUT = 4000;
 const FINISHED_PERCENT = 97;
+/** Seconds a player may report ahead of the clock before it counts as skipping. */
+const SKIP_MARGIN = 2;
 
 const active: PlayerController[] = [];
 
@@ -94,6 +101,8 @@ export class PlayerController {
   private tracker = new WatchTracker();
   private milestone = 0;
   private lastSaved = 0;
+  /** Moment of the last position report during playback, to tell watching from skipping. */
+  private lastTick = 0;
   private handled = new Set<string>();
   private cues: Cue[] = [];
   private captionLoad: AbortController | null = null;
@@ -142,7 +151,8 @@ export class PlayerController {
       captions: this.externalCaptions(),
       volume: preferences.volume ?? 1,
       muted: preferences.muted ?? false,
-      rate: preferences.rate ?? 1,
+      rate: this.allowedRate(preferences.rate ?? 1),
+      reached: this.options.noSkipAhead ? loadReached(this.videoId) : 0,
     };
     this.notify();
     const { signal } = this.lifetime;
@@ -150,7 +160,10 @@ export class PlayerController {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.leave(); }, { signal });
     this.applyDefaultCaption();
 
-    if (this.options.mutedPreview) {
+    const first = (this.options.interrupts ?? []).find((item) => item.immediate);
+    if (first) {
+      this.set({ interrupt: first.id });
+    } else if (this.options.mutedPreview) {
       this.set({ previewing: true, muted: true });
       this.startPlayback();
     } else if (this.options.autoplay) {
@@ -182,6 +195,8 @@ export class PlayerController {
 
   /** Loads the source ahead of time, for example when the pointer moves over the player. */
   load(): Promise<void> {
+    // A pointer can already be over the player before it is attached; remembering that empty attempt would block the real one.
+    if (!this.container) return Promise.resolve();
     this.loadingPromise ??= this.createProvider();
     return this.loadingPromise;
   }
@@ -222,7 +237,9 @@ export class PlayerController {
     const parsed = parseTime(value);
     if (parsed === null) return;
     this.makeActive();
-    const time = this.state.duration > 0 ? Math.min(parsed, this.state.duration) : parsed;
+    const wanted = this.state.duration > 0 ? Math.min(parsed, this.state.duration) : parsed;
+    const time = this.options.noSkipAhead ? Math.min(wanted, this.state.reached) : wanted;
+    if (time < wanted && Math.abs(time - this.state.currentTime) < 1) return;
     this.tracker.break();
     this.set({ currentTime: time, ended: false });
     if (this.provider) this.provider.seek(time);
@@ -261,7 +278,8 @@ export class PlayerController {
     savePreferences({ muted });
   }
 
-  setRate(rate: number): void {
+  setRate(wanted: number): void {
+    const rate = this.allowedRate(wanted);
     this.set({ rate });
     this.provider?.setRate(rate);
     savePreferences({ rate });
@@ -314,6 +332,10 @@ export class PlayerController {
     for (const adapter of this.options.analytics ?? []) adapter.onEvent?.(event);
   }
 
+  private allowedRate(rate: number): number {
+    return this.options.noSkipAhead ? Math.min(1, rate) : rate;
+  }
+
   private get percent(): number {
     return percentOf(this.state.currentTime, this.state.duration);
   }
@@ -346,7 +368,8 @@ export class PlayerController {
     this.mount = mount;
     this.set({ loading: true, error: null });
     const saved = this.options.savePosition ? loadPosition(this.videoId) : 0;
-    const startAt = this.state.previewing ? 0 : this.state.currentTime || saved;
+    const resume = this.options.noSkipAhead ? Math.min(saved, this.state.reached) : saved;
+    const startAt = this.state.previewing ? 0 : this.state.currentTime || resume;
 
     try {
       const token = await this.options.getToken?.();
@@ -450,6 +473,7 @@ export class PlayerController {
     }
     if (!before.playing && state.playing) this.handlePlay();
     if (before.playing && !state.playing) this.handlePause();
+    if (this.skippedAhead(before.playing || state.playing)) return;
     if (changes.currentTime !== undefined) this.handleTime();
     if (!before.ended && state.ended) this.handleEnded();
   }
@@ -467,6 +491,7 @@ export class PlayerController {
   }
 
   private handlePlay(): void {
+    this.lastTick = performance.now();
     window.clearTimeout(this.startTimer);
     this.set({ needsDirectTap: false, started: true, error: null });
     if (this.state.interrupt) {
@@ -484,6 +509,28 @@ export class PlayerController {
     if (this.state.ended) return;
     this.wantsPlay = false;
     this.emit('pause');
+  }
+
+  /**
+   * Puts someone back who got ahead without watching, for example with the buttons of the video service.
+   * Measured against the clock, because browsers report the position only now and then in a background tab.
+   */
+  private skippedAhead(playing: boolean): boolean {
+    const { currentTime, duration, ended, reached, started } = this.state;
+    const time = ended && duration > 0 ? duration : currentTime;
+    if (this.options.noSkipAhead) {
+      const watched = playing ? (performance.now() - this.lastTick) / 1000 : 0;
+      if (time > reached + watched + SKIP_MARGIN) {
+        this.tracker.break();
+        this.provider?.seek(reached);
+        this.set({ currentTime: reached, ended: false });
+        if (ended) this.startPlayback();
+        return true;
+      }
+      if (playing) this.lastTick = performance.now();
+    }
+    if (started && time > reached) this.set({ reached: time });
+    return false;
   }
 
   private handleTime(): void {
@@ -506,6 +553,7 @@ export class PlayerController {
   private handleEnded(): void {
     this.wantsPlay = false;
     if (this.options.savePosition) savePosition(this.videoId, null);
+    if (this.options.noSkipAhead) saveReached(this.videoId, this.state.reached);
     this.updateMilestone(100);
     this.emit('ended');
     this.report(false);
@@ -542,6 +590,7 @@ export class PlayerController {
   }
 
   private storePosition(): void {
+    if (this.options.noSkipAhead && this.state.started) saveReached(this.videoId, this.state.reached);
     if (!this.options.savePosition || !this.state.started) return;
     this.lastSaved = this.state.currentTime;
     const finished = this.percent >= FINISHED_PERCENT;

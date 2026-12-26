@@ -18,5 +18,6 @@ export { VideoReport } from './react/VideoReport';
 export type { VideoStats } from './react/VideoReport';
 export { PrestigeProvider, usePrestigeSettings } from './react/context';
 export type { PrestigeSettings } from './react/context';
+export type { OnEmail } from './react/Overlays';
 export { dutch, english, labelsFor } from './react/labels';
 export type { Labels } from './react/labels';

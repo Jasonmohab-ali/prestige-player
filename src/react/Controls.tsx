@@ -112,13 +112,14 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 function SpeedMenu() {
-  const { controller, labels } = usePlayer();
+  const { controller, config, labels } = usePlayer();
   const rate = usePlayerState((state) => state.rate);
   const supported = usePlayerState((state) => state.capabilities.rate);
+  const rates = config.behavior.noSkipAhead ? RATES.filter((value) => value <= 1) : RATES;
   if (!supported) return null;
   return (
     <Menu label={labels.speed} icon={<span className="pp-rate">{rate}x</span>}>
-      {(close) => RATES.map((value) => (
+      {(close) => rates.map((value) => (
         <MenuOption key={value} selected={value === rate} onSelect={() => { controller.setRate(value); close(); }}>
           {value === 1 ? labels.normal : `${value}x`}
         </MenuOption>

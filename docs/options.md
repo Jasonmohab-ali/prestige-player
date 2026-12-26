@@ -52,6 +52,7 @@ Props of `PrestigePlayer`, items of `Playlist` and entries of `media` in `Presti
 | `course` | Control bar below the picture, remembers the position, search in captions |
 | `simple` | Without skip, speed, quality, picture in picture and chapters |
 | `minimal` | Only the large start button |
+| `webinar` | Registration first, no skipping ahead, remembers the position. See [Webinar](examples.md#webinar-with-registration) |
 | `youtube` | Crops the YouTube title bar out of view. Read YouTube's terms first |
 
 Add your own with `presets` in `PrestigeProvider`. Settings stack in this order, and the last one wins: `defaults`, preset, `options`.
@@ -76,6 +77,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `focusMode` | `false` | Only plays while the tab and the player are visible |
 | `stickyOnScroll` | `false` | Moves to the corner when the viewer scrolls past |
 | `onEnd` | `stop` | Or `restart` (back to the start) or `loop` |
+| `noSkipAhead` | `false` | Viewers can go back, but not past the point they have watched. Also limits the speed to normal |
 | `hideYoutubeUi` | `false` | Experimental: crops the YouTube title bar and logo |
 
 ### `style`
@@ -145,6 +147,30 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `youtubeChannel` | | Channel id or `@name`, for `youtube` |
 | `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, `6` | |
 
+### `webinar`
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | Asks for a registration before the video, once per browser. Skipped when `viewer` already has an email address |
+| `headline`, `text` | Register to watch | |
+| `askName` | `true` | Asks for a name as well |
+| `buttonText`, `bottomText` | Register | |
+| `startsAt` | | Date and time with time zone, such as `2027-03-01T19:30:00+01:00`. Until then viewers see a countdown and can put it in their calendar |
+| `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | |
+
+### `stickyOffer`
+
+Appears below the video while it plays on, or in the corner in fullscreen. It stays, also when the viewer goes back. `callToAction` is the offer that pauses the video.
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `at` | `0` | Seconds or text such as `'42:10'` |
+| `headline`, `text` | The offer | |
+| `link`, `openInNewTab` | none, `true` | Without a link there is no button |
+| `buttonText` | See the offer | |
+| `background`, `color`, `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, none, none, `6` | |
+
 ### `watermark`
 
 | Option | Default | Explanation |
@@ -192,6 +218,8 @@ In React, `onController` gives you the same object.
 | `milestone` | Every 10 percent |
 | `complete` | The video and every screen after it are finished. Skipping to the end counts too; check `watchedPercent` for what was really watched |
 | `email`, `email-skip` | Email form |
+| `register` | Registration for a webinar; `detail` is the address |
+| `offer-show`, `offer-click` | Offer that stays |
 | `cta-show`, `cta-click`, `action-click`, `overlay-click` | Offer, action bar and overlays |
 | `chapter` | The viewer picks a chapter; `detail` is its title |
 

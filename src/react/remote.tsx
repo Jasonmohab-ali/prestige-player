@@ -30,7 +30,7 @@ export function useRemote<T>({ id, server }: RemoteAddress, area: string) {
   const [attempt, setAttempt] = useState(0);
   const connections = useMemo((): Pick<PrestigePlayerProps, 'analytics' | 'onEmail'> => ({
     analytics: [reportTo(`${base}/api/views`, 'include')],
-    onEmail: async (email, videoId) => { await post(`${base}/api/emails`, { email, videoId }); },
+    onEmail: async (email, videoId, details) => { await post(`${base}/api/emails`, { ...details, email, videoId }); },
   }), [base]);
 
   useEffect(() => {
