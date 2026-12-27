@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { searchCues } from '../core/captions';
 import { formatTime } from '../core/time';
+import type { ControlsConfig } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import {
   CaptionsIcon, ChaptersIcon, ExitFullscreenIcon, ForwardIcon, FullscreenIcon, MutedIcon, PauseIcon, PipIcon, PlayIcon,
@@ -158,6 +159,8 @@ function PipButton() {
   return <Button optional label={labels.pip} onClick={() => void toggle()}><PipIcon /></Button>;
 }
 
+const LIVE_CONTROLS = { progress: false, rewind: false, forward: false, time: false, speed: false, chapters: false } satisfies Partial<ControlsConfig>;
+
 interface ControlsProps {
   chapters: ResolvedChapter[];
   hidden: boolean;
@@ -169,7 +172,10 @@ interface ControlsProps {
 
 export function Controls({ chapters, hidden, audio, fullscreen, onFullscreen, thumbnail }: ControlsProps) {
   const { controller, config, labels } = usePlayer();
-  const show = config.controls;
+  const live = usePlayerState((state) => state.live);
+  const playing = usePlayerState((state) => state.playing);
+  // During a live session the clock decides what plays, so only sound and picture can be changed.
+  const show = live ? { ...config.controls, ...LIVE_CONTROLS, play: config.controls.play && !playing } : config.controls;
   return (
     <div className="pp-controls" data-hidden={hidden || undefined}>
       {show.progress && <Progress chapters={chapters} {...(thumbnail && { thumbnail })} />}
@@ -180,7 +186,7 @@ export function Controls({ chapters, hidden, audio, fullscreen, onFullscreen, th
         {show.time && <Time />}
         {show.volume && <Volume />}
         <span className="pp-spacer" />
-        {config.search.enabled && <SearchMenu />}
+        {config.search.enabled && !live && <SearchMenu />}
         {show.chapters && chapters.length > 0 && <ChapterMenu chapters={chapters} />}
         {show.captions && <CaptionMenu />}
         {show.speed && <SpeedMenu />}

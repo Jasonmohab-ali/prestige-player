@@ -99,6 +99,16 @@ try {
   await page.getByText(/must look like 42:10/).waitFor();
   await page.getByLabel('Appears at').fill('0:12');
   await shot('admin-webinar');
+  await page.getByText('Ask people to register first').click();
+  await page.getByRole('radio', { name: 'Viewers choose a time' }).check();
+  assert.notEqual(await page.getByLabel('Time zone of these times').inputValue(), '', 'starts with the time zone of the administrator');
+  await page.getByText('Watch along together').click();
+  await page.getByLabel('Start times').fill('half past ten');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText(/like 10:00, 19:30/).waitFor();
+  await page.getByLabel('Start times').fill('10:00, 19:30');
+  await shot('admin-sessions');
+  await page.getByText('Ask people to register first').click();
   await page.getByRole('region', { name: 'Timeline' }).getByRole('button', { name: 'Email form' }).click();
   await page.locator('.hall').getByRole('textbox', { name: 'Email address' }).waitFor({ timeout: 20000 });
   await shot('admin-video');
@@ -154,6 +164,21 @@ try {
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Forget this viewer' }).click();
   await page.getByText('No viewers known by name yet').waitFor();
+
+  const headers = { Authorization: 'Bearer local', 'Content-Type': 'application/json' };
+  const session = { src: VIDEO, preset: 'webinar', options: { webinar: { schedule: 'choice', live: true } } };
+  await fetch(`${base}/api/media/training`, { method: 'PUT', headers, body: JSON.stringify({ title: 'Free training', published: true, config: session }) });
+  for (const [email, hours] of [['ann@example.com', 24], ['bob@example.com', 24], ['cas@example.com', 48]]) {
+    await fetch(`${base}/api/emails`, { method: 'POST', headers, body: JSON.stringify({ email, videoId: 'training', startsAt: new Date(new Date().setMinutes(0, 0, 0) + hours * 3_600_000).toISOString() }) });
+  }
+  await page.reload();
+  const rows = page.getByRole('region', { name: 'Webinar sessions' }).getByRole('row');
+  await rows.nth(2).waitFor();
+  assert.deepEqual(await rows.evaluateAll((list) => list.slice(1).map((row) => row.lastElementChild.textContent)), ['2', '1'], 'registrations per session, the next one first');
+  await shot('admin-registrations');
+  await page.getByRole('link', { name: 'ann@example.com' }).click();
+  await page.getByText(/for the session of/).waitFor();
+  console.log('ok     registrations per webinar session');
   console.log('ok     analytics, and what one viewer watched');
 
   await page.getByRole('link', { name: 'Videos' }).first().click();

@@ -200,3 +200,66 @@ describe('PlayerController', () => {
     await vi.waitFor(() => expect(provider.play).toHaveBeenCalled());
   });
 });
+
+describe('live session', () => {
+  const ago = (seconds: number) => Date.now() - seconds * 1000;
+  const position = () => vi.mocked(providers.file).mock.lastCall![1].startAt;
+
+  it('starts where the clock is and ignores pausing, seeking and speed', async () => {
+    const { controller } = await start({ liveStart: ago(40), savePosition: true });
+    expect(position()).toBeCloseTo(40, 0);
+    void controller.play();
+    send({ playing: true, currentTime: 40 });
+    vi.mocked(provider.seek).mockClear();
+    controller.toggle();
+    controller.seek(90);
+    controller.skip(-20);
+    controller.jump(5);
+    controller.replay();
+    controller.setRate(2);
+    expect(provider.pause).not.toHaveBeenCalled();
+    expect(provider.seek).not.toHaveBeenCalled();
+    expect(provider.setRate).toHaveBeenLastCalledWith(1);
+  });
+
+  it('joins at the current moment again after a stop', async () => {
+    const { controller } = await start({ liveStart: ago(40) });
+    void controller.play();
+    send({ playing: true, currentTime: 40 });
+    send({ playing: false, currentTime: 12 });
+    void controller.play();
+    expect(vi.mocked(provider.seek).mock.lastCall![0]).toBeCloseTo(40, 0);
+  });
+
+  it('counts what someone missed as passed, so the offer is there', async () => {
+    const { controller } = await start({ liveStart: ago(40), noSkipAhead: true });
+    void controller.play();
+    send({ playing: true, currentTime: 40.5 });
+    expect(controller.getState().reached).toBeCloseTo(40.5, 0);
+  });
+
+  it('is over for whoever comes after the end, without counting it as watched', async () => {
+    const { controller, types } = await start({ liveStart: ago(500) });
+    expect(controller.getState().interrupt).toBe('over');
+    send({ ended: true, currentTime: 100 });
+    void controller.play();
+    expect(provider.play).not.toHaveBeenCalled();
+    expect(types()).not.toContain('ended');
+    controller.release();
+    expect(provider.seek).toHaveBeenLastCalledWith(0);
+    expect(provider.play).toHaveBeenCalled();
+    controller.seek(50);
+    expect(controller.getState()).toMatchObject({ live: false, currentTime: 50, interrupt: null });
+  });
+
+  it('lets a video that runs slightly behind play to its end and then closes', async () => {
+    const { controller, types } = await start({ liveStart: ago(98) });
+    void controller.play();
+    controller.update({ liveStart: ago(101) });
+    send({ playing: true, currentTime: 98 });
+    expect(controller.getState().interrupt).toBeNull();
+    send({ playing: false, currentTime: 100, ended: true });
+    expect(types()).toEqual(expect.arrayContaining(['ended', 'complete']));
+    expect(controller.getState().interrupt).toBe('over');
+  });
+});

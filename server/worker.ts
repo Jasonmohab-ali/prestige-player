@@ -12,7 +12,7 @@ import { isAdmin, signIn, signOut } from './session';
 import { robots, videoSitemap } from './sitemap';
 import type { Context, Env } from './types';
 import { requireStarted } from './webinar';
-import { deleteViewer, listViewers, readEmails, readStats, readViewer, saveEmail, saveView } from './viewers';
+import { deleteViewer, listSessions, listViewers, readEmails, readStats, readViewer, saveEmail, saveView } from './viewers';
 
 type Access = boolean | { viewer: string };
 
@@ -119,6 +119,7 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (call === 'POST /api/captions' && id) return createCaptions(request, env, id);
     if (call === 'PUT /api/media' && id) return saveMedia(request, env, id);
     if (call === 'DELETE /api/media' && id) return deleteMedia(env, id);
+    if (call === 'GET /api/sessions') return listSessions(env);
     if (call === 'GET /api/viewers') return url.searchParams.has('viewer') ? readViewer(env, url.searchParams.get('viewer')!) : listViewers(env);
     if (call === 'DELETE /api/viewers') return deleteViewer(request, env);
     if (call === 'GET /api/playlists') return listPlaylists(env);

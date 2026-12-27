@@ -20,7 +20,7 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Stop, return to the start or repeat at the end | `behavior.onEnd` |
 | Ask for an email address at a chosen moment | `emailCapture` |
 | Offer with a button at a chosen moment | `callToAction` |
-| Webinar: registration, start time with countdown, no skipping ahead, and an offer that stays | `webinar`, `stickyOffer`, `behavior.noSkipAhead` |
+| Webinar: registration, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that stays | `webinar`, `stickyOffer`, `behavior.noSkipAhead` |
 | Action bar, also as a YouTube subscribe button | `actionBar` |
 | Watermark with text, an image or viewer details | `watermark` |
 | Chapters in the timeline and menu | `chapters` |
@@ -49,7 +49,7 @@ Loom and Vimeo as full sources, the webinar and the version without React were a
 - An admin screen for popups. You place those in code.
 - Bunny.net as its own source. An HLS link from Bunny works; the copy lock does not.
 - A screen recorder.
-- Live streaming with chat. A webinar here is a recording that starts at the time you choose.
+- Live streaming with chat. A webinar here is a recording that starts at the time you or your viewers choose.
 
 ## Limits of the video services
 

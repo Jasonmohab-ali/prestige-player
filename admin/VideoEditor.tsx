@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { builtInPresets, defaultTexts, formatTime, mergePresets, parseSource, parseTime, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type PresetInput, type TimedOverlay } from '../src';
+import { builtInPresets, defaultTexts, formatTime, isTimeZone, mergePresets, parseSource, parseTime, parseTimes, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type PresetConfig, type PresetInput, type TimedOverlay } from '../src';
 import { api, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { setting, SettingsFields, type Setting } from './SettingsFields';
@@ -65,9 +65,22 @@ const webinarSettings: Setting[] = [
     setting('webinar', 'askName', 'Also ask for a name', { kind: 'toggle' }),
     setting('webinar', 'buttonText', 'Button text', { kind: 'text' }),
     setting('webinar', 'bottomText', 'Text below', { kind: 'text', multiline: true }, { help: 'For example what you use the address for.' }),
-    setting('webinar', 'startsAt', 'Starts on', { kind: 'date' }, { help: 'In your own time zone. Viewers see a countdown until then. Empty: right after registering. The preview skips the countdown.' }),
     setting('webinar', 'buttonColor', 'Button color', color),
   ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled })),
+  setting('webinar', 'schedule', 'Start', { kind: 'choice', options: { date: 'One moment for everybody', choice: 'Viewers choose a time' } }, { when: ({ webinar }) => webinar.enabled }),
+  setting('webinar', 'startsAt', 'Starts on', { kind: 'date' }, { when: ({ webinar }) => webinar.enabled && webinar.schedule === 'date', help: 'In your own time zone. Viewers see a countdown until then. Empty: right after registering.' }),
+  ...[
+    setting('webinar', 'times', 'Start times', { kind: 'text', placeholder: '10:00, 19:30' }, { help: 'Separate them with commas. Viewers see them in their own time zone.' }),
+    setting('webinar', 'timeZone', 'Time zone of these times', { kind: 'text', placeholder: 'Europe/Amsterdam' }),
+    setting('webinar', 'weekdays', 'On these days', { kind: 'weekdays' }),
+    setting('webinar', 'daysAhead', 'Can be chosen ahead', { kind: 'range', min: 1, max: 30, unit: ' days' }),
+    setting('webinar', 'soon', 'Also offer the next quarter of an hour', { kind: 'toggle' }, { help: 'For people who want to watch right now.' }),
+  ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled && webinar.schedule === 'choice' })),
+  setting('webinar', 'live', 'Watch along together', { kind: 'toggle' }, { when: ({ webinar }) => webinar.enabled, help: 'The video follows the clock. Joining late means joining further on, and viewers cannot pause or skip. The preview plays as a normal video; open the page of the video to see it as your viewers do.' }),
+  ...[
+    setting('webinar', 'recordingNote', 'Note that this is a recording', { kind: 'text' }, { help: 'Always in view during the session, because viewers must not think it is really live. The wording is up to you.' }),
+    setting('webinar', 'replay', 'Watch at your own pace afterwards', { kind: 'toggle' }),
+  ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled && webinar.live })),
   setting('behavior', 'noSkipAhead', 'No skipping ahead', { kind: 'toggle' }, { help: 'Viewers can go back, but not past the point they have watched. The preview does let you skip.' }),
 ];
 const stickySettings: Setting[] = [
@@ -85,8 +98,20 @@ const stickySettings: Setting[] = [
   ].map((item): Setting => ({ ...item, when: ({ stickyOffer }) => stickyOffer.enabled })),
 ];
 
+/** Stops saving a webinar nobody could choose a time for. */
+function checkSchedule({ enabled, schedule, times, timeZone, weekdays, soon }: PresetConfig['webinar']): void {
+  if (!enabled || schedule !== 'choice') return;
+  const minutes = parseTimes(times);
+  if (minutes === null) throw new Error('Write the start times like 10:00, 19:30.');
+  if (!isTimeZone(timeZone)) throw new Error('This time zone does not exist. Write it like Europe/Amsterdam.');
+  if (!soon && (minutes.length === 0 || weekdays.length === 0)) throw new Error('Choose at least one start time and one day.');
+}
+
 /** Turning on registration also brings the other settings of the webinar preset; you can change them afterwards. */
 function withWebinarDefaults(before: PresetInput, after: PresetInput): PresetInput {
+  if (after.webinar?.schedule === 'choice' && !after.webinar.timeZone && before.webinar?.schedule !== 'choice') {
+    return { ...after, webinar: { ...after.webinar, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } };
+  }
   if (!after.webinar?.enabled || before.webinar?.enabled) return after;
   const { controls, behavior } = builtInPresets.webinar!;
   return { ...after, controls: { ...after.controls, ...controls }, behavior: { ...after.behavior, ...behavior } };
@@ -94,7 +119,7 @@ function withWebinarDefaults(before: PresetInput, after: PresetInput): PresetInp
 
 /** In the preview you have to be able to jump to any moment, also before the webinar starts. */
 const forPreview = ({ options, ...config }: MediaItem): MediaItem => ({
-  ...config, ...(options && { options: { ...options, behavior: { ...options.behavior, noSkipAhead: false }, webinar: { ...options.webinar, startsAt: '' } } }),
+  ...config, ...(options && { options: { ...options, behavior: { ...options.behavior, noSkipAhead: false }, webinar: { ...options.webinar, schedule: 'date', startsAt: '', live: false } } }),
 });
 
 const RATIOS = { '16:9': 'Landscape 16:9', '9:16': 'Portrait 9:16', '1:1': 'Square 1:1', '4:3': 'Classic 4:3', '21:9': 'Wide 21:9' };
@@ -187,6 +212,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     const wrong = chapters.find((chapter) => parseTime(chapter.time) === null || !chapter.title.trim());
     if (wrong) throw new Error(`Chapter "${wrong.title || wrong.time}" is missing a title or a time such as 1:20.`);
     if (effective.stickyOffer.enabled && parseTime(effective.stickyOffer.at) === null) throw new Error('The time of the offer that stays must look like 42:10.');
+    checkSchedule(effective.webinar);
     await api.saveMedia({ id: saved.id, title, config, published, private: isPrivate, protected: isProtected });
     setStored(snapshot);
     setLockedSrc(isProtected ? config.src : null);

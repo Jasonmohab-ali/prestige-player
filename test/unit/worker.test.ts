@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -439,6 +439,21 @@ describe('webinar', () => {
     expect(await (await call('/api/emails.csv', { headers: admin })).text()).toContain(`"guest@example.com","'=Guest","webinar"`);
     const viewers = (await (await call('/api/viewers', { headers: admin })).json()) as Array<{ viewer: string; name: string | null }>;
     expect(viewers.find((item) => item.viewer === 'guest@example.com')?.name).toBe('=Guest');
+  });
+  it('keeps the session someone chose, and moves them when they choose again', async () => {
+    await put('choice', { title: 'Choice', published: true, protected: true, config: { src: CF, preset: 'webinar', options: { webinar: { schedule: 'choice', startsAt: later } } } });
+    const choose = (startsAt: unknown, email = 'chooser@example.com') => call('/api/emails', { method: 'POST', body: JSON.stringify({ email, videoId: 'choice', startsAt }) });
+    const [first, second] = [1, 2].map((hours) => new Date(Date.now() + hours * 3_600_000).toISOString()) as [string, string];
+    await choose(first);
+    await choose(second);
+    await choose(second, 'other@example.com');
+    await choose('=cmd', 'wrong@example.com');
+    await choose('2999-01-01T00:00:00Z', 'far@example.com');
+    expect((await call('/api/sessions')).status).toBe(401);
+    const sessions = (await (await call('/api/sessions', { headers: admin })).json()) as Array<{ videoId: string }>;
+    expect(sessions.filter((item) => item.videoId === 'choice')).toEqual([{ videoId: 'choice', title: 'Choice', startsAt: second, registered: 2 }]);
+    expect(await (await call('/api/emails.csv', { headers: admin })).text()).toContain(`"${second}"`);
+    expect((await open('choice')).status).toBe(200);
   });
   it('keeps a locked webinar closed until it starts, except for the administrator', async () => {
     const config = (startsAt: string) => ({ title: 'Locked webinar', published: true, protected: true, config: { src: CF, options: { webinar: { enabled: true, startsAt } } } });

@@ -39,7 +39,14 @@ export interface ViewerHistory {
   viewer: string;
   /** `buckets` has a 1 for each percent of the video this person has seen. */
   videos: Array<{ videoId: string; title: string | null; views: number; seconds: number; buckets: string; lastSeen: string }>;
-  emails: Array<{ videoId: string; createdAt: string }>;
+  emails: Array<{ videoId: string; createdAt: string; startsAt: string | null }>;
+}
+/** One start time of a webinar. */
+export interface WebinarSession {
+  videoId: string;
+  title: string | null;
+  startsAt: string;
+  registered: number;
 }
 export interface SavedPlaylist {
   id: string;
@@ -100,6 +107,7 @@ export const api = {
   saveSettings: ({ connections: _connections, ...settings }: Settings | (Omit<Settings, 'connections'> & { connections?: undefined })) => call<Settings>('PUT', '/api/settings', settings),
   stats: (from: string | null, signal?: AbortSignal) => call<VideoStats[]>('GET', `/api/stats${from ? `?from=${from}` : ''}`, undefined, signal),
   viewers: (signal?: AbortSignal) => call<Viewer[]>('GET', '/api/viewers', undefined, signal),
+  sessions: (signal?: AbortSignal) => call<WebinarSession[]>('GET', '/api/sessions', undefined, signal),
   viewer: (viewer: string, signal?: AbortSignal) => call<ViewerHistory>('GET', `/api/viewers?viewer=${encodeURIComponent(viewer)}`, undefined, signal),
   deleteViewer: (viewer: string) => call<void>('DELETE', '/api/viewers', { viewer }),
   playlists: (signal?: AbortSignal) => call<SavedPlaylist[]>('GET', '/api/playlists', undefined, signal),

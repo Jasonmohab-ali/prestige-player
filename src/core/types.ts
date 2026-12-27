@@ -179,8 +179,26 @@ export interface WebinarConfig {
   buttonText: string;
   /** Below the button, for example what you use the address for. */
   bottomText: string;
-  /** Date and time with time zone, such as 2027-03-01T19:30:00+01:00. Until then viewers see a countdown. */
+  /** date: one start for everybody. choice: viewers pick a session when they register. */
+  schedule: 'date' | 'choice';
+  /** Date and time with time zone, such as 2027-03-01T19:30:00+01:00. Until then viewers see a countdown. For schedule "date". */
   startsAt?: string;
+  /** Daily start times for schedule "choice", such as "10:00, 19:30". */
+  times: string;
+  /** Days with sessions: 1 is Monday, 7 is Sunday. */
+  weekdays: number[];
+  /** Time zone of the start times, such as Europe/Amsterdam. Viewers see them in their own. */
+  timeZone: string;
+  /** How many days ahead viewers can choose. */
+  daysAhead: number;
+  /** Also offers a session at the next quarter of an hour. */
+  soon: boolean;
+  /** Everybody watches along with the clock: joining late means joining further on, without pausing or seeking. */
+  live: boolean;
+  /** Always visible during a live session, because viewers must know that they watch a recording. */
+  recordingNote: string;
+  /** After the session people can still watch at their own pace. */
+  replay: boolean;
   buttonColor?: string;
   buttonTextColor?: string;
   radius: number;
@@ -285,6 +303,8 @@ export interface Viewer {
 export interface Registration {
   email: string;
   name?: string;
+  /** Session the viewer chose, as an ISO date. */
+  startsAt?: string;
 }
 
 export interface Quality {
