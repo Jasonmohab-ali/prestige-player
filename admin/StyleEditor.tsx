@@ -4,12 +4,17 @@ import { api, freeId, messageOf, playable, useLoad, type Media, type SavedStyle,
 import { go, useUnsavedGuard } from './route';
 import { SettingsFields } from './SettingsFields';
 import { SAMPLE, Stage } from './Stage';
-import { styleSections, themes } from './style-settings';
+import { styleSections, themes, WEBINAR_LOOK } from './style-settings';
 import { Choice, EditorBar, Groups, Pending, Text, Toggle } from './ui';
 
 const SKINS: Record<Skin, string> = { modern: 'Over the video', pill: 'Floating', stacked: 'Below the video', basic: 'Single line', business: 'Colored bar' };
 /** Drawing of a player with the buttons in place. */
 const drawSkin = (skin: string) => <span className="skin" data-skin={skin}><i /></span>;
+
+/** Stands in for the texts of a real webinar. */
+const SAMPLE_WEBINAR: PresetInput['webinar'] = {
+  headline: 'The title of your webinar', text: 'What people will learn, in one or two sentences.', hostName: 'Name of the host', hostRole: 'What they do', bottomText: 'What you use the address for.',
+};
 
 const load = async (signal: AbortSignal) => {
   const [styles, settings, media] = await Promise.all([api.styles(signal), api.settings(signal), api.media(signal)]);
@@ -73,7 +78,7 @@ function StyleEditor({ saved, start, styles, settings, media }: StyleEditorProps
     <main className="editor">
       <EditorBar back="#/styles" backLabel="Back to your styles" title={saved ? name || 'Style' : 'New style'} dirty={dirty} busy={busy} error={error} onSave={() => void save()} />
       <div className="hall">
-        <Stage key={sampleId} media={sample ? { ...playable(sample), options: {} } : SAMPLE} title={sample?.title ?? 'Sample video'} style={config} demoViewer />
+        <Stage key={`${sampleId}|${group === WEBINAR_LOOK}`} webinar={SAMPLE_WEBINAR} startView={group === WEBINAR_LOOK ? 'register' : 'player'} media={sample ? { ...playable(sample), options: {} } : SAMPLE} title={sample?.title ?? 'Sample video'} style={config} demoViewer />
         {media.length > 0 && (
           <label className="sample">Preview with <select value={sampleId} onChange={(event) => setSampleId(event.currentTarget.value)}>
             <option value="">a sample video</option>{media.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}

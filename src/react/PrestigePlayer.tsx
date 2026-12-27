@@ -302,7 +302,7 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
           {interrupt === EMAIL_INTERRUPT && <EmailCapture onEmail={onEmail} />}
           {interrupt === REGISTER_INTERRUPT && <RegistrationForm viewer={viewer} onEmail={onEmail} onRegistered={onRegistered} />}
           {interrupt === WAIT_INTERRUPT && <WaitingRoom start={start ?? 0} title={title} />}
-          {interrupt === OVER_INTERRUPT && <SessionOver />}
+          {interrupt === OVER_INTERRUPT && <SessionOver title={title} />}
           {interrupt === CTA_INTERRUPT && <CallToAction />}
           {error && (
             <div className="pp-modal" role="alert">

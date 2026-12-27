@@ -1,4 +1,4 @@
-:root { --ink: #1c1216; --paper: #f3f1f2; --velvet: #8c1c34; --line: #cfc6c9; }
+:root { --ink: #000; --paper: #fff; --velvet: #000; --line: #d9d9d9; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--paper); font: 1.0625rem/1.5 'Instrument Sans Variable', sans-serif; }
 .top, main { width: min(1240px, 100% - 40px); margin-inline: auto; }
@@ -17,8 +17,8 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .choices button[aria-pressed='true'] { border-color: var(--velvet); background: var(--velvet); color: #fff; }
 .own-link { margin-top: 14px; }
 .own-link div { display: flex; gap: 6px; margin-top: 4px; }
-.own-link input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #85777c; border-radius: 6px; font: inherit; background: #fff; }
-.own-link p { margin: 6px 0 0; color: #9b0f2c; overflow-wrap: anywhere; }
+.own-link input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #8a8a8a; border-radius: 6px; font: inherit; background: #fff; }
+.own-link p { margin: 6px 0 0; color: #b00020; overflow-wrap: anywhere; }
 .colors { display: flex; gap: 10px; margin-top: 12px; }
 .colors button { width: 32px; height: 32px; border: 3px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .colors button[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--ink); }
@@ -26,7 +26,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .check input { width: 18px; height: 18px; accent-color: var(--velvet); }
 .code { grid-column: 1 / -1; }
 .code summary { cursor: pointer; font-weight: 650; }
-pre { margin: 10px 0 0; padding: 16px 20px; overflow: auto; border-radius: 6px; background: var(--ink); color: #f6eff1; font-size: .875rem; line-height: 1.55; }
+pre { margin: 10px 0 0; padding: 16px 20px; overflow: auto; border-radius: 6px; background: var(--ink); color: #fff; font-size: .875rem; line-height: 1.55; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 :where(button, input, summary, pre, a):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 900px) { .workbench, .pair { grid-template-columns: minmax(0, 1fr); } }

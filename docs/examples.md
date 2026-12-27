@@ -144,6 +144,35 @@ People register, wait for the start if you set one, cannot skip ahead, and see y
 
 With the admin you set this per video under Webinar, and registrations arrive under Viewers. The [webhook](cloudflare.md#webhook) passes them on to your email program, which can send the confirmation and the reminder; the player itself sends no email.
 
+### Webinar in your own brand
+
+The registration, the countdown and the end screen are black and white until you add your brand. Set it once in a preset and every webinar uses it.
+
+![Four webinar screens in different looks](images/webinar.webp)
+
+```tsx
+<PrestigeProvider presets={{
+  brandedWebinar: {
+    ...builtInPresets.webinar,
+    webinar: {
+      enabled: true,
+      logo: '/logo.svg',
+      background: '#0b2a6b',
+      buttonColor: '#ffcf24',
+      timer: 'clock',
+      timerColor: '#ffcf24',
+      hostName: 'Anna de Vries',
+      hostRole: 'Trainer',
+      hostImage: '/anna.jpg',
+    },
+  },
+}}>
+  <PrestigePlayer src="https://youtu.be/VIDEO_ID" title="Build your first AI agent" preset="brandedWebinar" />
+</PrestigeProvider>
+```
+
+`theme: 'light'` turns everything around: black on white. In the admin the look is part of a style, under Webinar screens, with a preview of the registration and the countdown. The host is set per video.
+
 ### Let people choose a time and watch along together
 
 ```tsx

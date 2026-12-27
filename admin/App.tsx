@@ -48,7 +48,6 @@ function Login({ onSignedIn }: { onSignedIn: () => void }) {
   };
   return (
     <main className="login">
-      <span className="beam" aria-hidden="true" />
       <form onSubmit={(event) => void submit(event)}>
         <h1>Prestige Player</h1>
         <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required autoFocus /></label>

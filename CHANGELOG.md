@@ -2,6 +2,17 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.4.0 (27 December 2026)
+
+- New standard look: black and white, for the player, the webinar and the admin. Players with a `brandColor` of their own keep it; those without one had a crimson start button and now get a white one. Set `style: { brandColor: '#b3203f' }` to keep the old color
+- Webinar in your own brand: logo, colors, a photo behind the screens, the host with name and picture, two layouts and a black or white base (`theme`, `layout`, `logo`, `background`, `color`, `backgroundImage`, `hostName`, `hostRole`, `hostImage`)
+- Webinar: three timers, in any color (`timer`, `timerColor`). The days disappear once less than a day is left
+- Webinar: the player grows when the registration needs more room, for example on a phone, instead of scrolling inside the video
+- Admin: Webinar screens as part of a style, with a preview of the registration and the countdown
+- Text on a button with only a `buttonColor` is now black or white, whichever reads best
+- Fixed: the volume slider had the beige of the browser instead of the color of the other buttons
+- `builtInPresets` can be extended for a preset of your own, see [the example](docs/examples.md#webinar-in-your-own-brand)
+
 ## 0.3.0 (27 December 2026)
 
 - Webinar: people can choose a session when they register, from daily times you set and optionally the next quarter of an hour, and change it later (`schedule`, `times`, `timeZone`, `weekdays`, `daysAhead`, `soon`)

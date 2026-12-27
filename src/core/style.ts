@@ -31,6 +31,12 @@ export function readableOn(background: string): string {
   return light !== null && (light + 0.05) / 0.05 > 1.05 / (light + 0.05) ? '#000000' : '#ffffff';
 }
 
+/** Whether a shape in one color stands out on the other. */
+export function standsOut(color: string, background: string): boolean {
+  const [one, two] = [luminance(color), luminance(background)];
+  return one === null || two === null || (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) >= 1.5;
+}
+
 /** Turns the style into CSS variables. Anything not set keeps its value from styles.css. */
 export function styleVariables(style: StyleConfig): Record<string, string> {
   const border = style.borderWidth > 0 ? `0 0 0 ${style.borderWidth}px ${style.borderColor}` : null;

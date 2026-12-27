@@ -84,7 +84,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 
 | Option | Default | Explanation |
 | --- | --- | --- |
-| `brandColor`, `onBrandColor` | | The second is for text on the brand color; empty picks black or white |
+| `brandColor`, `onBrandColor` | white, black | The second is for text on the brand color; empty picks black or white |
 | `background` | | Behind the video |
 | `font` | `page` | `page`, `system`, `rounded`, `serif`, `mono` |
 | `radius` | `8` | Corners of the player in pixels |
@@ -163,7 +163,14 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `live` | `false` | Everybody watches along with the clock. Joining late means joining further on, without pausing, seeking or changing the speed |
 | `recordingNote` | Recorded training | Stays in view during a `live` session. The wording is yours; when empty, the default text shows |
 | `replay` | `false` | Lets people watch at their own pace once their `live` session is over |
-| `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | |
+| `theme` | `dark` | Look of the registration, the countdown and the end screen: `dark` is white on black, `light` is black on white |
+| `layout` | `split` | `split`: your story next to the form or the timer. `center`: everything below each other, as on a phone |
+| `logo` | logo of the player | |
+| `background`, `color` | those of the theme | With only a background, the text becomes black or white by itself |
+| `backgroundImage` | | Photo behind the screens, toned down so the text stays readable |
+| `hostName`, `hostRole`, `hostImage` | | Who gives the webinar |
+| `timer`, `timerColor` | `plain`, none | `plain`: large figures. `boxes`: every figure in its own box. `clock`: one line with colons |
+| `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | Without a color the button gets the brand color, or that of the text when the brand color would disappear into the background |
 
 ### `stickyOffer`
 

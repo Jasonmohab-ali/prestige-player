@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader, mergePresets, PrestigePlayer, styleVariables, type MediaItem, type PlayerController, type PresetInput } from '../src';
+import { Loader, mergePresets, PrestigePlayer, styleVariables, type MediaItem, type PlayerController, type PresetInput, type WebinarConfig } from '../src';
 import { forgetEmailGiven, saveRegistration } from '../src/core/storage';
 
 export const SAMPLE: MediaItem = {
@@ -32,11 +32,18 @@ interface StageProps {
   onController?: (controller: PlayerController | null) => void;
   /** Fills in the watermark and viewer details with a sample viewer. */
   demoViewer?: boolean;
+  /** Settings of the webinar; adds buttons for its screens. */
+  webinar?: Partial<WebinarConfig> | undefined;
+  startView?: View;
 }
 
+type View = 'player' | 'loading' | 'register' | 'countdown';
+const PREVIEW_WAIT = (2 * 24 + 3) * 3_600_000;
+
 /** Live preview next to the settings. What happens here does not count in the analytics. */
-export function Stage({ media, title, style, onController, demoViewer }: StageProps) {
-  const [view, setView] = useState<'player' | 'loading'>('player');
+export function Stage({ media, title, style, onController, demoViewer, webinar, startView = 'player' }: StageProps) {
+  const [view, setView] = useState<View>(startView);
+  const [startsAt] = useState(() => new Date(Date.now() + PREVIEW_WAIT).toISOString());
   const [run, setRun] = useState(() => { forgetForms(); return 0; });
   const [controller, setController] = useState<PlayerController | null>(null);
   const [receive] = useState(() => (next: PlayerController | null) => { setController(next); onController?.(next); });
@@ -45,6 +52,13 @@ export function Stage({ media, title, style, onController, demoViewer }: StagePr
     setView('player');
     if (view === 'player' && controller) action(controller);
   };
+  const open = (next: View) => { forgetForms(); setView(next); };
+  const screen = view === 'register' || view === 'countdown';
+  const options = !screen ? media.options : {
+    ...media.options, webinar: { ...webinar, enabled: true, live: false, ...(view === 'countdown' ? { schedule: 'date' as const, startsAt } : webinar?.schedule !== 'choice' && { startsAt: '' }) },
+  };
+  // Someone who is already known would skip the registration.
+  const viewer = view === 'countdown' || (demoViewer && view !== 'register') ? DEMO_VIEWER : undefined;
   const look = mergePresets(typeof style === 'object' ? style : undefined, media.options).style;
 
   return (
@@ -53,13 +67,19 @@ export function Stage({ media, title, style, onController, demoViewer }: StagePr
         {view === 'loading'
           ? <div className="pp" style={styleVariables(look)}><div className="pp-stage"><Loader style={look} label="Preview of the loading indicator" /></div></div>
           : (
-            <PrestigePlayer key={`${run}|${media.mutedPreview ?? false}|${media.options?.webinar?.enabled ?? false}`} {...media} autoplay={false} title={title} videoId={PREVIEW_ID} {...(style !== undefined && { preset: style })} onController={receive}
-              onEmail={() => undefined} {...(demoViewer && { viewer: DEMO_VIEWER })} />
+            <PrestigePlayer key={`${view}|${run}|${media.mutedPreview ?? false}|${media.options?.webinar?.enabled ?? false}`} {...media} {...(options && { options })} autoplay={false} title={title} videoId={PREVIEW_ID} {...(style !== undefined && { preset: style })} onController={receive}
+              onEmail={() => undefined} {...(viewer && { viewer })} />
           )}
       </div>
       <div className="stage-actions" role="group" aria-label="Preview state">
         <button type="button" onClick={restart}>Start screen</button>
-        <button type="button" onClick={() => act((target) => { target.setMuted(true); void target.play(); })} disabled={view === 'loading'}>Play</button>
+        {webinar && (
+          <>
+            <button type="button" aria-pressed={view === 'register'} onClick={() => open('register')}>Registration</button>
+            <button type="button" aria-pressed={view === 'countdown'} onClick={() => open('countdown')}>Countdown</button>
+          </>
+        )}
+        <button type="button" onClick={() => act((target) => { target.setMuted(true); void target.play(); })} disabled={view !== 'player'}>Play</button>
         <button type="button" aria-pressed={view === 'loading'} onClick={() => setView(view === 'loading' ? 'player' : 'loading')}>Loading indicator</button>
       </div>
     </section>

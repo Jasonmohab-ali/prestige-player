@@ -33,6 +33,7 @@ const BASE: PresetConfig = {
     enabled: false, headline: 'Register to watch', text: '', askName: true, buttonText: 'Register', bottomText: '', radius: 6,
     schedule: 'date', times: '10:00, 19:30', weekdays: [1, 2, 3, 4, 5, 6, 7], timeZone: 'UTC', daysAhead: 7, soon: false,
     live: false, recordingNote: 'Recorded training', replay: false,
+    theme: 'dark', layout: 'split', hostName: '', hostRole: '', timer: 'plain',
   },
   stickyOffer: {
     enabled: false, at: 0, headline: 'The offer', text: '', openInNewTab: true, buttonText: 'See the offer', buttonRadius: 6,

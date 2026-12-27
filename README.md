@@ -5,13 +5,13 @@
 **One video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4, with its own admin, analytics and copy lock.<br>Works in React and in plain JavaScript.**
 
 [![CI](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml/badge.svg)](https://github.com/Jasonmohab-ali/prestige-player/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Jasonmohab-ali/prestige-player?color=b3203f)](https://github.com/Jasonmohab-ali/prestige-player/releases)
+[![Release](https://img.shields.io/github/v/release/Jasonmohab-ali/prestige-player?color=000000)](https://github.com/Jasonmohab-ali/prestige-player/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-0f7a5a)](LICENSE)
 ![React 18 and newer](https://img.shields.io/badge/React-18%2B-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?logo=cloudflare&logoColor=white)
 
-<img src="docs/images/demo.gif" width="720" alt="The player starts a video, finds the word butterfly in the captions despite a typo, opens the chapters, changes style three times and asks for an email address">
+<img src="docs/images/demo.gif" width="720" alt="The player starts a video, finds the word butterfly in the captions despite a typo, opens the chapters, changes style three times and ends with the registration and countdown of a webinar">
 
 [Quick start](#quick-start) &nbsp; [Examples](docs/examples.md) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin-with-video-analytics) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
 
@@ -25,7 +25,7 @@ Prestige Player is a React video player component, also available as a `<prestig
 | --- | --- |
 | **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
 | **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
-| **Webinar** | Registration with name and email, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that appears at your moment. [Example](docs/examples.md#webinar-with-registration) |
+| **Webinar** | Registration with name and email, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that appears at your moment, all in your own brand. [Example](docs/examples.md#webinar-with-registration) |
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
 | **Playlists** | A list next to the player with a countdown to the next video |
 | **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |
@@ -34,7 +34,15 @@ Prestige Player is a React video player component, also available as a `<prestig
 
 ### Every look is yours
 
-<img src="docs/images/skins.webp" alt="The five control layouts modern, pill, stacked, business and basic, and a start screen with a wide orange start button">
+<img src="docs/images/skins.webp" alt="The five control layouts modern, pill, stacked, business and basic, and a start screen with a wide white start button">
+
+The standard look is black and white. Your colors, corners and logo go on top.
+
+### Webinars in your own brand
+
+<img src="docs/images/webinar.webp" alt="Four webinar screens: a black registration, a white countdown in boxes, a blue countdown with a yellow clock, and a centered registration on a photo">
+
+Set the logo, colors, photo, host and timer once, and every webinar uses them. [See how](docs/examples.md#webinar-in-your-own-brand)
 
 ### Works with Cloudflare Stream, YouTube, Loom, Vimeo and HLS
 

@@ -21,6 +21,7 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Ask for an email address at a chosen moment | `emailCapture` |
 | Offer with a button at a chosen moment | `callToAction` |
 | Webinar: registration, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that stays | `webinar`, `stickyOffer`, `behavior.noSkipAhead` |
+| Webinar screens in your own brand: logo, colors, photo, host, layout and three timers | `webinar.theme`, `webinar.logo`, `webinar.timer` and more |
 | Action bar, also as a YouTube subscribe button | `actionBar` |
 | Watermark with text, an image or viewer details | `watermark` |
 | Chapters in the timeline and menu | `chapters` |

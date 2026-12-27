@@ -140,6 +140,27 @@ describe('webinar', () => {
     expect(screen.queryByRole('timer')).toBeNull();
   });
 
+  it('shows the brand on the registration and the countdown', () => {
+    const look = { theme: 'light', logo: '/logo.svg', hostName: 'Anna', hostRole: 'Trainer', hostImage: '/anna.jpg', timer: 'boxes', timerColor: '#0a7a3c' } as const;
+    const { container, unmount } = render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" options={{ style: { brandColor: '#ffffff' }, webinar: { ...look, headline: 'Learn it', text: 'In one hour.' } }} />);
+    const form = screen.getByRole('form', { name: 'Learn it' });
+    expect(form.style.getPropertyValue('--pp-screen')).toBe('#ffffff');
+    expect(form.style.getPropertyValue('--pp-action'), 'a white button would disappear on white').toBe('#000000');
+    expect([...container.querySelectorAll('.pp-intro img')].map((image) => image.getAttribute('src'))).toEqual(['/logo.svg', '/anna.jpg']);
+    expect(form.textContent).toContain('In one hour.');
+    unmount();
+    const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" viewer={{ email: 'guest@example.com' }} options={{ webinar: { ...look, startsAt } }} />);
+    expect(screen.getByRole('group', { name: 'Webinar' }).textContent).toContain('Anna');
+    expect(screen.getByRole('timer').dataset.timer).toBe('boxes');
+    expect(screen.getByRole('timer').textContent, 'no days when there are none left').not.toContain('days');
+  });
+
+  it('picks readable text for a background of your own', () => {
+    render(<PrestigePlayer src="/movie.mp4" preset="webinar" options={{ webinar: { headline: 'Learn it', background: '#ffcf24' } }} />);
+    expect(screen.getByRole('form', { name: 'Learn it' }).style.getPropertyValue('--pp-ink')).toBe('#000000');
+  });
+
   const live = { webinar: { schedule: 'choice', times: '', soon: true, live: true } } as const;
 
   it('lets people choose a session and passes it on', async () => {

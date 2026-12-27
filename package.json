@@ -1,6 +1,6 @@
 {
   "name": "prestige-player",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "React video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4. Open source, with its own admin, analytics and copy lock.",
   "license": "MIT",
   "author": {
