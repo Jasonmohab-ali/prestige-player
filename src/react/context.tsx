@@ -42,6 +42,12 @@ export interface PlayerContextValue {
   controller: PlayerController;
   config: PresetConfig;
   labels: Labels;
+  /** Time zone in which the viewer sees the times of a webinar. */
+  timeZone: string;
+  setTimeZone: (timeZone: string) => void;
+  /** Whether this viewer has clicked the offer, during this visit. */
+  tookOffer: boolean;
+  onTakeOffer: () => void;
 }
 
 export const PlayerContext = createContext<PlayerContextValue | null>(null);

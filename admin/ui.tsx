@@ -61,8 +61,8 @@ export function Status({ published }: { published: boolean }) {
   return <span className="status" data-on={published || undefined}>{published ? 'Published' : 'Draft'}</span>;
 }
 
-export function Text({ label, value, onChange, help, multiline, ...input }: {
-  label: string; value: string; onChange: (value: string) => void; help?: string | undefined; multiline?: boolean | undefined;
+export function Text({ label, value, onChange, help, multiline, rows = 3, ...input }: {
+  label: string; value: string; onChange: (value: string) => void; help?: string | undefined; multiline?: boolean | undefined; rows?: number;
   type?: string | undefined; placeholder?: string | undefined; required?: boolean;
 }) {
   const id = useId();
@@ -71,7 +71,7 @@ export function Text({ label, value, onChange, help, multiline, ...input }: {
     <div className="field">
       <label htmlFor={id}>{label}</label>
       {multiline
-        ? <textarea {...shared} rows={3} onChange={(event) => onChange(event.currentTarget.value)} />
+        ? <textarea {...shared} rows={rows} onChange={(event) => onChange(event.currentTarget.value)} />
         : <input {...shared} {...input} onChange={(event) => onChange(event.currentTarget.value)} />}
       {help && <small id={`${id}-help`}>{help}</small>}
     </div>
@@ -177,7 +177,7 @@ export function Upload({ label, accept, onUploaded, prepare }: { label: string; 
     setBusy(true);
     setError(null);
     try {
-      onUploaded(await api.uploadFile(prepare ? prepare(file) : file), file);
+      onUploaded(await api.uploadFile(prepare ? prepare(file) : file, file.name), file);
     } catch (cause) {
       setError(messageOf(cause));
     }
@@ -206,6 +206,16 @@ export function ImageField({ label, value, onChange, help }: { label: string; va
         <Upload label="Choose file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml" onUploaded={onChange} />
         {value && <button type="button" className="quiet" onClick={() => onChange(undefined)}>Delete</button>}
       </div>
+    </div>
+  );
+}
+
+/** A link, or a pdf that you upload here. */
+export function FileField({ label, value, onChange, help }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void; help?: string | undefined }) {
+  return (
+    <div className="image-field">
+      <Text label={label} value={value ?? ''} type="url" placeholder="https://… or choose a pdf" help={help} onChange={(text) => onChange(text.trim() || undefined)} />
+      <div><Upload label="Choose pdf" accept="application/pdf" onUploaded={onChange} /></div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { findPlayer } from '../core/controller';
 import { googleAnalytics, reportTo } from '../core/analytics';
+import { claimSeat } from '../core/seat';
 import { Playlist, type PlaylistProps } from '../react/Playlist';
 import { Popup, type PopupProps } from '../react/Popup';
 import { PrestigePlayer, type PrestigePlayerProps } from '../react/PrestigePlayer';
@@ -40,7 +41,7 @@ export const mountPlaylist = (target: Element | string, props: PlaylistProps) =>
 export const mountRemotePlaylist = (target: Element | string, props: RemotePlaylistProps) => render(target, RemotePlaylist, props);
 export const mountPopup = (target: Element | string, props: Omit<PopupProps, 'children'>) => render(target, Popup, props);
 export const mountReport = (target: Element | string, props: Parameters<typeof VideoReport>[0]) => render(target, VideoReport, props);
-export { findPlayer, googleAnalytics, reportTo };
+export { claimSeat, findPlayer, googleAnalytics, reportTo };
 
 /**
  * Reads <prestige-player src="..." preset="course" autoplay>. Detailed settings may be JSON in "config".

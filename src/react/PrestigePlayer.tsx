@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { OVER_INTERRUPT, PlayerController, type Interrupt } from '../core/controller';
 import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
-import { hasOwnStart, sessionStart } from '../core/schedule';
+import { hasOwnStart, ownTimeZone, sessionStart } from '../core/schedule';
 import { cloudflareBase, defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
-import { hasGivenEmail, loadRegistration } from '../core/storage';
+import { hasGivenEmail, loadRegistration, loadTimeZone, saveTimeZone } from '../core/storage';
 import { styleVariables } from '../core/style';
 import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, Registration, VideoSource, Viewer } from '../core/types';
 import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
+import { useCards } from './Cards';
 import { Controls } from './Controls';
 import { CloseIcon, PlayIcon } from './icons';
 import { fill } from './labels';
@@ -14,7 +15,7 @@ import { Loader } from './Loader';
 import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
-import { LiveNote, REGISTER_INTERRUPT, RegistrationForm, SessionOver, StickyOffer, useStickyOffer, WAIT_INTERRUPT, WaitingRoom } from './Webinar';
+import { LiveNote, REGISTER_INTERRUPT, RegistrationForm, SessionOver, WAIT_INTERRUPT, WaitingRoom } from './Webinar';
 
 export interface PrestigePlayerProps extends Partial<MediaItem> {
   /** Id from the PrestigeProvider media library. Individual props take priority over the library. */
@@ -149,7 +150,12 @@ function Player({ props, source, config }: Resolved) {
     return () => onController?.(null);
   }, [controller, onController]);
 
-  const context = { controller, config, labels };
+  const [timeZone, setZone] = useState(() => loadTimeZone() ?? ownTimeZone());
+  const [tookOffer, setTookOffer] = useState(false);
+  const context = {
+    controller, config, labels, timeZone, tookOffer, onTakeOffer: () => setTookOffer(true),
+    setTimeZone: (next: string) => { saveTimeZone(next); setZone(next); },
+  };
   return (
     <PlayerContext.Provider value={context}>
       <Shell props={props} source={source} viewer={viewer} start={start} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} onRegistered={setRegistration} />
@@ -212,9 +218,9 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
   const live = usePlayerState((state) => state.live);
   const poster = usePoster(source, props);
   const audio = source.type === 'audio' || props.audio === true;
-  const hasOffer = useStickyOffer();
   const { sticky, dismiss } = useSticky(controller, slot, behavior.stickyOnScroll);
   const { mode, toggle: toggleFullscreen } = useFullscreen(controller, root);
+  const cards = useCards(viewer, mode !== 'off');
   const { idle, wake, sleep } = useIdle(behavior.autoHide && playing && !audio);
   useFocusMode(controller, slot, behavior.focusMode, behavior.stickyOnScroll);
 
@@ -310,11 +316,11 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
               <button type="button" className="pp-cta" onClick={() => controller.retry()}>{labels.retry}</button>
             </div>
           )}
-          {hasOffer && !interrupt && mode !== 'off' && <StickyOffer floating />}
+          {cards && !interrupt && mode !== 'off' && <div className="pp-floating">{cards}</div>}
           {sticky && <button type="button" className="pp-button pp-dismiss" aria-label={labels.close} onClick={dismiss}><CloseIcon /></button>}
         </div>
         {stacked && controls}
-        {hasOffer && mode === 'off' && !sticky && <StickyOffer floating={false} />}
+        {mode === 'off' && !sticky && cards}
         {config.actionBar.enabled && mode === 'off' && !sticky && <ActionBar />}
       </div>
     </div>

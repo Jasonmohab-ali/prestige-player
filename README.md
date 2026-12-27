@@ -25,7 +25,7 @@ Prestige Player is a React video player component, also available as a `<prestig
 | --- | --- |
 | **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
 | **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
-| **Webinar** | Registration with name and email, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that appears at your moment, all in your own brand. [Example](docs/examples.md#webinar-with-registration) |
+| **Webinar** | Registration with name and email, one start or a choice of times, countdown, time zones, watching along with the clock, no skipping ahead, reminders by email, a giveaway, an offer at your moment and an upsell, all in your own brand. [Example](docs/examples.md#webinar-with-registration) |
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
 | **Playlists** | A list next to the player with a countdown to the next video |
 | **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |
@@ -43,6 +43,12 @@ The standard look is black and white. Your colors, corners and logo go on top.
 <img src="docs/images/webinar.webp" alt="Four webinar screens: a black registration, a white countdown in boxes, a blue countdown with a yellow clock, and a centered registration on a photo">
 
 Set the logo, colors, photo, host and timer once, and every webinar uses them. [See how](docs/examples.md#webinar-in-your-own-brand)
+
+### From registration to upsell
+
+<img src="docs/images/webinar-selling.webp" alt="Four steps of a webinar: registration with time zone and giveaway, the confirmation email, the offer below the video and the upsell after a click">
+
+A [giveaway and an upsell](docs/examples.md#giveaway-and-upsell) come with the player. The Worker sends the [confirmation, reminder and follow-up](docs/cloudflare.md#webinar-emails).
 
 ### Works with Cloudflare Stream, YouTube, Loom, Vimeo and HLS
 

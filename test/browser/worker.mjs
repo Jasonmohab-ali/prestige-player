@@ -129,6 +129,72 @@ try {
   }
   console.log('ok     webinar: choosing a session, watching along with the clock, and the end');
 
+  await fetch(`${base}/api/settings`, { method: 'PUT', headers: admin, body: JSON.stringify({ sites: [], defaultStyle: null, language: 'en', mail: { name: 'School', address: 'hello@school.example.com', replyTo: '' } }) });
+  const pdf = await (await fetch(`${base}/api/files?name=checklist.pdf`, { method: 'POST', headers: { ...admin, 'Content-Type': 'application/pdf' }, body: '%PDF-1.7' })).json();
+  const selling = {
+    ...webinar, mails: { confirm: { enabled: true } },
+    options: {
+      webinar: { headline: 'How to build your first AI agent', text: 'A free training of 45 minutes.', startsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+      giveaway: { enabled: true, headline: 'The agent checklist', text: 'Twelve points to check before you start.', link: pdf.url },
+      stickyOffer: { ...webinar.options.stickyOffer, at: '0:01' },
+      upsell: { enabled: true, headline: 'Add an hour of coaching', text: 'We look at your agent together.', link: '#upsell' },
+    },
+  };
+  const publish = (config) => fetch(`${base}/api/media/selling`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'Your first AI agent', published: true, config }) });
+  await publish(selling);
+  for (const [size, width, height] of [['wide', 1200, 1000], ['phone', 390, 844]]) {
+    const guest = await (await browser.newContext({ viewport: { width, height }, timezoneId: 'Europe/Amsterdam', locale: 'en-GB' })).newPage();
+    const snap = async (view, name) => { if (process.env.SHOTS) await view.screenshot({ path: `${process.env.SHOTS}/selling-${name}-${size}.png` }); };
+    const fits = async (view, name) => assert.ok(await view.evaluate(() => {
+      const modal = document.querySelector('.pp-modal');
+      return document.documentElement.scrollWidth <= innerWidth && (!modal || modal.scrollHeight <= modal.clientHeight + 1);
+    }), `${name} fits on ${size}`);
+    await publish(selling);
+    await guest.goto(`${base}/v/selling`);
+    await guest.getByText('Free with your registration: The agent checklist').waitFor();
+    await snap(guest, 'register');
+    await fits(guest, 'the form');
+    await guest.getByRole('textbox', { name: 'Name' }).fill('Guest');
+    await guest.getByRole('textbox', { name: 'Email address' }).fill(`selling-${size}@example.com`);
+    await guest.keyboard.press('Enter');
+    await guest.getByRole('timer').waitFor();
+    const before = await guest.locator('.pp-moment').innerText();
+    await guest.getByLabel('Time zone').selectOption('America/New_York');
+    assert.notEqual(await guest.locator('.pp-moment').innerText(), before, 'the time follows the chosen time zone');
+    await guest.getByRole('link', { name: 'Download it' }).waitFor();
+    await snap(guest, 'countdown');
+    await fits(guest, 'the countdown');
+    await guest.close();
+
+    const mail = (await (await fetch(`${base}/test/outbox`)).json()).find((item) => item.to === `selling-${size}@example.com`);
+    const inbox = await (await browser.newContext({ viewport: { width, height } })).newPage();
+    await inbox.setContent(mail.html);
+    await snap(inbox, 'mail');
+    await fits(inbox, 'the email');
+    // The session starts now, and the button in the email opens it on another device.
+    await publish({ ...selling, options: { ...selling.options, webinar: { ...selling.options.webinar, startsAt: '' } } });
+    await inbox.getByRole('link', { name: 'Go to the webinar' }).click();
+    await inbox.locator('.pp-start').click();
+    assert.equal(new URL(inbox.url()).search, '', 'the personal part is gone from the address');
+    await inbox.getByRole('link', { name: 'See the course' }).waitFor({ timeout: 25000 });
+    await snap(inbox, 'offer');
+    await inbox.getByRole('link', { name: 'See the course' }).evaluate((link) => { link.removeAttribute('target'); });
+    await inbox.getByRole('link', { name: 'See the course' }).click();
+    await inbox.getByText('Add an hour of coaching').waitFor();
+    assert.equal(await inbox.getByText('Join the course').count(), 0, 'the upsell takes the place of the offer');
+    await inbox.waitForTimeout(400);
+    await snap(inbox, 'upsell');
+    await fits(inbox, 'the upsell');
+    await inbox.getByRole('button', { name: 'No thanks' }).click();
+    await inbox.getByText('Join the course').waitFor();
+    await inbox.goto(mail.text.match(/http\S+\/stop\/\w+/)[0]);
+    await snap(inbox, 'stop');
+    await inbox.getByRole('button', { name: 'Stop the emails' }).click();
+    await inbox.getByText('You will get no more emails about this webinar.').waitFor();
+    await inbox.close();
+  }
+  console.log('ok     webinar: time zone, giveaway, email with a personal link, offer and upsell');
+
   await page.route(`${base}/plain.html`, (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><script type="module" src="/prestige-player.js"></script>

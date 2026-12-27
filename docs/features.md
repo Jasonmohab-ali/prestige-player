@@ -22,6 +22,10 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Offer with a button at a chosen moment | `callToAction` |
 | Webinar: registration, one start or a choice of times, countdown, watching along with the clock, no skipping ahead, and an offer that stays | `webinar`, `stickyOffer`, `behavior.noSkipAhead` |
 | Webinar screens in your own brand: logo, colors, photo, host, layout and three timers | `webinar.theme`, `webinar.logo`, `webinar.timer` and more |
+| Choosing a time zone, both on the form and during the countdown | `webinar.timeZonePicker` |
+| Giveaway right after registering, at a moment or at the end | `giveaway` |
+| Upsell after a click on the offer or at a moment | `upsell` |
+| Confirmation, reminder and follow-up by email, with a personal link | [Webinar emails](cloudflare.md#webinar-emails) |
 | Action bar, also as a YouTube subscribe button | `actionBar` |
 | Watermark with text, an image or viewer details | `watermark` |
 | Chapters in the timeline and menu | `chapters` |
@@ -46,6 +50,7 @@ Loom and Vimeo as full sources, the webinar and the version without React were a
 
 - Connections that only exist inside WordPress: page builders, course plugins, shortcodes, dynamic fields and SEO plugins.
 - Ready-made connections to individual email programs. The webhook reaches them through Make, Zapier, n8n or your own address.
+- Newsletters and sales campaigns. The Worker only sends the three emails around a webinar.
 - Several users with their own permissions in the admin. There is one password.
 - An admin screen for popups. You place those in code.
 - Bunny.net as its own source. An HLS link from Bunny works; the copy lock does not.

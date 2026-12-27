@@ -3,7 +3,7 @@ import { rememberEmailGiven } from '../core/storage';
 import { readableOn } from '../core/style';
 import { parseTime, percentOf } from '../core/time';
 import { fillTemplate } from '../core/watermark';
-import type { TimedOverlay, Viewer } from '../core/types';
+import type { Registration, TimedOverlay, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { ReplayIcon } from './icons';
 
@@ -31,7 +31,7 @@ export function Captions() {
   );
 }
 
-export type OnEmail = (email: string, videoId: string, details?: { name?: string; startsAt?: string }) => Promise<void> | void;
+export type OnEmail = (email: string, videoId: string, details?: { name?: string; startsAt?: string; timeZone?: string }) => Promise<void> | void;
 
 interface ContactFormProps {
   settings: { headline: string; bottomText: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
@@ -48,8 +48,8 @@ interface ContactFormProps {
   /** Extra fields above the name. */
   fields?: ReactNode;
   /** What the extra fields add to the registration, read when sending. */
-  extra?: () => { startsAt?: string };
-  onDone: (registration: { email: string; name?: string; startsAt?: string }) => void;
+  extra?: () => { startsAt?: string; timeZone?: string };
+  onDone: (registration: Registration) => void;
   children?: ReactNode;
 }
 
@@ -134,7 +134,7 @@ export function EmailCapture({ onEmail }: { onEmail: OnEmail | undefined }) {
 }
 
 export function CallToAction() {
-  const { controller, config, labels } = usePlayer();
+  const { controller, config, labels, onTakeOffer } = usePlayer();
   const settings = config.callToAction;
   const ended = usePlayerState((state) => state.ended);
   const live = usePlayerState((state) => state.live);
@@ -148,7 +148,7 @@ export function CallToAction() {
       {settings.showButton && href && (
         <a className="pp-cta" href={href} {...(settings.openInNewTab && { target: '_blank', rel: 'noopener' })}
           style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.buttonRadius)}
-          onClick={() => controller.emit('cta-click', href)}>{settings.buttonText}</a>
+          onClick={() => { controller.emit('cta-click', href); onTakeOffer(); }}>{settings.buttonText}</a>
       )}
       {ended && !live
         ? settings.showRewatch && <button type="button" className="pp-link" onClick={() => controller.replay()}><ReplayIcon />{labels.replay}</button>

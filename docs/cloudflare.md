@@ -17,6 +17,7 @@ Then open `/admin` and sign in with the password from `ADMIN_TOKEN`. Under Setti
 | --- | --- | --- |
 | `STREAM`, with Cloudflare Stream turned on in your account | Uploading, locking and captioning videos | Remove the line; no video can be locked |
 | `AUDIO`, an R2 bucket | Uploading and locking mp3 files | Audio only works as an open link |
+| `EMAIL`, with [Cloudflare Email Service](#webinar-emails) turned on for your domain | Confirmation, reminder and follow-up of a webinar | No emails are sent |
 | `WEBHOOK_URL` | Passing on emails and watch progress | Everything stays in the admin |
 
 For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the slashes in front of `r2_buckets` in `wrangler.jsonc`. Stream, R2 and D1 are paid by use after their free allowance; check the current prices at Cloudflare.
@@ -25,17 +26,17 @@ For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the sla
 
 | Screen | Does |
 | --- | --- |
-| Videos | Add by link, from Cloudflare or by uploading (video up to 200 MB, mp3 up to 60 MB). Chapters, captions, overlays, webinar, email form, offer and the code to place it |
+| Videos | Add by link, from Cloudflare or by uploading (video up to 200 MB, mp3 up to 60 MB). Chapters, captions, overlays, webinar with emails, giveaway and upsell, email form, offer and the code to place it |
 | Playlists | Put videos in order, set the countdown and get the code to place it |
 | Styles | Shape, color, start button, loading indicator, control bar, buttons, logo and watermark, with a live preview |
 | Security | Which videos are locked, and looking up a viewer code from a leaked recording |
 | Analytics | Per video and per period, with the point where viewers drop off |
 | Viewers | Who left an email address or was recognized, what they watched, CSV download, and forgetting someone |
-| Settings | Allowed websites, default style, language of the player and whether to keep what each viewer watches |
+| Settings | Allowed websites, default style, language of the player, sender of the emails and whether to keep what each viewer watches |
 
 There is one password for everyone who uses the admin. Signing in lasts twelve hours. Change `ADMIN_TOKEN` and everyone is signed out at once. `LOGIN_LIMITER` in `wrangler.jsonc` slows down password guessing.
 
-Uploaded images and captions can be 1 MB, are stored in D1 and can be opened by anyone with the link.
+Uploaded images and captions can be 1 MB and a pdf for a giveaway 1.9 MB. They are stored in D1 and can be opened by anyone with the link.
 
 ## Viewers
 
@@ -47,9 +48,29 @@ By default the admin only knows who filled in the email form or registered for a
 
 The first one is certain. The other two come from the browser and can be made up, so do not base certificates or payments on them.
 
-Under Viewers you also see how many people registered for each webinar session. The CSV download has the chosen session in the column `session`.
+Under Viewers you also see how many people registered for each webinar session. The CSV download has the chosen session in the column `session` and the viewer's time zone in `time_zone`.
 
 This is personal data. Mention it in your privacy statement and check whether you need permission. "Forget this viewer" removes the email address and the link with what they watched; the anonymous counts stay.
+
+## Webinar emails
+
+The Worker can send three emails per webinar: a confirmation right after registering, a reminder before the start and a follow-up afterwards. All three are off until you turn them on and write them under Webinar emails in the video's settings, where you also see a preview and can send yourself a test.
+
+1. Set up your domain in the Cloudflare dashboard under Email Service, or with `npx wrangler email sending enable yourdomain.com`. The domain has to use Cloudflare for its DNS.
+2. Remove the slashes in front of `send_email` in `wrangler.jsonc`, run the migrations and deploy.
+3. Enter the sender in the admin under Settings: a name and an address on that domain.
+4. Turn on the emails with the webinar and send yourself a test.
+
+Good to know:
+
+- **Plan.** On the free Workers plan Cloudflare only delivers to addresses you have verified yourself. To reach everybody you need the paid plan. Email Service is in beta: check the [current limits and prices](https://developers.cloudflare.com/email-service/platform/pricing/).
+- **Only for the webinar.** Cloudflare allows emails about something people signed up for, not newsletters or campaigns. Send your sales series from an email program, fed by the [webhook](#webhook).
+- **Texts.** `{name}`, `{title}`, `{time}`, `{link}` and `{giveaway}` are filled in. On a line of their own, the last two become a button. `{time}` is in the time zone the viewer had when registering, and names that zone.
+- **Personal link.** The button opens the webinar without registering again, also on another device. Whoever gets the email forwarded can use it too.
+- **Unsubscribing.** Every email has a link that stops the emails about that webinar.
+- **Timing.** `triggers` in `wrangler.jsonc` checks every five minutes what is due. A reminder is skipped when someone registers so late that the confirmation says the same. Nothing is sent for a video that is not published, and nobody gets the same email twice. Temporary failures are tried again.
+- **Earlier registrations.** People who registered before version 0.5.0 have no personal link and get no emails.
+- **Privacy.** For these emails the Worker also keeps the time zone, the page someone registered on and which emails were sent. Mention the emails in your privacy statement. "Forget this viewer" removes all of it.
 
 ## Webhook
 
@@ -58,7 +79,7 @@ Set the address with `npx wrangler secret put WEBHOOK_URL`. The Worker then send
 | `type` | When | Fields |
 | --- | --- | --- |
 | `email` | Someone fills in the email form | `email`, `name`, `videoId` |
-| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt`: the session, also when the viewer chose it |
+| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt`: the session, also when the viewer chose it, `timeZone` |
 | `start` | A view begins | `videoId`, `title`, `sessionId`, `viewer`, `percent` |
 | `progress` | 25, 50 and 75 percent really watched; skipping ahead does not count | same |
 | `complete` | 95 percent really watched | same, with `percent: 100` |
@@ -83,6 +104,8 @@ Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: t
 | `GET /embed/:id`, `/embed-list/:id` | everyone | Only the player, for an iframe |
 | `GET /files/:id` | everyone | Uploaded image or captions |
 | `GET /poster/:id` | everyone | Still image of a published locked video |
+| `GET`, `POST /stop/:seat` | receiver of an email | Stop the emails about a webinar |
+| `GET /api/seat/:seat` | receiver of an email | Registration that belongs to a personal link |
 | `GET /sitemap.xml`, `/robots.txt` | everyone | For search engines |
 | `POST /api/play/:id` | viewer with access | Open a locked video: ticket for ten minutes, viewer code |
 | `POST /api/part` | player with a ticket | One encrypted piece |
@@ -91,10 +114,11 @@ Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: t
 | `GET`, `DELETE /api/viewers`, `GET /api/viewers?viewer=` | admin | Viewers, one viewer, forgetting a viewer |
 | `GET /api/emails`, `/api/emails.csv` | admin | Email addresses |
 | `GET`, `PUT`, `DELETE /api/media/:id` | admin | Media library |
+| `GET`, `POST /api/mails/:id` | admin | Which emails were sent, and sending a test |
 | `GET /api/playlists`, `PUT`, `DELETE /api/playlists/:id` | admin | Playlists |
 | `GET /api/styles`, `PUT`, `DELETE /api/styles/:id` | admin | Styles |
 | `GET`, `PUT /api/settings` | admin | Settings |
-| `POST /api/files`, `POST /api/audio` | admin | Upload an image, captions or an mp3 |
+| `POST /api/files`, `POST /api/audio` | admin | Upload an image, captions, a pdf or an mp3 |
 | `GET`, `POST /api/stream` | admin | List or upload videos in Cloudflare |
 | `POST /api/captions/:id` | admin | Have captions created: `{ "language": "en" }` |
 

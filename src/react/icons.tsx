@@ -24,4 +24,5 @@ export const PipIcon = () => <Icon><rect x="3" y="5" width="18" height="14" rx="
 export const FullscreenIcon = () => <Icon><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></Icon>;
 export const ExitFullscreenIcon = () => <Icon><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /></Icon>;
 export const CloseIcon = () => <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>;
+export const GiftIcon = () => <Icon><rect x="4" y="11" width="16" height="9" rx="1.500" /><path d="M3 7.500h18V11H3zM12 7.500V20M12 7.500C9.500 7.500 7.500 6.500 7.500 5S10.500 2.800 12 7.500c1.500-4.700 4.500-4 4.500-2.500S14.500 7.500 12 7.500Z" /></Icon>;
 export const CheckIcon = () => <Icon><path d="m5 12.5 4.5 4.500L19 7.5" /></Icon>;

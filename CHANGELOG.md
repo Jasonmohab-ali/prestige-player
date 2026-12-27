@@ -2,6 +2,20 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.5.0 (27 December 2026)
+
+- Webinar: viewers see which time zone the times are in and can choose another, on the form and during the countdown (`timeZonePicker`, on by default). The form now also shows the date of a webinar with one start
+- Webinar: a confirmation, a reminder and a follow-up by email, sent by the Worker through Cloudflare Email Service. Off by default; you write them per webinar, with a preview and a test. Every email has a personal button that skips registering again and a link to stop the emails. [Setting it up](docs/cloudflare.md#webinar-emails)
+- `giveaway`: something free right after registering, at a moment or at the end, also named on the registration form
+- `upsell`: a second offer after a click on the first one, or at a moment
+- Admin: all of this per video, the sender under Settings, and uploading a pdf for the giveaway
+- `onEmail` receives `details.timeZone`, the webhook sends it with a registration, and the CSV download has a new last column `time_zone`
+- New events `giveaway-show`, `giveaway-click`, `upsell-show`, `upsell-click` and `upsell-decline`
+- Fixed: leaving fullscreen right after entering it could be ignored
+- Changed: the label `ownTimeZone` is gone, `timeZone` and `freeWith` are new. This only matters if you wrote your own texts
+
+When updating the Worker, run `npx wrangler d1 migrations apply prestige-player --remote` before you deploy.
+
 ## 0.4.0 (27 December 2026)
 
 - New standard look: black and white, for the player, the webinar and the admin. Players with a `brandColor` of their own keep it; those without one had a crimson start button and now get a white one. Set `style: { brandColor: '#b3203f' }` to keep the old color

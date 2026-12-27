@@ -21,6 +21,9 @@ const audio: NonNullable<Env['AUDIO']> = {
   },
   delete: async (key) => { sounds.delete(key); },
 };
+/** Emails land here instead of with someone. */
+const outbox: unknown[] = [];
+const email: NonNullable<Env['EMAIL']> = { send: async (message) => { outbox.push(message); } };
 const worker = createWorker({
   authorize: (request) => {
     const viewer = request.headers.get('Cookie')?.match(/member=([^;]+)/)?.[1];
@@ -28,4 +31,8 @@ const worker = createWorker({
   },
 });
 
-export default { fetch: (request: Request, env: Env, context: Parameters<typeof worker.fetch>[2]) => worker.fetch(request, { ...env, STREAM: stream, AUDIO: audio }, context) };
+export default {
+  fetch: (request: Request, env: Env, context: Parameters<typeof worker.fetch>[2]) => (new URL(request.url).pathname === '/test/outbox'
+    ? Response.json(outbox) : worker.fetch(request, { ...env, STREAM: stream, AUDIO: audio, EMAIL: email }, context)),
+  scheduled: worker.scheduled,
+};

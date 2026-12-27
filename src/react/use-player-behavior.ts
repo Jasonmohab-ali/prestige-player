@@ -97,7 +97,8 @@ export function useFullscreen(controller: PlayerController, root: RefObject<HTML
   }, [mode]);
 
   const toggle = () => {
-    if (mode === 'native') void document.exitFullscreen();
+    // The browser knows before the next render does, which matters when someone presses twice quickly.
+    if (root.current && document.fullscreenElement === root.current) void document.exitFullscreen();
     else if (mode === 'page') setMode('off');
     else if (root.current?.requestFullscreen) root.current.requestFullscreen().catch(() => setMode('page'));
     else {

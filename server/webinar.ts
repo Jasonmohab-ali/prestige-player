@@ -1,6 +1,6 @@
-import { mergePresets, resolvePreset } from '../src/core/presets';
+import { defaultTexts, mergePresets, resolvePreset } from '../src/core/presets';
 import { hasOwnStart } from '../src/core/schedule';
-import type { WebinarConfig } from '../src/core/types';
+import type { Language, PresetConfig, WebinarConfig } from '../src/core/types';
 import { HttpError } from './http';
 import { resolveMedia, type MediaRow } from './library';
 import type { Env } from './types';
@@ -8,12 +8,26 @@ import type { Env } from './types';
 /** The clock of a viewer may run slightly ahead. */
 const CLOCK_MARGIN = 60_000;
 
-/** Settings of a webinar, also when they come from its style. Null for any other video. */
-export async function readWebinar(env: Env, row: MediaRow): Promise<WebinarConfig | null> {
+/** All settings of a video, also when they come from its style. */
+export async function readPreset(env: Env, row: MediaRow): Promise<{ preset: PresetConfig; language: Language }> {
   const { config } = await resolveMedia(env, row, '');
-  const { webinar } = mergePresets(resolvePreset(config.preset), config.options);
+  const language = config.language ?? 'en';
+  return { preset: mergePresets(defaultTexts(language), resolvePreset(config.preset), config.options), language };
+}
+
+/** Settings of a webinar. Null for any other video. */
+export async function readWebinar(env: Env, row: MediaRow): Promise<WebinarConfig | null> {
+  const { webinar } = (await readPreset(env, row)).preset;
   return webinar.enabled ? webinar : null;
 }
+
+const isoDate = (value: string | null | undefined): string | null => {
+  const time = Date.parse(value ?? '');
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+};
+
+/** Start of someone's session. With one date for everybody that is always the current date, also when it moved after registering. */
+export const sessionStartOf = (webinar: WebinarConfig, registered: string | null): string | null => isoDate(hasOwnStart(webinar) ? registered : webinar.startsAt);
 
 /** Furthest a session can be booked ahead. */
 const LONGEST_AHEAD = 400 * 86_400_000;
