@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { rememberEmailGiven } from '../core/storage';
+import { readableOn } from '../core/style';
 import { parseTime, percentOf } from '../core/time';
 import { fillTemplate } from '../core/watermark';
 import type { TimedOverlay, Viewer } from '../core/types';
@@ -16,7 +17,7 @@ export function safeHref(link: string | undefined): string | undefined {
 }
 
 export const buttonStyle = (color?: string, text?: string, radius?: number): CSSProperties => ({
-  ...(color && { background: color }), ...(text && { color: text }), ...(radius !== undefined && { borderRadius: radius }),
+  ...(color && { background: color, color: text || readableOn(color) }), ...(!color && text && { color: text }), ...(radius !== undefined && { borderRadius: radius }),
 });
 
 export function Captions() {
@@ -34,7 +35,10 @@ export type OnEmail = (email: string, videoId: string, details?: { name?: string
 
 interface ContactFormProps {
   settings: { headline: string; bottomText: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
-  text?: string;
+  /** Takes the place of the heading; use the id for the element that names the form. */
+  intro?: (titleId: string) => ReactNode;
+  /** Look of the form as a screen of its own. */
+  frame?: { className: string; style: CSSProperties; 'data-layout'?: string };
   askName?: boolean;
   /** Only for a form that follows a click, otherwise the page would scroll to it. */
   takesFocus?: boolean;
@@ -50,7 +54,7 @@ interface ContactFormProps {
 }
 
 /** Asks for an email address, and a name if you want that too. Continues only after the address has been stored. */
-export function ContactForm({ settings, text, askName, takesFocus, known, fields, extra, onEmail, onDone, children }: ContactFormProps) {
+export function ContactForm({ settings, intro, frame, askName, takesFocus, known, fields, extra, onEmail, onDone, children }: ContactFormProps) {
   const { controller, labels } = usePlayer();
   const [isSending, setSending] = useState(false);
   const [error, setError] = useState<{ field: 'name' | 'email' | null; text: string } | null>(null);
@@ -83,30 +87,31 @@ export function ContactForm({ settings, text, askName, takesFocus, known, fields
   });
 
   return (
-    <form className="pp-modal" noValidate aria-labelledby={`${id}-title`} onSubmit={(event) => void submit(event)}>
-      <p className="pp-headline" id={`${id}-title`}>{settings.headline}</p>
-      {text && <p className="pp-small">{text}</p>}
-      <div className="pp-field" data-stacked={askName || fields ? true : undefined}>
-        {fields}
-        {!known && askName && (
-          <>
-            <label className="pp-sr" htmlFor={`${id}-name`}>{labels.name}</label>
-            <input {...field('name')} type="text" autoComplete="name" maxLength={120} />
-          </>
-        )}
-        {!known && (
-          <>
-            <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
-            <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
-          </>
-        )}
-        <button type="submit" className="pp-cta" disabled={isSending} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
-          {isSending ? labels.sending : settings.buttonText}
-        </button>
+    <form {...frame} className={frame?.className ?? 'pp-modal'} noValidate aria-labelledby={`${id}-title`} onSubmit={(event) => void submit(event)}>
+      {intro ? intro(`${id}-title`) : <p className="pp-headline" id={`${id}-title`}>{settings.headline}</p>}
+      <div className="pp-form">
+        <div className="pp-field" data-stacked={askName || fields ? true : undefined}>
+          {fields}
+          {!known && askName && (
+            <>
+              <label className="pp-sr" htmlFor={`${id}-name`}>{labels.name}</label>
+              <input {...field('name')} type="text" autoComplete="name" maxLength={120} />
+            </>
+          )}
+          {!known && (
+            <>
+              <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
+              <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
+            </>
+          )}
+          <button type="submit" className="pp-cta" disabled={isSending} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
+            {isSending ? labels.sending : settings.buttonText}
+          </button>
+        </div>
+        {error && <p className="pp-error" id={`${id}-error`} role="alert">{error.text}</p>}
+        {settings.bottomText && <p className="pp-small">{settings.bottomText}</p>}
+        {children}
       </div>
-      {error && <p className="pp-error" id={`${id}-error`} role="alert">{error.text}</p>}
-      {settings.bottomText && <p className="pp-small">{settings.bottomText}</p>}
-      {children}
     </form>
   );
 }

@@ -6,7 +6,7 @@ const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
 const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-const PAGE_CSS = `body { margin: 0; padding: clamp(16px, 4vw, 48px); font: 1.0625rem/1.55 system-ui, sans-serif; color: #1c1216; background: #f3f1f2; }
+const PAGE_CSS = `body { margin: 0; padding: clamp(16px, 4vw, 48px); font: 1.0625rem/1.55 system-ui, sans-serif; color: #000; background: #fff; }
 main { max-width: 1040px; margin: 0 auto; }
 h1 { margin: 20px 0 8px; font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.15; }
 p { max-width: 68ch; }`;

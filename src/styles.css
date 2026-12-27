@@ -1,7 +1,7 @@
 /* Prestige Player. src/core/style.ts turns a player's style into the variables below. */
 .pp, .pp-playlist, .pp-dialog, .pp-trigger, .pp-trigger-button, .pp-timestamp, .pp-report {
-  --pp-brand-color: var(--pp-brand, #b3203f);
-  --pp-on-brand-color: var(--pp-on-brand, #fff);
+  --pp-brand-color: var(--pp-brand, #fff);
+  --pp-on-brand-color: var(--pp-on-brand, #000);
   box-sizing: border-box;
 }
 .pp *, .pp-playlist *, .pp-dialog *, .pp-report * { box-sizing: border-box; }
@@ -16,7 +16,7 @@
   outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #000;
 }
 .pp-stage {
-  position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; background: var(--pp-background, #17090e);
+  position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; background: var(--pp-background, #000);
   border-radius: inherit;
 }
 .pp-video, .pp-mount, .pp-frame { position: absolute; inset: 0; }
@@ -33,7 +33,7 @@
   line-height: 1.2; text-wrap: balance; background: linear-gradient(transparent, rgb(0 0 0 / .7));
 }
 .pp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pp-failed { padding: 1.5rem; background: #17090e; }
+.pp-failed { padding: 1.5rem; background: #111; }
 
 /* Start button and loading indicator */
 .pp-start {
@@ -82,7 +82,7 @@
 }
 
 /* Controls */
-.pp-controls { position: absolute; inset: auto 0 0; padding: 36px 12px 8px; color: var(--pp-icons, inherit); background: linear-gradient(transparent, var(--pp-bar, rgb(10 2 5 / .84))); transition: opacity .2s, visibility .2s; z-index: 2; pointer-events: none; }
+.pp-controls { position: absolute; inset: auto 0 0; padding: 36px 12px 8px; color: var(--pp-icons, inherit); background: linear-gradient(transparent, var(--pp-bar, rgb(0 0 0 / .84))); transition: opacity .2s, visibility .2s; z-index: 2; pointer-events: none; }
 .pp-controls > * { pointer-events: auto; }
 .pp-controls[data-hidden] { opacity: 0; visibility: hidden; }
 /* Anyone using the buttons with the keyboard keeps them in view. */
@@ -100,6 +100,8 @@
 .pp-time { padding: 0 8px; font-size: calc(.875rem * var(--pp-control-scale, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pp-volume { display: flex; align-items: center; }
 .pp-volume input {
+  /* Browsers give a slider a color of their own. */
+  color: inherit;
   appearance: none; width: 68px; height: 4px; margin: 0 8px 0 2px; border-radius: 4px; cursor: pointer;
   background: color-mix(in srgb, currentColor 35%, transparent) linear-gradient(currentColor, currentColor) 0 / 100% 100% no-repeat;
 }
@@ -116,7 +118,7 @@
 .pp-thumb { position: absolute; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: currentColor; pointer-events: none; }
 .pp-tip {
   position: absolute; bottom: 26px; transform: translateX(-50%); display: grid; justify-items: center; padding: 5px 8px; border-radius: var(--pp-control-radius, 6px);
-  background: var(--pp-bar-solid, rgb(18 6 10 / .94)); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; z-index: 3;
+  background: var(--pp-bar-solid, rgb(0 0 0 / .94)); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; z-index: 3;
 }
 .pp-tip img { width: 128px; height: 72px; object-fit: cover; border-radius: 3px; margin-bottom: 4px; }
 .pp-tip span:empty { display: none; }
@@ -125,7 +127,7 @@
 .pp-menu { position: relative; }
 .pp-panel {
   position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 150px; max-height: min(280px, 42cqi); overflow: auto; padding: 6px;
-  border-radius: calc(var(--pp-control-radius, 6px) + 2px); background: var(--pp-bar-solid, rgb(24 8 13 / .97)); color: var(--pp-icons, #fff); box-shadow: 0 10px 34px rgb(0 0 0 / .45); z-index: 5;
+  border-radius: calc(var(--pp-control-radius, 6px) + 2px); background: var(--pp-bar-solid, rgb(17 17 17 / .97)); color: var(--pp-icons, #fff); box-shadow: 0 10px 34px rgb(0 0 0 / .45); z-index: 5;
 }
 .pp-panel[data-wide] { width: min(320px, 78cqi); }
 .pp-option {
@@ -135,30 +137,30 @@
 .pp-option:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .pp-option[aria-pressed='true'] { background: var(--pp-brand-color); color: var(--pp-on-brand-color); font-weight: 600; }
 .pp-option-time { font-variant-numeric: tabular-nums; opacity: .85; }
-.pp-search input { width: 100%; padding: 9px 10px; border: 1px solid rgb(255 255 255 / .5); border-radius: 5px; background: #fff; color: #17090e; }
+.pp-search input { width: 100%; padding: 9px 10px; border: 1px solid rgb(255 255 255 / .5); border-radius: 5px; background: #fff; color: #000; }
 .pp-results p { margin: 0; padding: 10px; font-size: .875rem; }
 
 /* Look per skin */
 .pp[data-skin='business'] .pp-controls { padding: 0 8px; background: var(--pp-bar, var(--pp-brand-color)); color: var(--pp-icons, var(--pp-on-brand-color)); }
 .pp[data-skin='business'] .pp-progress { position: absolute; inset: -12px 0 auto; }
 .pp[data-skin='business'] .pp-track { gap: 2px; }
-.pp[data-skin='business'] .pp-segment { background: rgb(0 0 0 / .5); }
-.pp[data-skin='business'] .pp-played { background: var(--pp-progress, #fff); }
-.pp[data-skin='basic'] .pp-controls { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: var(--pp-bar, rgb(12 4 7 / .86)); }
+.pp[data-skin='business'] .pp-segment { background: color-mix(in srgb, currentColor 34%, var(--pp-brand-color)); }
+.pp[data-skin='business'] .pp-played { background: var(--pp-progress, currentColor); }
+.pp[data-skin='basic'] .pp-controls { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: var(--pp-bar, rgb(0 0 0 / .86)); }
 .pp[data-skin='basic'] .pp-progress { flex: 1; order: 1; min-width: 40px; }
 .pp[data-skin='basic'] .pp-buttons { display: contents; }
 .pp[data-skin='basic'] .pp-spacer { display: none; }
 .pp[data-skin='basic'] :is(.pp-volume, .pp-menu, .pp-volume ~ .pp-button) { order: 2; }
 .pp[data-skin='pill'] .pp-controls {
   inset: auto 14px 14px; display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 99px;
-  background: var(--pp-bar, rgb(20 7 11 / .8)); backdrop-filter: blur(14px);
+  background: var(--pp-bar, rgb(0 0 0 / .8)); backdrop-filter: blur(14px);
 }
 .pp[data-skin='pill'] .pp-progress { flex: 1; order: 1; min-width: 40px; }
 .pp[data-skin='pill'] .pp-buttons { display: contents; }
 .pp[data-skin='pill'] .pp-spacer { display: none; }
 .pp[data-skin='pill'] :is(.pp-volume, .pp-menu, .pp-volume ~ .pp-button) { order: 2; }
 .pp[data-skin='pill'] .pp-button { border-radius: 99px; }
-.pp[data-skin='stacked'], .pp[data-audio] { background: var(--pp-bar-solid, #17090e); color: var(--pp-icons, #fff); }
+.pp[data-skin='stacked'], .pp[data-audio] { background: var(--pp-bar-solid, #111); color: var(--pp-icons, #fff); }
 .pp[data-skin='stacked'] .pp-stage { color: #fff; }
 .pp[data-skin='stacked'] > .pp-controls, .pp[data-audio] > .pp-controls { position: relative; inset: auto; padding: 4px 12px 8px; background: none; pointer-events: auto; }
 .pp[data-skin='stacked'] > .pp-controls[data-hidden], .pp[data-audio] > .pp-controls[data-hidden] { opacity: 1; visibility: visible; }
@@ -184,7 +186,7 @@
 }
 .pp-watermark span { padding: .25em .6em; border-radius: 3px; }
 .pp-watermark img { display: block; max-width: calc(12cqi * var(--pp-watermark-scale, 1)); max-height: calc(12cqi * var(--pp-watermark-scale, 1)); }
-.pp-overlay { position: absolute; max-width: 46%; padding: .5em .8em; border-radius: 6px; background: rgb(18 6 10 / .82); font-size: .9375rem; pointer-events: none; }
+.pp-overlay { position: absolute; max-width: 46%; padding: .5em .8em; border-radius: 6px; background: rgb(0 0 0 / .82); font-size: .9375rem; pointer-events: none; }
 .pp-overlay a { color: #fff; pointer-events: auto; }
 .pp-overlay img { display: block; max-width: 100%; max-height: 90px; }
 [data-position='top-left'] { top: 12px; left: 12px; }
@@ -194,31 +196,77 @@
 [data-position='center'] { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 .pp-modal {
   position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px 24px;
-  overflow: auto; margin: 0; text-align: center; background: rgb(18 6 10 / var(--pp-shade, 90%));
+  overflow: auto; margin: 0; text-align: center; background: rgb(0 0 0 / var(--pp-shade, 90%));
 }
 .pp-headline { margin: 0; max-width: 34ch; font-size: clamp(1.0625rem, 3.6cqi, 1.875rem); font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .pp-small { margin: 0; max-width: 56ch; font-size: .875rem; }
-.pp-error { margin: 0; padding: .3em .7em; border-radius: 4px; background: #fff; color: #9b0f2c; font-size: .875rem; font-weight: 600; }
+.pp-error { margin: 0; padding: .3em .7em; border-radius: 4px; background: #fff; color: #b00020; font-size: .875rem; font-weight: 600; }
 .pp-field { display: flex; gap: 8px; width: min(440px, 100%); }
-.pp-field input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 2px solid transparent; background: #fff; color: #17090e; }
+.pp-field input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 2px solid transparent; background: #fff; color: #000; }
 .pp-field[data-stacked] { flex-direction: column; width: min(340px, 100%); }
 .pp-field[data-stacked] input { flex: none; }
 /* Long enough for a day and a time, with the same look as the other fields. */
-.pp-field select { height: 44px; min-width: 0; padding: 0 10px; border: 2px solid transparent; background: #fff; color: #17090e; font: inherit; }
+.pp-field select { height: 44px; min-width: 0; padding: 0 10px; border: 2px solid transparent; background: #fff; color: #000; font: inherit; }
 .pp-field-label { font-size: .875rem; font-weight: 600; text-align: start; }
 .pp-live {
   position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 0 .7em; max-width: calc(100% - 90px); margin: 0; padding: .35em .7em; border-radius: 4px;
-  background: rgb(18 6 10 / .82); color: #fff; font-size: clamp(.8125rem, 1.7cqi, .9375rem); line-height: 1.4; pointer-events: none;
+  background: rgb(0 0 0 / .82); color: #fff; font-size: clamp(.8125rem, 1.7cqi, .9375rem); line-height: 1.4; pointer-events: none;
 }
 .pp-live[data-corner='right'] { left: auto; right: 12px; }
 .pp[data-audio] .pp-live { position: static; max-width: none; order: 1; }
-.pp-moment { margin: 0; font-size: 1rem; font-weight: 600; }
-.pp-countdown { display: flex; gap: clamp(10px, 3cqi, 26px); font-size: .8125rem; }
-.pp-countdown span { display: grid; min-width: 3.4em; }
-.pp-countdown b { font-size: clamp(1.5rem, 7cqi, 3.25rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* Screens around a webinar. The colors come from the settings, everything else follows the text color. */
+.pp-form { display: contents; }
+/* The player keeps its shape, but grows when the screen needs more room, for example on a phone. */
+.pp:not([data-audio], [data-sticky]) .pp-stage:has(> .pp-webinar) { display: grid; overflow: clip; min-height: auto; }
+/* Otherwise a dark line shines through at the rounded corners. */
+.pp-stage:has(> .pp-webinar) { background: none; }
+.pp-stage:has(> .pp-webinar) > .pp-poster { visibility: hidden; }
+.pp:not([data-audio], [data-sticky]) .pp-webinar { position: relative; overflow: visible; }
+.pp[data-fullscreen] .pp-webinar { overflow: auto; }
+.pp[data-audio] .pp-stage:has(> .pp-webinar) { min-height: 380px; }
+.pp-webinar { --line: color-mix(in srgb, currentColor 55%, transparent); gap: 18px; padding: clamp(24px, 5cqi, 72px); background: var(--pp-screen); color: var(--pp-ink); border-radius: inherit; }
+/* Without this edge a white screen disappears on a white page. */
+.pp-webinar::after { content: ''; position: absolute; inset: 0; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: inherit; pointer-events: none; }
+.pp-webinar > * { position: relative; }
+.pp-webinar > .pp-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pp-webinar > .pp-tone { position: absolute; inset: 0; background: var(--pp-screen); opacity: .82; }
+.pp-intro, .pp-webinar .pp-form { display: grid; justify-items: center; gap: 12px; width: min(440px, 100%); }
+.pp-webinar .pp-form { gap: 10px; }
+.pp-brand-logo { display: block; width: auto; height: auto; max-width: min(180px, 50cqi); max-height: clamp(28px, 6cqi, 52px); object-fit: contain; margin-bottom: clamp(4px, 1.6cqi, 18px); }
+.pp-webinar .pp-headline { font-size: clamp(1.5rem, 5cqi, 3.5rem); line-height: 1.05; letter-spacing: -.02em; }
+.pp-intro-text { margin: 0; max-width: 46ch; font-size: clamp(.9375rem, 1.7cqi, 1.0625rem); line-height: 1.5; }
+.pp-host { display: flex; align-items: center; gap: 12px; margin: clamp(2px, 1.2cqi, 14px) 0 0; text-align: start; font-size: .9375rem; line-height: 1.3; }
+.pp-host img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.pp-host span { display: grid; }
+.pp-webinar .pp-field { width: 100%; }
+.pp-webinar .pp-field :is(input, select) { width: 100%; border: 1px solid var(--line); background: color-mix(in srgb, currentColor 4%, var(--pp-screen)); color: inherit; }
+.pp-webinar .pp-field input::placeholder { color: inherit; opacity: .72; }
+.pp-webinar option, .pp-webinar optgroup { background: #fff; color: #000; }
+.pp-webinar .pp-cta { font-weight: 650; background: var(--pp-action); color: var(--pp-on-action); }
+.pp-webinar .pp-field .pp-cta { min-height: 46px; }
+.pp-webinar :focus-visible { outline-color: var(--pp-ink); box-shadow: 0 0 0 6px var(--pp-screen); }
+.pp-moment { margin: 0; font-size: clamp(1rem, 2cqi, 1.1875rem); font-weight: 600; text-wrap: balance; }
+.pp-countdown { display: flex; gap: clamp(12px, 2.6cqi, 26px); margin: 4px 0; color: var(--pp-timer, inherit); font-size: .8125rem; }
+.pp-countdown span { display: grid; justify-items: center; gap: 4px; }
+.pp-countdown b { font-size: clamp(2.25rem, 6cqi, 4.25rem); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pp-countdown[data-timer='boxes'] { gap: 8px; }
+.pp-countdown[data-timer='boxes'] span { width: clamp(70px, 9.4cqi, 96px); box-sizing: border-box; padding: 12px 4px 9px; border-radius: var(--pp-screen-radius, 6px); background: color-mix(in srgb, currentColor 11%, transparent); }
+.pp-countdown[data-timer='boxes'] b { font-size: clamp(1.625rem, 4.6cqi, 2.875rem); }
+.pp-countdown[data-timer='clock'] { gap: 0; }
+.pp-countdown[data-timer='clock'] b { font-size: clamp(2rem, 5.6cqi, 4rem); }
+.pp-countdown[data-timer='clock'] span + span b::before { content: ':'; padding-inline: .1em; opacity: .5; }
+.pp-countdown[data-timer='clock'] i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pp-countdown i { font-style: normal; }
+.pp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; }
+@container pp (min-width: 641px) {
+  .pp-webinar[data-layout='split'] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-content: safe center; align-items: center; gap: clamp(24px, 5cqi, 72px); text-align: start; }
+  .pp-webinar[data-layout='split'] :is(.pp-intro, .pp-form) { width: 100%; justify-items: start; }
+  .pp-webinar[data-layout='split'] .pp-links { justify-content: start; margin-inline-start: -8px; }
+}
 .pp-cta {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; cursor: pointer;
-  background: var(--pp-brand-color, #b3203f); color: var(--pp-on-brand-color, #fff); font-weight: 650; text-decoration: none;
+  background: var(--pp-brand-color, #fff); color: var(--pp-on-brand-color, #000); font-weight: 650; text-decoration: none;
 }
 .pp-cta:hover { filter: brightness(1.12); }
 .pp-cta:disabled { opacity: .7; cursor: progress; }
@@ -226,11 +274,11 @@
 .pp-link svg { width: 18px; height: 18px; }
 .pp-actionbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px;
-  background: #2b1119; border-radius: 0 0 var(--pp-radius, 8px) var(--pp-radius, 8px);
+  background: #111; border-radius: 0 0 var(--pp-radius, 8px) var(--pp-radius, 8px);
 }
 .pp-offer {
   display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 16px;
-  background: #2b1119; border-radius: 0 0 var(--pp-radius, 8px) var(--pp-radius, 8px);
+  background: #111; border-radius: 0 0 var(--pp-radius, 8px) var(--pp-radius, 8px);
 }
 .pp-offer > div { flex: 1 1 220px; }
 .pp-offer-title { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
@@ -244,7 +292,7 @@
 /* Docked in the corner and fullscreen */
 .pp-slot:has(> .pp[data-sticky]) { aspect-ratio: 16 / 9; }
 .pp[data-sticky] { position: fixed; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); z-index: 9000; box-shadow: 0 12px 44px rgb(0 0 0 / .42); }
-.pp-dismiss { position: absolute; top: 6px; right: 6px; z-index: 6; background: rgb(18 6 10 / .8); }
+.pp-dismiss { position: absolute; top: 6px; right: 6px; z-index: 6; background: rgb(0 0 0 / .8); }
 .pp[data-fullscreen] { box-shadow: none; width: 100%; height: 100%; display: flex; flex-direction: column; border-radius: 0; background: #000; }
 .pp[data-fullscreen] .pp-stage { flex: 1; min-height: 0; aspect-ratio: auto !important; border-radius: 0; background: #000; }
 .pp[data-page] { position: fixed; inset: 0; z-index: 9999; }
@@ -253,11 +301,11 @@
 /* Playlist */
 .pp-playlist {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 32%); overflow: hidden; color: var(--pp-list-text, #fff);
-  background: var(--pp-list-bg, #1f0c12); border: var(--pp-list-border, 0) solid var(--pp-brand-color); border-radius: var(--pp-list-radius, 10px);
+  background: var(--pp-list-bg, #111); border: var(--pp-list-border, 0) solid var(--pp-brand, #333); border-radius: var(--pp-list-radius, 10px);
 }
 .pp-playlist-player { position: relative; align-self: start; }
 .pp-playlist-player .pp { --pp-radius: 0px !important; }
-.pp-next { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(18 6 10 / .9); color: #fff; text-align: center; }
+.pp-next { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(0 0 0 / .9); color: #fff; text-align: center; }
 .pp-next p { margin: 0; font-size: 1.125rem; font-weight: 650; }
 .pp-list { position: relative; min-height: 220px; }
 .pp-list header { padding: 14px 16px 10px; }
@@ -276,9 +324,9 @@
 .pp-trigger-image img { display: block; width: 100%; border-radius: 8px; }
 .pp-trigger-button { font: inherit; font-weight: 650; }
 .pp-dialog { width: min(1040px, calc(100vw - 32px), calc((100dvh - 120px) * 16 / 9)); max-width: none; padding: 0; border: 0; overflow: visible; background: none; }
-.pp-dialog::backdrop { background: rgb(18 6 10 / .86); }
+.pp-dialog::backdrop { background: rgb(0 0 0 / .86); }
 .pp-dialog > .pp-dismiss { top: -48px; right: 0; color: #fff; }
-.pp-timestamp { padding: 0; border: 0; background: none; color: var(--pp-brand-color); font: inherit; font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pp-timestamp { padding: 0; border: 0; background: none; color: var(--pp-brand, currentColor); font: inherit; font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pp-report { margin: 0; }
 .pp-report figcaption { display: grid; gap: 2px; }
 .pp-report dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 14px 0; }
@@ -288,8 +336,8 @@
 .pp-chart svg { width: 100%; height: 160px; border-bottom: 1px solid currentColor; }
 .pp-axis { font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .pp-axis-x { grid-column: 2; display: flex; justify-content: space-between; }
-.pp-area { fill: var(--pp-brand-color); opacity: .14; }
-.pp-line { fill: none; stroke: var(--pp-brand-color); stroke-width: 2; }
+.pp-area { fill: var(--pp-brand, currentColor); opacity: .14; }
+.pp-line { fill: none; stroke: var(--pp-brand, currentColor); stroke-width: 2; }
 
 /* With these skins the timeline shares the row with the buttons and needs the space more. */
 @container pp (max-width: 760px) {
@@ -300,8 +348,7 @@
   .pp-controls { padding-inline: 6px; }
   .pp-button { min-width: calc(36px * min(var(--pp-control-scale, 1), 1)); padding: 0 5px; }
   .pp-modal { gap: 8px; padding: 10px 14px; }
-  .pp-stage:has(.pp-field[data-stacked]), .pp-stage:has(.pp-countdown) { min-height: 320px; }
-  .pp-stage:has(.pp-field[data-stacked] select) { min-height: 400px; }
+  .pp-webinar { gap: 14px; }
 }
 @container pp (max-width: 400px) {
   .pp-field { flex-direction: column; }

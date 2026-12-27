@@ -65,7 +65,9 @@ const webinarSettings: Setting[] = [
     setting('webinar', 'askName', 'Also ask for a name', { kind: 'toggle' }),
     setting('webinar', 'buttonText', 'Button text', { kind: 'text' }),
     setting('webinar', 'bottomText', 'Text below', { kind: 'text', multiline: true }, { help: 'For example what you use the address for.' }),
-    setting('webinar', 'buttonColor', 'Button color', color),
+    setting('webinar', 'hostName', 'Host', { kind: 'text' }),
+    setting('webinar', 'hostRole', 'About the host', { kind: 'text', placeholder: 'Founder of…' }),
+    setting('webinar', 'hostImage', 'Photo of the host', { kind: 'image' }, { help: 'Logo, colors and timer belong to the style, under Webinar screens.' }),
   ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled })),
   setting('webinar', 'schedule', 'Start', { kind: 'choice', options: { date: 'One moment for everybody', choice: 'Viewers choose a time' } }, { when: ({ webinar }) => webinar.enabled }),
   setting('webinar', 'startsAt', 'Starts on', { kind: 'date' }, { when: ({ webinar }) => webinar.enabled && webinar.schedule === 'date', help: 'In your own time zone. Viewers see a countdown until then. Empty: right after registering.' }),
@@ -227,7 +229,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     <main className="editor">
       <EditorBar back="#/videos" backLabel="Back to your videos" title={title || 'Video'} dirty={dirty} busy={busy} error={error} onSave={() => void save()}><Status published={published} /></EditorBar>
       <div className="hall">
-        <Stage key={preview.src === config.src ? 'open' : 'locked'} media={{ language: settings.language, ...preview }} title={title} style={style} onController={setController} />
+        <Stage key={preview.src === config.src ? 'open' : 'locked'} media={{ language: settings.language, ...preview }} title={title} style={style} webinar={effective.webinar.enabled ? options.webinar : undefined} onController={setController} />
       </div>
       <Timeline controller={controller} chapters={config.chapters ?? []} overlays={overlays} config={effective}
         onOpen={(next, percent) => { setGroup(next); if (controller) void jumpTo(controller, percent); }} />

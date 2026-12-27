@@ -199,6 +199,23 @@ export interface WebinarConfig {
   recordingNote: string;
   /** After the session people can still watch at their own pace. */
   replay: boolean;
+  /** Look of the screens around the webinar: white on black, or black on white. */
+  theme: 'dark' | 'light';
+  /** split: your story on the left, the form or the timer on the right. Narrow players always use center. */
+  layout: 'split' | 'center';
+  /** Your logo on these screens. Without one, the logo of the player is used. */
+  logo?: string;
+  /** Background and text color. Empty: those of the theme. */
+  background?: string;
+  color?: string;
+  /** Photo behind the screens, toned down by the background color so the text stays readable. */
+  backgroundImage?: string;
+  hostName: string;
+  hostRole: string;
+  hostImage?: string;
+  /** plain: large figures. boxes: every figure in its own box. clock: one line with colons. */
+  timer: 'plain' | 'boxes' | 'clock';
+  timerColor?: string;
   buttonColor?: string;
   buttonTextColor?: string;
   radius: number;

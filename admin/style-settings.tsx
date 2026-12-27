@@ -15,6 +15,9 @@ const auto = { kind: 'color', optional: true } as const;
 const drawShape = (shape: string): ReactNode => <span className="pp-start" data-shape={shape}><PlayIcon /></span>;
 const drawLoader = (loader: string): ReactNode => (loader === 'none' ? null : <Loader style={{ loader: loader as StyleConfig['loader'] }} label="" />);
 
+/** The preview opens the registration screen while these settings are open. */
+export const WEBINAR_LOOK = 'Webinar screens';
+
 export const styleSections: Array<{ title: string; settings: Setting[] }> = [
   { title: 'Color and shape', settings: [
     setting('style', 'brandColor', 'Brand color', auto),
@@ -40,6 +43,19 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
     setting('style', 'loaderImage', 'Own image', { kind: 'image' }, { when: ({ style }) => style.loader === 'image', help: 'Your logo or an animated gif, up to 1 MB.' }),
     setting('style', 'loaderColor', 'Color', auto, { when: ({ style }) => !['image', 'none'].includes(style.loader) }),
     setting('style', 'loaderSize', 'Size', scale(50, 300), { when: ({ style }) => style.loader !== 'none' }),
+  ] },
+  { title: WEBINAR_LOOK, settings: [
+    setting('webinar', 'theme', 'Base', { kind: 'choice', options: { dark: 'Black', light: 'White' } }),
+    setting('webinar', 'layout', 'Layout', { kind: 'choice', options: { split: 'Two columns', center: 'Centered' } }),
+    setting('webinar', 'logo', 'Logo', { kind: 'image' }, { help: 'Empty: the logo of the player.' }),
+    setting('webinar', 'backgroundImage', 'Photo behind it', { kind: 'image' }, { help: 'Is toned down so the text stays readable.' }),
+    setting('webinar', 'background', 'Background color', auto),
+    setting('webinar', 'color', 'Text color', auto),
+    setting('webinar', 'buttonColor', 'Button color', auto),
+    setting('webinar', 'buttonTextColor', 'Text on the button', auto),
+    setting('webinar', 'radius', 'Corner radius', { kind: 'range', min: 0, max: 30, unit: 'px' }),
+    setting('webinar', 'timer', 'Timer', { kind: 'choice', options: { plain: 'Large figures', boxes: 'Boxes', clock: 'Clock' } }),
+    setting('webinar', 'timerColor', 'Timer color', auto),
   ] },
   { title: 'Control bar', settings: [
     setting('style', 'controlsBackground', 'Bar color', auto),
@@ -93,10 +109,10 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
 
 /** Starting points for a new style. Everything can be changed after choosing. */
 export const themes: Record<string, { name: string; config: PresetInput }> = {
-  classic: { name: 'Classic', config: { style: { brandColor: '#b3203f' } } },
+  classic: { name: 'Black', config: { style: { brandColor: '#ffffff' } } },
   soft: { name: 'Soft', config: { skin: 'pill', style: { brandColor: '#7a4fd6', radius: 28, playShape: 'rounded', font: 'rounded', loader: 'dots', controlsRadius: 20, progressHeight: 7 } } },
   sharp: { name: 'Sharp', config: { skin: 'basic', style: { brandColor: '#ffffff', radius: 0, playShape: 'square', loader: 'bars', controlsRadius: 0, controlsBackground: '#000000', progressHeight: 3 } } },
-  light: { name: 'Light', config: { skin: 'stacked', style: { brandColor: '#1f5fbf', radius: 14, borderWidth: 1, borderColor: '#cdd6e0', shadow: 'soft', controlsBackground: '#ffffff', controlsColor: '#16202c', progressColor: '#1f5fbf' } } },
+  light: { name: 'White', config: { skin: 'stacked', style: { brandColor: '#000000', borderWidth: 1, borderColor: '#d9d9d9', controlsBackground: '#ffffff', controlsColor: '#000000', progressColor: '#000000' }, webinar: { theme: 'light' } } },
   business: { name: 'Business', config: { skin: 'business', style: { brandColor: '#14506b', radius: 4, playShape: 'wide', loader: 'bars' } } },
   opvallend: { name: 'Bold', config: { style: { brandColor: '#ffd21f', radius: 18, playShape: 'wide', playSize: 130, playPulse: true, borderWidth: 5, borderColor: '#ffd21f', loader: 'pulse', loaderColor: '#ffd21f', progressColor: '#ffd21f', progressHeight: 8 } } },
 };

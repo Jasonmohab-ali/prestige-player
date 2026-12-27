@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { calendarFile } from '../core/calendar';
 import { saveRegistration } from '../core/storage';
 import { hasOwnStart, sessionStart, upcomingSessions, type Session } from '../core/schedule';
+import { readableOn, standsOut } from '../core/style';
 import { parseTime } from '../core/time';
-import type { Registration, Viewer } from '../core/types';
+import type { PresetConfig, Registration, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { fill, type Labels } from './labels';
 import { buttonStyle, ContactForm, safeHref, type OnEmail } from './Overlays';
@@ -34,6 +35,59 @@ function byDay(sessions: Session[], labels: Labels): Array<{ day: string; list: 
     else days.push({ day, list: [session] });
   }
   return days;
+}
+
+const THEMES = { dark: { background: '#000000', color: '#ffffff' }, light: { background: '#ffffff', color: '#000000' } };
+
+/** Colors of the screens. The text and the button always stay visible, also when only the background was chosen. */
+function screenFrame({ webinar, style }: PresetConfig) {
+  const background = webinar.background || THEMES[webinar.theme].background;
+  const color = webinar.color || (webinar.background ? readableOn(background) : THEMES[webinar.theme].color);
+  const branded = style.brandColor && standsOut(style.brandColor, background) ? style.brandColor : null;
+  const action = branded ?? color;
+  return {
+    className: 'pp-modal pp-webinar',
+    'data-layout': webinar.layout,
+    style: {
+      '--pp-screen': background, '--pp-ink': color, '--pp-action': action,
+      '--pp-on-action': (branded && style.onBrandColor) || readableOn(action),
+      '--pp-screen-radius': `${webinar.radius}px`, ...(webinar.timerColor && { '--pp-timer': webinar.timerColor }),
+      colorScheme: readableOn(background) === '#ffffff' ? 'dark' : 'light',
+    } as CSSProperties,
+  };
+}
+
+/** The side that shows whose webinar it is: photo, logo, heading, text and host. */
+function Intro({ titleId, heading, text }: { titleId: string; heading: string; text?: string }) {
+  const { config } = usePlayer();
+  const { logo = config.style.logo, backgroundImage, hostName, hostRole, hostImage } = config.webinar;
+  return (
+    <>
+      {backgroundImage && <><img className="pp-backdrop" src={backgroundImage} alt="" /><div className="pp-tone" /></>}
+      <div className="pp-intro">
+        {logo && <img className="pp-brand-logo" src={logo} alt="" />}
+        <p className="pp-headline" id={titleId}>{heading}</p>
+        {text && <p className="pp-intro-text">{text}</p>}
+        {(hostName || hostImage) && (
+          <p className="pp-host">
+            {hostImage && <img src={hostImage} alt="" />}
+            <span><b>{hostName}</b>{hostRole}</span>
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Screen({ heading, children }: { heading: string; children: ReactNode }) {
+  const { config } = usePlayer();
+  const id = useId();
+  return (
+    <div {...screenFrame(config)} role="group" aria-labelledby={id}>
+      <Intro titleId={id} heading={heading} />
+      <div className="pp-form">{children}</div>
+    </div>
+  );
 }
 
 interface SessionPickerProps {
@@ -88,7 +142,7 @@ export function RegistrationForm({ viewer, onEmail, onRegistered }: Registration
   const extra = () => (hasOwnStart(settings) ? { startsAt: new Date(selected ?? Date.now()).toISOString() } : {});
 
   return (
-    <ContactForm settings={settings} text={settings.text} askName={settings.askName} onEmail={onEmail} extra={extra}
+    <ContactForm settings={settings} frame={screenFrame(config)} intro={(titleId) => <Intro titleId={titleId} heading={settings.headline} text={settings.text} />} askName={settings.askName} onEmail={onEmail} extra={extra}
       known={viewer?.email ? { email: viewer.email, ...(viewer.name && { name: viewer.name }) } : undefined}
       {...(selected !== undefined && { fields: <SessionPicker sessions={sessions} selected={selected} now={now} radius={settings.radius} onSelect={setChosen} /> })}
       onDone={(registration) => {
@@ -125,14 +179,14 @@ function OtherTime() {
 }
 
 /** For whoever comes after the end, and for everybody once the video has finished. */
-export function SessionOver() {
+export function SessionOver({ title }: { title: string }) {
   const { controller, config, labels } = usePlayer();
   return (
-    <div className="pp-modal" role="group" aria-label={labels.sessionOver}>
-      <p className="pp-headline">{labels.sessionOver}</p>
-      {config.webinar.replay && <button type="button" className="pp-cta" onClick={() => controller.release()}>{labels.watchReplay}</button>}
-      <OtherTime />
-    </div>
+    <Screen heading={title || labels.sessionOver}>
+      {title && <p className="pp-moment">{labels.sessionOver}</p>}
+      {config.webinar.replay && <button type="button" className="pp-cta" style={buttonStyle(config.webinar.buttonColor, config.webinar.buttonTextColor, config.webinar.radius)} onClick={() => controller.release()}>{labels.watchReplay}</button>}
+      <div className="pp-links"><OtherTime /></div>
+    </Screen>
   );
 }
 
@@ -162,20 +216,23 @@ export function WaitingRoom({ start, title }: { start: number; title: string }) 
   };
 
   return (
-    <div className="pp-modal" role="group" aria-label={labels.startsOn}>
-      <p className="pp-headline">{labels.startsOn}</p>
-      <p className="pp-moment">{moment}</p>
-      <div className="pp-countdown" role="timer">
+    <Screen heading={title || labels.startsOn}>
+      <p className="pp-moment">{title ? `${labels.startsOn} ${moment}` : moment}</p>
+      <div className="pp-countdown" data-timer={config.webinar.timer} role="timer">
         {PARTS.map(([unit, size], index) => {
+          // Without whole days left, three figures say enough.
+          if (unit === 'days' && left < size) return null;
           const larger = PARTS[index - 1]?.[1];
-          return <span key={unit}><b>{String(Math.floor((larger ? left % larger : left) / size)).padStart(2, '0')}</b>{labels[unit]}</span>;
+          return <span key={unit}><b>{String(Math.floor((larger ? left % larger : left) / size)).padStart(2, '0')}</b><i>{labels[unit]}</i></span>;
         })}
       </div>
       <p className="pp-small">{labels.startsByItself}</p>
-      <button type="button" className="pp-link" onClick={download}>{labels.addToCalendar}</button>
-      <OtherTime />
+      <div className="pp-links">
+        <button type="button" className="pp-link" onClick={download}>{labels.addToCalendar}</button>
+        <OtherTime />
+      </div>
       {config.webinar.live && <p className="pp-small"><RecordingNote /></p>}
-    </div>
+    </Screen>
   );
 }
 

@@ -15,7 +15,7 @@ const FEATURES = {
   resume: 'Remember position',
 } as const;
 type Feature = keyof typeof FEATURES;
-const COLORS = ['#b3203f', '#1f5fbf', '#1d7a4f', '#6b3fa0'];
+const COLORS = ['#ffffff', '#1f5fbf', '#1d7a4f', '#b3203f'];
 
 function buildOptions(skin: Skin, brandColor: string, on: ReadonlySet<Feature>): PresetInput {
   return {

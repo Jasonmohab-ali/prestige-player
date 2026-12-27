@@ -58,6 +58,16 @@ try {
   await page.getByRole('radio', { name: 'Bars' }).check();
   await page.locator('.hall .pp-loader[data-kind="bars"]').waitFor();
   await shot('admin-loader');
+  await open('Webinar screens');
+  const screen = page.locator('.hall .pp-webinar');
+  await screen.getByText('The title of your webinar').waitFor();
+  await page.getByRole('radio', { name: 'White' }).check();
+  assert.equal(await screen.evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(255, 255, 255)');
+  await shot('admin-webinar-look');
+  await page.getByRole('button', { name: 'Countdown' }).click();
+  await page.getByRole('radio', { name: 'Boxes' }).check();
+  await page.locator('.hall .pp-countdown[data-timer="boxes"]').waitFor();
+  await shot('admin-webinar-timer');
   await open('Watermark');
   await page.getByText('Show watermark').click();
   await page.locator('input[type=file]').last().setInputFiles({ name: 'mark.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="36" fill="#fff"/></svg>') });
@@ -72,7 +82,7 @@ try {
   await page.getByRole('button', { name: 'Save' }).click();
   await saved();
   await page.waitForURL(/styles\/my-style$/);
-  console.log('ok     creating a style with radius, color, start button, loading indicator and watermark');
+  console.log('ok     creating a style with radius, color, start button, loading indicator, webinar screens and watermark');
 
   await page.getByRole('link', { name: "Videos" }).first().click();
   await page.getByRole('link', { name: 'Add your first video' }).click();

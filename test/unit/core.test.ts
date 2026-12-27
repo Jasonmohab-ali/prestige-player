@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCaptions, searchCues } from '../../src/core/captions';
 import { mergePresets, resolvePreset } from '../../src/core/presets';
 import { parseSource } from '../../src/core/source';
-import { readableOn, styleVariables } from '../../src/core/style';
+import { readableOn, standsOut, styleVariables } from '../../src/core/style';
 import { formatTime, parseTime } from '../../src/core/time';
 import { WatchTracker } from '../../src/core/watch-tracker';
 import { videoSchema } from '../../src/react/VideoSchema';
@@ -73,6 +73,10 @@ describe('presets', () => {
 });
 
 describe('style', () => {
+  it('sees when a color disappears into its background', () => {
+    expect([standsOut('#ffffff', '#fff'), standsOut('#ffffff', '#000000'), standsOut('#f5f5f5', '#ffffff'), standsOut('#ffcf24', '#0b2a6b')]).toEqual([false, true, false, true]);
+  });
+
   it('chooses readable text on any brand color', () => {
     expect([readableOn('#ffd21f'), readableOn('#fff'), readableOn('#8c1c34'), readableOn('not a color')]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff']);
   });
