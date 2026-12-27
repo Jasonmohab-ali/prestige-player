@@ -8,6 +8,7 @@ export { parseCaptions, searchCues } from './captions';
 export { calendarFile } from './calendar';
 export { isTimeZone, parseTimes, timeZoneName, timeZones, upcomingSessions } from './schedule';
 export { claimSeat } from './seat';
+export { broadcastPhase, fetchStatus, readStatus } from './broadcast';
 export type { Session } from './schedule';
 export { formatTime, parseTime } from './time';
 export { reportTo } from './analytics';

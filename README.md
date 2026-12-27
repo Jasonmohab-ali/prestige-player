@@ -26,6 +26,7 @@ Prestige Player is a React video player component, also available as a `<prestig
 | **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
 | **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
 | **Webinar** | Registration with name and email, one start or a choice of times, countdown, time zones, watching along with the clock, no skipping ahead, reminders by email, a giveaway, an offer at your moment and an upsell, all in your own brand. [Example](docs/examples.md#webinar-with-registration) |
+| **Live broadcast** | A real live stream with a waiting screen, a picture that comes back by itself after a drop, an end screen and a question form to the host. Afterwards the real reactions can pass by with the recording. [Example](docs/examples.md#real-live-broadcast-with-questions) |
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
 | **Playlists** | A list next to the player with a countdown to the next video |
 | **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |
@@ -243,6 +244,7 @@ npm run dev:admin      # admin at http://localhost:5189, next to `npx wrangler d
 npm test               # fast tests
 npm run test:browser   # plays real videos, needs internet
 npm run test:worker    # runs the Worker locally and walks through storage and admin
+npm run test:broadcast # sends a live stream with ffmpeg and follows a viewer through it
 ```
 
 The last two use Playwright. Install it once with `npm install --no-save playwright && npx playwright install chromium`. See [CONTRIBUTING.md](CONTRIBUTING.md).

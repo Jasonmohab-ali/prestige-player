@@ -57,6 +57,10 @@ export interface ControllerOptions {
   noSkipAhead?: boolean;
   /** Moment in milliseconds at which the video is at its beginning. Everybody then watches along with the clock. */
   liveStart?: number | null;
+  /** The source is a real live stream: no seeking or pausing, and the clock is not followed. */
+  broadcast?: boolean;
+  /** Tells that the live stream ended or broke, so whoever knows the status can decide what follows. */
+  onBroadcast?: (what: 'ended' | 'error') => void;
   hideYoutubeUi?: boolean;
   onEnd?: 'stop' | 'restart' | 'loop';
   /** Fetches an access token for private Cloudflare videos. */
@@ -388,7 +392,12 @@ export class PlayerController {
   }
 
   private get isLive(): boolean {
-    return typeof this.options.liveStart === 'number' && !this.released;
+    return this.options.broadcast === true || this.followsClock;
+  }
+
+  /** A recording that plays along with the clock, as opposed to a real broadcast. */
+  private get followsClock(): boolean {
+    return this.options.broadcast !== true && typeof this.options.liveStart === 'number' && !this.released;
   }
 
   /** Where the video should be now, in seconds. */
@@ -448,8 +457,8 @@ export class PlayerController {
     this.set({ loading: true, error: null });
     const saved = this.options.savePosition ? loadPosition(this.videoId) : 0;
     const resume = this.options.noSkipAhead ? Math.min(saved, this.state.reached) : saved;
-    const startAt = this.isLive ? this.livePosition : this.state.previewing ? 0 : this.state.currentTime || resume;
-    if (this.isLive) this.set({ currentTime: startAt });
+    const startAt = this.options.broadcast ? 0 : this.followsClock ? this.livePosition : this.state.previewing ? 0 : this.state.currentTime || resume;
+    if (this.followsClock) this.set({ currentTime: startAt });
 
     try {
       const token = await this.options.getToken?.();
@@ -474,7 +483,7 @@ export class PlayerController {
       this.set({ loading: false });
       if (this.state.rate !== 1) provider.setRate(this.state.rate);
       // A click while loading may have changed the position or the sound.
-      if (this.state.currentTime > 0 && Math.abs(this.state.currentTime - startAt) > 1) provider.seek(this.state.currentTime);
+      if (!this.options.broadcast && this.state.currentTime > 0 && Math.abs(this.state.currentTime - startAt) > 1) provider.seek(this.state.currentTime);
       provider.setMuted(this.state.muted);
       if (this.state.caption?.startsWith('native-')) provider.setNativeCaption(this.state.caption);
       if (this.wantsPlay) this.providerPlay();
@@ -483,6 +492,7 @@ export class PlayerController {
       this.wantsPlay = false;
       this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'The video could not be loaded.' });
       this.emit('error', this.state.error ?? undefined);
+      if (this.options.broadcast) this.options.onBroadcast?.('error');
     }
   }
 
@@ -504,7 +514,7 @@ export class PlayerController {
   }
 
   private startPlayback(): void {
-    if (this.isLive) {
+    if (this.followsClock) {
       this.lastAligned = -LIVE_PAUSE;
       if (!this.followClock()) return;
     }
@@ -539,7 +549,9 @@ export class PlayerController {
     if (!this.state.interrupt) this.startPlayback();
   }
 
-  private receive(changes: Partial<MediaState>): void {
+  private receive(given: Partial<MediaState>): void {
+    // A live stream reports the end of what it has so far as its length. That is no length to take a percentage of.
+    const changes = this.options.broadcast && given.duration ? { ...given, duration: 0 } : given;
     const before = this.state;
     if (before.previewing) {
       this.receivePreview(changes);
@@ -551,7 +563,7 @@ export class PlayerController {
     if (!before.ready && state.ready) this.emit('ready');
     if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
     // Someone who comes after the end has nothing to watch along with.
-    if (this.isLive && before.duration === 0 && state.duration > 0 && this.livePosition >= state.duration && state.interrupt === null) {
+    if (this.followsClock && before.duration === 0 && state.duration > 0 && this.livePosition >= state.duration && state.interrupt === null) {
       this.followClock();
       return;
     }
@@ -559,6 +571,7 @@ export class PlayerController {
       this.wantsPlay = false;
       this.set({ buffering: false });
       this.emit('error', changes.error);
+      if (this.options.broadcast) this.options.onBroadcast?.('error');
     }
     if (!before.playing && state.playing) this.handlePlay();
     if (before.playing && !state.playing) this.handlePause();
@@ -625,7 +638,7 @@ export class PlayerController {
   private handleTime(): void {
     const { currentTime, duration, playing, rate } = this.state;
     if (playing) this.tracker.tick(currentTime, duration, rate);
-    if (playing && this.isLive) this.followClock(LIVE_MARGIN);
+    if (playing && this.followsClock) this.followClock(LIVE_MARGIN);
     this.updateCue();
     if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();
     this.updateMilestone(this.percent);
@@ -654,7 +667,8 @@ export class PlayerController {
     this.wantsPlay = false;
     if (this.options.savePosition) savePosition(this.videoId, null);
     if (this.options.noSkipAhead) saveReached(this.videoId, this.state.reached);
-    this.updateMilestone(100);
+    // A live stream has no length to be a percentage of.
+    if (!this.options.broadcast) this.updateMilestone(100);
     this.emit('ended');
     this.report(false);
     const next = this.findInterrupt(100);
@@ -665,6 +679,10 @@ export class PlayerController {
   /** The video and all screens after it are done. */
   private finish(): void {
     this.emit('complete');
+    if (this.options.broadcast) {
+      this.options.onBroadcast?.('ended');
+      return;
+    }
     if (this.isLive) {
       this.set({ interrupt: OVER_INTERRUPT });
       return;

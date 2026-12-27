@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails', '0008_questions'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -286,6 +286,29 @@ describe('admin in the browser', () => {
     for (const videoId of ['lesson', 'open']) await call('/api/emails', { method: 'POST', body: JSON.stringify({ email: 'gone@example.com', videoId }) });
     await call('/api/viewers', { method: 'DELETE', headers: admin, body: '{"viewer":"gone@example.com"}' });
     expect(await (await call('/api/emails', { headers: admin })).text()).not.toContain('gone@example.com');
+  });
+});
+
+describe('questions during a broadcast', () => {
+  const ask = (body: Record<string, unknown>) => call('/api/questions', { method: 'POST', body: JSON.stringify(body) });
+  it('stores a question with its moment and gives it only to the admin', async () => {
+    await put('evening', { title: 'Question evening', published: true, config: { src: CF } });
+    expect((await ask({ videoId: 'evening', question: ' =How long does it take? ', name: 'Sam', email: 'Sam@Example.com', at: 754.4, page: 'https://site.example/live' })).status).toBe(200);
+    expect((await call('/api/questions')).status).toBe(401);
+    const rows = (await (await call('/api/questions?videoId=evening', { headers: admin })).json()) as Array<Record<string, unknown>>;
+    expect(rows[0]).toMatchObject({ video_id: 'evening', question: '=How long does it take?', name: 'Sam', email: 'sam@example.com', at: 754 });
+    expect(await (await call('/api/questions.csv', { headers: admin })).text()).toContain(`"'=How long does it take?"`);
+  });
+  it('refuses an empty or endless question, and one for a video that does not exist', async () => {
+    expect((await ask({ videoId: 'evening', question: '  ' })).status).toBe(400);
+    expect((await ask({ videoId: 'evening', question: 'x'.repeat(1001) })).status).toBe(400);
+    expect((await ask({ videoId: 'nowhere', question: 'Hello?' })).status).toBe(404);
+  });
+  it('deletes the questions of a viewer who asks to be removed', async () => {
+    expect((await ask({ videoId: 'evening', question: 'Forget me', email: 'gone@example.com' })).status).toBe(200);
+    expect(await (await call('/api/questions', { headers: admin })).text()).toContain('Forget me');
+    await call('/api/viewers', { method: 'DELETE', headers: admin, body: '{"viewer":"gone@example.com"}' });
+    expect(await (await call('/api/questions', { headers: admin })).text()).not.toContain('Forget me');
   });
 });
 

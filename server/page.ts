@@ -94,6 +94,7 @@ mount('#player', {
   ...${scriptJson({ ...config, title, videoId: id })},
   analytics: [reportTo('/api/views'), ...own],
   onEmail: (email, videoId, details) => post('/api/emails', { ...details, email, videoId }),
+  onQuestion: (question) => post('/api/questions', question),
 });`,
   });
 }

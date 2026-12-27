@@ -1,3 +1,4 @@
+import { broadcastPhase, readStatus } from '../../src/core/broadcast';
 import { calendarFile } from '../../src/core/calendar';
 import { describe, expect, it } from 'vitest';
 import { parseCaptions, searchCues } from '../../src/core/captions';
@@ -127,5 +128,28 @@ describe('calendarFile', () => {
     const file = calendarFile({ start: Date.UTC(2027, 2, 1, 18, 30), title: 'Sales, simply', url: 'https://example.com/webinar' });
     expect(file).toContain('DTSTART:20270301T183000Z\r\nDTEND:20270301T193000Z');
     expect(file).toContain('SUMMARY:Sales\\, simply');
+  });
+});
+
+describe('broadcast status', () => {
+  it('reads its own shape and the lifecycle answer of a Cloudflare live input', () => {
+    expect(readStatus({ state: 'live', src: 'https://a.example/live.m3u8', startsAt: '2027-02-23T18:30:00Z' }, 'https://a.example/status'))
+      .toEqual({ state: 'live', src: 'https://a.example/live.m3u8', startsAt: Date.parse('2027-02-23T18:30:00Z') });
+    const lifecycle = 'https://customer-x.cloudflarestream.com/input1/lifecycle';
+    expect(readStatus({ isInput: true, videoUID: 'abc123', live: true }, lifecycle)).toEqual({ state: 'live', src: 'https://customer-x.cloudflarestream.com/abc123/manifest/video.m3u8' });
+    expect(readStatus({ isInput: true, videoUID: null, live: false }, lifecycle)).toEqual({ state: 'waiting' });
+    expect(readStatus({ isInput: true, videoUID: '../evil', live: true }, lifecycle)).toEqual({ state: 'waiting' });
+    expect(() => readStatus({ state: 'soon' }, lifecycle)).toThrow();
+    expect(() => readStatus(null, lifecycle)).toThrow();
+  });
+  it('tells waiting, paused and over apart when the status only says "not on air"', () => {
+    const end = { endsAt: '2027-02-23T19:15:00Z' };
+    const before = Date.parse('2027-02-23T18:00:00Z');
+    const after = Date.parse('2027-02-23T19:20:00Z');
+    expect(broadcastPhase({ state: 'waiting' }, end, false, before)).toBe('waiting');
+    expect(broadcastPhase({ state: 'waiting' }, end, true, before)).toBe('paused');
+    expect(broadcastPhase({ state: 'waiting' }, end, true, after)).toBe('over');
+    expect(broadcastPhase({ state: 'live' }, end, true, after)).toBe('live');
+    expect(broadcastPhase(null, {}, false, after)).toBe('waiting');
   });
 });

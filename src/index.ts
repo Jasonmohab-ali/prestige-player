@@ -21,3 +21,4 @@ export type { PrestigeSettings } from './react/context';
 export type { OnEmail } from './react/Overlays';
 export { dutch, english, labelsFor } from './react/labels';
 export type { Labels } from './react/labels';
+export type { GetBroadcast, OnQuestion } from './react/Broadcast';

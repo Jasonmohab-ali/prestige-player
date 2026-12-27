@@ -30,9 +30,10 @@ export function useRemote<T>({ id, server }: RemoteAddress, area: string, own?: 
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const connections = useMemo((): Pick<PrestigePlayerProps, 'analytics' | 'onEmail'> => ({
+  const connections = useMemo((): Pick<PrestigePlayerProps, 'analytics' | 'onEmail' | 'onQuestion'> => ({
     analytics: [reportTo(`${base}/api/views`, 'include'), ...(own ?? shared)],
     onEmail: async (email, videoId, details) => { await post(`${base}/api/emails`, { ...details, email, videoId, page: window.location.href }); },
+    onQuestion: async (question) => { await post(`${base}/api/questions`, question); },
   }), [base, own, shared]);
 
   useEffect(() => {

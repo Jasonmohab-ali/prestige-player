@@ -275,3 +275,50 @@ describe('live session', () => {
     expect(controller.getState().interrupt).toBe('over');
   });
 });
+
+describe('real broadcast', () => {
+  const broadcast = async (options: Partial<ControllerOptions> = {}) => {
+    const onBroadcast = vi.fn();
+    const started = await start({ broadcast: true, onBroadcast, ...options });
+    // A live stream reports the end of what it has so far as its length.
+    send({ duration: 12 });
+    return { ...started, onBroadcast };
+  };
+
+  it('cannot be paused, searched or sped up, and does not follow a clock', async () => {
+    const { controller } = await broadcast({ liveStart: Date.now() - 40_000 });
+    void controller.play();
+    send({ playing: true });
+    watch(0, 5);
+    controller.toggle();
+    controller.seek(2);
+    controller.setRate(2);
+    expect(provider.pause).not.toHaveBeenCalled();
+    expect(provider.seek).not.toHaveBeenCalled();
+    expect(controller.getState()).toMatchObject({ live: true, rate: 1, interrupt: null });
+  });
+
+  it('counts watch time without inventing percentages', async () => {
+    const { controller, types, events, reports } = await broadcast();
+    void controller.play();
+    send({ playing: true });
+    watch(0, 30);
+    expect(types()).not.toContain('milestone');
+    expect(types()).not.toContain('watched');
+    expect(events.every((event) => event.percent === 0 && Number.isFinite(event.duration))).toBe(true);
+    controller.detach();
+    expect(reports.at(-1)).toMatchObject({ secondsWatched: 30, percentReached: 0, duration: 0 });
+  });
+
+  it('reports the end and a broken stream instead of showing its own end screen', async () => {
+    const { controller, types, onBroadcast } = await broadcast();
+    void controller.play();
+    send({ playing: true });
+    send({ error: 'The connection was lost while loading.', playing: false });
+    expect(onBroadcast).toHaveBeenLastCalledWith('error');
+    send({ ended: true });
+    expect(onBroadcast).toHaveBeenLastCalledWith('ended');
+    expect(types()).not.toContain('milestone');
+    expect(controller.getState().interrupt).toBeNull();
+  });
+});

@@ -35,6 +35,14 @@ const BASE: PresetConfig = {
     live: false, recordingNote: 'Recorded training', replay: false,
     theme: 'dark', layout: 'split', hostName: '', hostRole: '', timer: 'plain',
   },
+  broadcast: {
+    enabled: false, pollSeconds: 10, headline: 'The broadcast starts soon', waitingText: 'Keep this page open. The picture appears by itself.',
+    pausedText: 'The picture has stopped. It comes back by itself when the broadcast continues.',
+    overHeadline: 'The broadcast is over', overText: 'Thank you for watching.', replayText: 'Watch the recording',
+    questions: false, questionsHeadline: 'Ask a question', questionsText: '', questionsButton: 'Send question',
+    questionsThanks: 'Your question was sent.', askName: true,
+  },
+  reactions: { enabled: false, note: 'Reactions from the live session', items: [], visible: 4 },
   stickyOffer: {
     enabled: false, at: 0, headline: 'The offer', text: '', openInNewTab: true, buttonText: 'See the offer', buttonRadius: 6,
   },
@@ -57,6 +65,13 @@ const TEXTS: Partial<Record<Language, PresetInput>> = {
     callToAction: { headline: 'Meer weten?', buttonText: 'Bekijk het aanbod' },
     actionBar: { buttonText: 'Lees verder' },
     webinar: { headline: 'Schrijf je in om te kijken', buttonText: 'Inschrijven', recordingNote: 'Opgenomen training' },
+    broadcast: {
+      headline: 'De uitzending begint zo', waitingText: 'Laat deze pagina open. Het beeld verschijnt vanzelf.',
+      pausedText: 'Het beeld is gestopt. Het komt vanzelf terug als de uitzending verdergaat.',
+      overHeadline: 'De uitzending is voorbij', overText: 'Bedankt voor het kijken.', replayText: 'Bekijk de opname',
+      questionsHeadline: 'Stel een vraag', questionsButton: 'Vraag versturen', questionsThanks: 'Je vraag is verstuurd.',
+    },
+    reactions: { note: 'Reacties uit de live sessie' },
     stickyOffer: { headline: 'Het aanbod', buttonText: 'Bekijk het aanbod' },
     giveaway: { headline: 'Je gratis cadeau', buttonText: 'Download' },
     upsell: { headline: 'Hoort er goed bij', buttonText: 'Neem dit erbij', declineText: 'Nee, bedankt' },
@@ -97,6 +112,8 @@ export function mergePresets(...layers: Array<PresetInput | undefined>): PresetC
     result.callToAction = { ...result.callToAction, ...layer.callToAction };
     result.actionBar = { ...result.actionBar, ...layer.actionBar };
     result.webinar = { ...result.webinar, ...layer.webinar };
+    result.broadcast = { ...result.broadcast, ...layer.broadcast };
+    result.reactions = { ...result.reactions, ...layer.reactions };
     result.stickyOffer = { ...result.stickyOffer, ...layer.stickyOffer };
     result.giveaway = { ...result.giveaway, ...layer.giveaway };
     result.upsell = { ...result.upsell, ...layer.upsell };

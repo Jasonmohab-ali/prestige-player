@@ -6,8 +6,8 @@ import type { Context, Env } from './types';
 import { notify, type HookEvent } from './webhook';
 import { readWebinar, registeredStart } from './webinar';
 
-const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
-const ID = /^[\w:./?=&%-]{1,300}$/;
+export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+export const ID = /^[\w:./?=&%-]{1,300}$/;
 /** Really watched, so skipping ahead does not count. The last seconds are often missed, hence 95 instead of 100. */
 const MARKS = [25, 50, 75, 95] as const;
 
@@ -115,13 +115,14 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
   if (typeof viewer !== 'string') throw new HttpError(400, 'Provide the email address or name.');
   await env.DB.prepare('DELETE FROM emails WHERE email = lower(?1)').bind(viewer).run();
   await env.DB.prepare('DELETE FROM mails WHERE email = lower(?1)').bind(viewer).run();
+  await env.DB.prepare('DELETE FROM questions WHERE email = lower(?1)').bind(viewer).run();
   await env.DB.prepare('UPDATE views SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
   await env.DB.prepare('UPDATE plays SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
   return new Response(null, { status: 204 });
 }
 
 /** Keeps a spreadsheet from running an entered address as a formula. */
-const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+export const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
   const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at, time_zone FROM emails ORDER BY created_at DESC LIMIT 50000')

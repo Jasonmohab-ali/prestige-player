@@ -173,6 +173,38 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `timer`, `timerColor` | `plain`, none | `plain`: large figures. `boxes`: every figure in its own box. `clock`: one line with colons |
 | `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | Without a color the button gets the brand color, or that of the text when the brand color would disappear into the background |
 
+### `broadcast`
+
+A real live broadcast. This is something else than `webinar.live`, which plays a recording along with the clock. [Example](examples.md#real-live-broadcast-with-questions)
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | The player waits for the broadcast, plays it without seeking or pausing, picks it up again after a drop and closes when it is over. Turns the registration of `webinar` off |
+| `statusUrl` | | Address the player asks whether the broadcast is on air. It answers `{ "state": "waiting" \| "live" \| "over", "src": "…m3u8", "startsAt": "…" }`. The `lifecycle` address of a Cloudflare Stream live input is understood as it is. Without it and without `getBroadcast`, `src` is the stream and `startsAt` decides when it starts |
+| `startsAt`, `endsAt` | | Planned start and end as dates with time zone. The start gives the countdown. After the end, a broadcast that is off air counts as over; before it, as paused |
+| `pollSeconds` | `10` | Seconds between two checks, at least 3 |
+| `headline`, `waitingText` | The broadcast starts soon | Waiting screen |
+| `pausedText` | The picture has stopped… | When the picture stopped after it was on air |
+| `overHeadline`, `overText` | The broadcast is over | End screen |
+| `replayLink`, `replayText` | none, Watch the recording | Button on the end screen |
+| `questions` | `false` | Form below the video to send a question to the host. It is not a chat: other viewers do not see it |
+| `questionsUrl` | | Address that receives each question as JSON, when you do not use `onQuestion` or a video from the admin |
+| `questionsHeadline`, `questionsText`, `questionsButton`, `questionsThanks` | Ask a question | |
+| `askName` | `true` | Asks for a name with the question |
+
+The screens take their look from `webinar` (`theme`, `layout`, `logo`, `background`, host, `timer`).
+
+### `reactions`
+
+Reactions that were really given during an earlier session, shown below the recording at the moment they were given.
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `items` | `[]` | `{ at, text, name? }` each. `at` is the moment in the recording, in seconds or as `"12:30"`. Without items nothing is shown |
+| `note` | Reactions from the live session | Stays above the reactions and says where they come from. When empty, the default text shows |
+| `visible` | `4` | How many stay in view |
+
 ### `stickyOffer`
 
 Appears below the video while it plays on, or in the corner in fullscreen. It stays, also when the viewer goes back. `callToAction` is the offer that pauses the video.
@@ -265,6 +297,7 @@ In React, `onController` gives you the same object.
 | `complete` | The video and every screen after it are finished. Skipping to the end counts too; check `watchedPercent` for what was really watched |
 | `email`, `email-skip` | Email form |
 | `register` | Registration for a webinar; `detail` is the address |
+| `question` | A viewer sent a question while the broadcast was on air. The question itself is never in an event |
 | `offer-show`, `offer-click` | Offer that stays |
 | `giveaway-show`, `giveaway-click` | Giveaway |
 | `upsell-show`, `upsell-click`, `upsell-decline` | Upsell |

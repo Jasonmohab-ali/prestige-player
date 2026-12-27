@@ -50,7 +50,9 @@ The first one is certain. The other two come from the browser and can be made up
 
 Under Viewers you also see how many people registered for each webinar session. The CSV download has the chosen session in the column `session` and the viewer's time zone in `time_zone`.
 
-This is personal data. Mention it in your privacy statement and check whether you need permission. "Forget this viewer" removes the email address and the link with what they watched; the anonymous counts stay.
+Questions that viewers send during a [broadcast](examples.md#real-live-broadcast-with-questions) are stored with the name and, when known, the email address. The admin has no screen for them yet: read them at `/api/questions.csv`.
+
+This is personal data. Mention it in your privacy statement and check whether you need permission. "Forget this viewer" removes the email address, their questions and the link with what they watched; the anonymous counts stay.
 
 ## Webinar emails
 
@@ -98,6 +100,7 @@ Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: t
 | --- | --- | --- |
 | `POST /api/views` | player | Store a view report |
 | `POST /api/emails` | player | Store an email address |
+| `POST /api/questions` | player | Store a question from a broadcast, for a video that exists |
 | `GET /api/player/:id` | everyone | Published video with its style |
 | `GET /api/playlist/:id` | everyone | Published playlist, with only the videos this viewer may see |
 | `GET /v/:id`, `/list/:id` | everyone | Shareable page |
@@ -113,6 +116,7 @@ Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: t
 | `GET /api/stats?videoId=&from=&to=` | admin | Analytics, fits `VideoReport` |
 | `GET`, `DELETE /api/viewers`, `GET /api/viewers?viewer=` | admin | Viewers, one viewer, forgetting a viewer |
 | `GET /api/emails`, `/api/emails.csv` | admin | Email addresses |
+| `GET /api/questions?videoId=`, `/api/questions.csv` | admin | Questions from broadcasts, with the seconds since the planned start |
 | `GET`, `PUT`, `DELETE /api/media/:id` | admin | Media library |
 | `GET`, `POST /api/mails/:id` | admin | Which emails were sent, and sending a test |
 | `GET /api/playlists`, `PUT`, `DELETE /api/playlists/:id` | admin | Playlists |

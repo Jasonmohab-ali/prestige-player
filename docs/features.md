@@ -26,6 +26,8 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Giveaway right after registering, at a moment or at the end | `giveaway` |
 | Upsell after a click on the offer or at a moment | `upsell` |
 | Confirmation, reminder and follow-up by email, with a personal link | [Webinar emails](cloudflare.md#webinar-emails) |
+| Real live broadcast: waiting screen, picture that comes back after a drop, end screen, and questions to the host | `broadcast`, `onQuestion` |
+| Reactions from an earlier session with the recording, each at its own moment | `reactions` |
 | Action bar, also as a YouTube subscribe button | `actionBar` |
 | Watermark with text, an image or viewer details | `watermark` |
 | Chapters in the timeline and menu | `chapters` |
@@ -45,7 +47,7 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Private video and private audio with [copy lock](cloudflare.md#copy-lock) and viewer code | [Worker](cloudflare.md) |
 | Media library, email list with CSV, shareable page, automatic captions | [Worker](cloudflare.md) |
 
-Loom and Vimeo as full sources, the webinar and the version without React were added for this player.
+Loom and Vimeo as full sources, the webinar, the live broadcast and the version without React were added for this player.
 
 ## Not available
 
@@ -56,7 +58,7 @@ Loom and Vimeo as full sources, the webinar and the version without React were a
 - An admin screen for popups. You place those in code.
 - Bunny.net as its own source. An HLS link from Bunny works; the copy lock does not.
 - A screen recorder.
-- Live streaming with chat. A webinar here is a recording that starts at the time you or your viewers choose.
+- A chat between viewers and a viewer counter. A broadcast has a question form to the host; a webinar is a recording that starts at the time you or your viewers choose.
 
 ## Limits of the video services
 

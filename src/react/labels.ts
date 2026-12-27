@@ -19,6 +19,7 @@ export const english = {
   sessionOver: 'This session is over', watchReplay: 'Watch the recording',
   measureTitle: 'May we measure how this page is used?', measureText: 'We would like to know which videos people watch and where our visitors come from. This uses cookies from {service}. The page works the same if you say no.', and: ' and ',
   measurePrivacy: 'Privacy statement', measureNo: 'No', measureYes: 'Yes', measureStatistics: 'Statistics only', measureAll: 'Yes, everything', measureChange: 'Privacy choice',
+  liveNow: 'Live', reconnecting: 'Reconnecting', question: 'Your question', questionEmpty: 'Type your question first.', reactions: 'Reactions from an earlier session',
   addToCalendar: 'Add to calendar', days: 'days', hours: 'hours', minutes: 'minutes', seconds: 'seconds',
   /** How dates are written. */
   locale: 'en-GB',
@@ -47,6 +48,7 @@ export const dutch: Labels = {
   sessionOver: 'Deze sessie is voorbij', watchReplay: 'Bekijk de opname',
   measureTitle: 'Mogen we meten hoe deze pagina wordt gebruikt?', measureText: 'We willen graag weten welke video\'s mensen bekijken en waar onze bezoekers vandaan komen. Daarvoor zijn cookies van {service} nodig. De pagina werkt hetzelfde als je nee zegt.', and: ' en ',
   measurePrivacy: 'Privacyverklaring', measureNo: 'Nee', measureYes: 'Ja', measureStatistics: 'Alleen statistieken', measureAll: 'Ja, alles', measureChange: 'Privacykeuze',
+  liveNow: 'Live', reconnecting: 'Verbinding herstellen', question: 'Je vraag', questionEmpty: 'Typ eerst je vraag.', reactions: 'Reacties uit een eerdere sessie',
   addToCalendar: 'Zet in agenda', days: 'dagen', hours: 'uur', minutes: 'minuten', seconds: 'seconden',
   locale: 'nl-NL',
   errors: {

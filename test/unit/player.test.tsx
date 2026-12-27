@@ -329,3 +329,86 @@ describe('VideoReport', () => {
     expect(container.textContent).toMatch(/40|0:40/);
   });
 });
+
+describe('real broadcast', () => {
+  const settings = { questions: true, startsAt: new Date(Date.now() + 3_600_000).toISOString() };
+
+  it('waits with a countdown, plays the stream once it is on air and closes when it is over', async () => {
+    let status: { state: 'waiting' | 'live' | 'over'; src?: string } = { state: 'waiting' };
+    const getBroadcast = vi.fn(async () => status);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<PrestigePlayer title="Question evening" getBroadcast={getBroadcast} options={{ broadcast: { enabled: true, pollSeconds: 3, ...settings } }} />);
+      expect(await screen.findByText('The broadcast starts soon')).toBeTruthy();
+      expect(screen.getByRole('timer')).toBeTruthy();
+      expect(providers.file).not.toHaveBeenCalled();
+      status = { state: 'live', src: '/live.mp4' };
+      await act(() => vi.advanceTimersByTimeAsync(3100));
+      await waitFor(() => expect(providers.file).toHaveBeenCalledTimes(1));
+      act(() => send({ ready: true, playing: true }));
+      expect(await screen.findByText('Live')).toBeTruthy();
+      expect(screen.queryByRole('slider', { name: 'Position in the video' })).toBeNull();
+      // The stream breaks: no error for the viewer, and the same stream is loaded again.
+      act(() => send({ error: 'The connection was lost while loading.', playing: false }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(4100));
+      await waitFor(() => expect(providers.file).toHaveBeenCalledTimes(2));
+      status = { state: 'over' };
+      await act(() => vi.advanceTimersByTimeAsync(3100));
+      expect(await screen.findByText('The broadcast is over')).toBeTruthy();
+      expect(screen.queryByLabelText('Your question')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends a question to the host and keeps it out of the events', async () => {
+    const onQuestion = vi.fn();
+    const onEvent = vi.fn();
+    render(<PrestigePlayer title="Question evening" videoId="evening" getBroadcast={async () => ({ state: 'waiting' })} onQuestion={onQuestion} onEvent={onEvent}
+      options={{ broadcast: { enabled: true, ...settings } }} />);
+    const field = await screen.findByLabelText('Your question');
+    fireEvent.submit(field);
+    expect(screen.getByRole('alert').textContent).toBe('Type your question first.');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.change(field, { target: { value: 'Does this work with my mailbox?' } });
+    fireEvent.submit(field);
+    await waitFor(() => expect(screen.getByRole('status', { name: '' }).textContent).toContain('The picture appears by itself'));
+    await waitFor(() => expect(screen.getByText('Your question was sent.')).toBeTruthy());
+    expect(onQuestion).toHaveBeenCalledWith({ question: 'Does this work with my mailbox?', name: 'Sam', videoId: 'evening', page: window.location.href });
+    expect((field as HTMLTextAreaElement).value).toBe('');
+    expect(JSON.stringify(onEvent.mock.calls)).not.toContain('mailbox');
+  });
+
+  it('asks for a stream or a status', () => {
+    render(<PrestigePlayer options={{ broadcast: { enabled: true } }} />);
+    expect(screen.getByRole('alert').textContent).toBe('Provide a src or mediaId.');
+  });
+});
+
+describe('reactions from an earlier session', () => {
+  const reactions = { enabled: true, note: 'Reactions from the session of 2 February', visible: 2, items: [
+    { at: 5, name: 'Sam', text: 'Clear so far' }, { at: '0:12', text: 'Which tool is that?' }, { at: 20, name: 'Kim', text: 'Works here too' },
+  ] };
+
+  it('shows each one from its own moment, under a line that says where they come from', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Recording" options={{ reactions }} />);
+    expect(screen.getByText('Reactions from the session of 2 February')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Recording' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100, playing: true }));
+    act(() => send({ currentTime: 6 }));
+    expect(screen.getByText('Clear so far')).toBeTruthy();
+    expect(screen.queryByText('Which tool is that?')).toBeNull();
+    act(() => send({ currentTime: 21 }));
+    expect(screen.queryByText('Clear so far')).toBeNull();
+    expect(screen.getByText('Works here too')).toBeTruthy();
+  });
+
+  it('shows nothing without reactions, and never without the line', () => {
+    const { container, rerender } = render(<PrestigePlayer src="/movie.mp4" options={{ reactions: { enabled: true, items: [] } }} />);
+    expect(container.querySelector('.pp-reactions')).toBeNull();
+    rerender(<PrestigePlayer src="/movie.mp4" options={{ reactions: { enabled: true, note: ' ', items: reactions.items } }} />);
+    expect(screen.getByText('Reactions from an earlier session')).toBeTruthy();
+  });
+});

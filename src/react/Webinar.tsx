@@ -38,7 +38,7 @@ function byDay(sessions: Session[], labels: Labels, timeZone: string): Array<{ d
 const THEMES = { dark: { background: '#000000', color: '#ffffff' }, light: { background: '#ffffff', color: '#000000' } };
 
 /** Colors of the screens. The text and the button always stay visible, also when only the background was chosen. */
-function screenFrame({ webinar, style }: PresetConfig) {
+export function screenFrame({ webinar, style }: PresetConfig) {
   const background = webinar.background || THEMES[webinar.theme].background;
   const color = webinar.color || (webinar.background ? readableOn(background) : THEMES[webinar.theme].color);
   const branded = style.brandColor && standsOut(style.brandColor, background) ? style.brandColor : null;
@@ -56,8 +56,7 @@ function screenFrame({ webinar, style }: PresetConfig) {
 }
 
 /** The side that shows whose webinar it is: photo, logo, heading, text and host. */
-function Intro({ titleId, heading, text }: { titleId: string; heading: string; text?: string }) {
-  const { config } = usePlayer();
+function Intro({ config, titleId, heading, text }: { config: PresetConfig; titleId: string; heading: string; text?: string }) {
   const { logo = config.style.logo, backgroundImage, hostName, hostRole, hostImage } = config.webinar;
   return (
     <>
@@ -77,15 +76,19 @@ function Intro({ titleId, heading, text }: { titleId: string; heading: string; t
   );
 }
 
-function Screen({ heading, children }: { heading: string; children: ReactNode }) {
-  const { config } = usePlayer();
+/** A screen in the look of the webinar screens. Also used where no video is loaded yet. */
+export function ScreenFrame({ config, heading, children }: { config: PresetConfig; heading: string; children: ReactNode }) {
   const id = useId();
   return (
     <div {...screenFrame(config)} role="group" aria-labelledby={id}>
-      <Intro titleId={id} heading={heading} />
+      <Intro config={config} titleId={id} heading={heading} />
       <div className="pp-form">{children}</div>
     </div>
   );
+}
+
+function Screen({ heading, children }: { heading: string; children: ReactNode }) {
+  return <ScreenFrame config={usePlayer().config} heading={heading}>{children}</ScreenFrame>;
 }
 
 interface SessionPickerProps {
@@ -118,7 +121,7 @@ function SessionPicker({ sessions, selected, now, radius, onSelect }: SessionPic
   );
 }
 
-const momentText = (start: number, labels: Labels, timeZone: string) => new Intl.DateTimeFormat(labels.locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(start);
+export const momentText = (start: number, labels: Labels, timeZone: string) => new Intl.DateTimeFormat(labels.locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(start);
 
 /** Lets people see the times as they are somewhere else, for example while traveling. */
 function TimeZonePicker({ at, radius }: { at: number; radius: number }) {
@@ -160,7 +163,7 @@ export function RegistrationForm({ viewer, onEmail, onRegistered }: Registration
   const extra = () => ({ timeZone, ...(hasOwnStart(settings) && { startsAt: new Date(selected ?? Date.now()).toISOString() }) });
 
   return (
-    <ContactForm settings={settings} frame={screenFrame(config)} intro={(titleId) => <Intro titleId={titleId} heading={settings.headline} text={settings.text} />} askName={settings.askName} onEmail={onEmail} extra={extra}
+    <ContactForm settings={settings} frame={screenFrame(config)} intro={(titleId) => <Intro config={config} titleId={titleId} heading={settings.headline} text={settings.text} />} askName={settings.askName} onEmail={onEmail} extra={extra}
       known={viewer?.email ? { email: viewer.email, ...(viewer.name && { name: viewer.name }) } : undefined}
       {...(selected !== undefined && { fields: <><SessionPicker sessions={sessions} selected={selected} now={now} radius={settings.radius} onSelect={setChosen} /><TimeZonePicker at={selected} radius={settings.radius} /></> })}
       {...(announced !== null && announced > now && { fields: <><p className="pp-moment">{labels.startsOn} {momentText(announced, labels, timeZone)}</p><TimeZonePicker at={announced} radius={settings.radius} /></> })}
@@ -212,6 +215,19 @@ export function SessionOver({ title }: { title: string }) {
 const SECOND = 1000;
 const PARTS = [['days', 86_400], ['hours', 3600], ['minutes', 60], ['seconds', 1]] as const;
 
+export function Countdown({ left, timer, labels }: { left: number; timer: PresetConfig['webinar']['timer']; labels: Labels }) {
+  return (
+    <div className="pp-countdown" data-timer={timer} role="timer">
+      {PARTS.map(([unit, size], index) => {
+        // Without whole days left, three figures say enough.
+        if (unit === 'days' && left < size) return null;
+        const larger = PARTS[index - 1]?.[1];
+        return <span key={unit}><b>{String(Math.floor((larger ? left % larger : left) / size)).padStart(2, '0')}</b><i>{labels[unit]}</i></span>;
+      })}
+    </div>
+  );
+}
+
 /** Countdown until the start. The video then begins by itself, or with one click where the browser asks for that. */
 export function WaitingRoom({ start, title }: { start: number; title: string }) {
   const { controller, config, labels, timeZone } = usePlayer();
@@ -237,14 +253,7 @@ export function WaitingRoom({ start, title }: { start: number; title: string }) 
   return (
     <Screen heading={title || labels.startsOn}>
       <p className="pp-moment">{title ? `${labels.startsOn} ${moment}` : moment}</p>
-      <div className="pp-countdown" data-timer={config.webinar.timer} role="timer">
-        {PARTS.map(([unit, size], index) => {
-          // Without whole days left, three figures say enough.
-          if (unit === 'days' && left < size) return null;
-          const larger = PARTS[index - 1]?.[1];
-          return <span key={unit}><b>{String(Math.floor((larger ? left % larger : left) / size)).padStart(2, '0')}</b><i>{labels[unit]}</i></span>;
-        })}
-      </div>
+      <Countdown left={left} timer={config.webinar.timer} labels={labels} />
       <p className="pp-small">{labels.startsByItself}</p>
       <TimeZonePicker at={start} radius={config.webinar.radius} />
       <div className="pp-links">

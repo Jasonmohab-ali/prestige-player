@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { OVER_INTERRUPT, PlayerController, type Interrupt } from '../core/controller';
 import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
 import { hasOwnStart, ownTimeZone, sessionStart } from '../core/schedule';
@@ -7,6 +7,7 @@ import { hasGivenEmail, loadRegistration, loadTimeZone, saveTimeZone } from '../
 import { styleVariables } from '../core/style';
 import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, Registration, VideoSource, Viewer } from '../core/types';
 import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
+import { BroadcastScreen, QuestionForm, useBroadcast, type GetBroadcast, type OnQuestion } from './Broadcast';
 import { useCards } from './Cards';
 import { Controls } from './Controls';
 import { CloseIcon, PlayIcon } from './icons';
@@ -14,6 +15,7 @@ import { fill } from './labels';
 import { Loader } from './Loader';
 import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
+import { Reactions } from './Reactions';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
 import { LiveNote, REGISTER_INTERRUPT, RegistrationForm, SessionOver, WAIT_INTERRUPT, WaitingRoom } from './Webinar';
 
@@ -35,6 +37,10 @@ export interface PrestigePlayerProps extends Partial<MediaItem> {
   onEvent?: (event: PlayerEvent) => void;
   /** Receives what a viewer fills in, both in the email form and when registering for a webinar. */
   onEmail?: OnEmail;
+  /** Receives each question a viewer sends during a broadcast. */
+  onQuestion?: OnQuestion;
+  /** Tells whether the broadcast is on air, instead of `broadcast.statusUrl`. */
+  getBroadcast?: GetBroadcast;
   /** Gives access to the player, for example to seek yourself. */
   onController?: (controller: PlayerController | null) => void;
   className?: string;
@@ -44,8 +50,15 @@ const SERVICE: Partial<Record<VideoSource['type'], string>> = { cloudflare: 'Clo
 
 interface Resolved {
   props: PrestigePlayerProps;
-  source: VideoSource;
+  /** Null only for a broadcast, which gets its stream from the status. */
+  source: VideoSource | null;
   config: PresetConfig;
+}
+
+/** What a broadcast adds to the player while it is on air. */
+interface OnAir {
+  onBroadcast: (what: 'ended' | 'error') => void;
+  below: ReactNode;
 }
 
 function resolveProps(props: PrestigePlayerProps, settings: PrestigeSettings): Resolved | string {
@@ -53,10 +66,12 @@ function resolveProps(props: PrestigePlayerProps, settings: PrestigeSettings): R
   if (props.mediaId && !media && !props.src) return `Video "${props.mediaId}" is not in the media library.`;
   const given = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
   const merged: PrestigePlayerProps = { ...media, ...given };
-  if (!merged.src) return 'Provide a src or mediaId.';
   try {
     const preset = resolvePreset(merged.preset ?? 'default', settings.presets);
-    return { props: merged, source: parseSource(merged.src), config: mergePresets(defaultTexts(merged.language), settings.defaults, preset, merged.options) };
+    const config = mergePresets(defaultTexts(merged.language), settings.defaults, preset, merged.options);
+    const hasStatus = config.broadcast.enabled && Boolean(config.broadcast.statusUrl ?? merged.getBroadcast);
+    if (!merged.src && !hasStatus) return 'Provide a src or mediaId.';
+    return { props: merged, source: merged.src ? parseSource(merged.src) : null, config };
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -68,9 +83,50 @@ export function PrestigePlayer(props: PrestigePlayerProps) {
   const resolved = resolveProps(props, settings);
   if (typeof resolved === 'string') return <div className="pp pp-failed" role="alert">{resolved}</div>;
   if (resolved.props.consent === false && !accepted) {
-    return <Consent source={resolved.source} language={resolved.props.language} aspectRatio={resolved.props.aspectRatio} onAccept={() => { setAccepted(true); resolved.props.onConsent?.(); }} />;
+    return <Consent source={resolved.source ?? { type: 'hls', id: '' }} language={resolved.props.language} aspectRatio={resolved.props.aspectRatio} onAccept={() => { setAccepted(true); resolved.props.onConsent?.(); }} />;
   }
-  return <Player key={`${sourceKey(resolved.source)}|${resolved.props.videoId ?? resolved.props.mediaId ?? ''}`} {...resolved} />;
+  if (resolved.config.broadcast.enabled) return <Broadcast {...resolved} />;
+  if (!resolved.source) return null;
+  return <Player key={`${sourceKey(resolved.source)}|${resolved.props.videoId ?? resolved.props.mediaId ?? ''}`} {...resolved} source={resolved.source} />;
+}
+
+/** A real live broadcast: waits for it, plays it, picks it up again after a drop and closes when it is over. */
+function Broadcast({ props, source, config: given }: Resolved) {
+  const settings = usePrestigeSettings();
+  const labels = useLabels(props.language);
+  // The registration screens of a webinar belong to a recording; a broadcast has its own waiting screen.
+  const config = useMemo((): PresetConfig => ({
+    ...given,
+    webinar: { ...given.webinar, enabled: false, live: false },
+    behavior: { ...given.behavior, savePosition: false, noSkipAhead: false, onEnd: 'stop' },
+  }), [given]);
+  const { phase, src, start, attempt, onBroadcast } = useBroadcast(config.broadcast, props.src, props.getBroadcast);
+  const [draft, setDraft] = useState('');
+  const controller = useRef<PlayerController | null>(null);
+  const { onController } = props;
+  const keepController = useMemo(() => (next: PlayerController | null) => { controller.current = next; onController?.(next); }, [onController]);
+  let live: VideoSource | null = null;
+  try {
+    live = phase === 'live' && src ? parseSource(src) : null;
+  } catch (error) {
+    console.error('Prestige Player:', error);
+  }
+  const videoId = props.videoId ?? props.mediaId ?? (source ? sourceKey(source) : 'broadcast');
+  const viewer = props.viewer ?? settings.viewer;
+  const below = config.broadcast.questions && phase !== 'over' && (
+    <QuestionForm settings={config.broadcast} labels={labels} viewer={viewer} videoId={videoId} start={start} draft={draft} onDraft={setDraft}
+      onQuestion={props.onQuestion} onSent={() => controller.current?.emit('question')} />
+  );
+  if (!live) {
+    return (
+      <BroadcastScreen phase={phase === 'live' ? 'waiting' : phase} start={start} labels={labels} config={config} title={props.title ?? ''}
+        className={props.className} aspectRatio={ratioStyle(props.aspectRatio)} below={below} />
+    );
+  }
+  return (
+    <Player key={`${sourceKey(live)}|${attempt}`} props={{ ...props, videoId, autoplay: true, mutedPreview: false, onController: keepController }}
+      source={live} config={config} onAir={{ onBroadcast, below }} />
+  );
 }
 
 function ratioStyle(aspectRatio: string | undefined): string | undefined {
@@ -105,7 +161,7 @@ function buildInterrupts(config: PresetConfig, viewer: Viewer | undefined, start
   ];
 }
 
-function Player({ props, source, config }: Resolved) {
+function Player({ props, source, config, onAir }: Resolved & { source: VideoSource; onAir?: OnAir }) {
   const settings = usePrestigeSettings();
   const videoId = props.videoId ?? props.mediaId;
   const [registration, setRegistration] = useState(() => (config.webinar.enabled ? loadRegistration(videoId ?? sourceKey(source)) : null));
@@ -130,6 +186,8 @@ function Player({ props, source, config }: Resolved) {
     captionsOnByDefault: config.behavior.captionsOnByDefault,
     noSkipAhead: config.behavior.noSkipAhead,
     liveStart: config.webinar.live ? start : null,
+    broadcast: onAir !== undefined,
+    ...(onAir && { onBroadcast: onAir.onBroadcast }),
     hideYoutubeUi: config.behavior.hideYoutubeUi,
     onEnd: config.behavior.onEnd,
     analytics,
@@ -158,7 +216,7 @@ function Player({ props, source, config }: Resolved) {
   };
   return (
     <PlayerContext.Provider value={context}>
-      <Shell props={props} source={source} viewer={viewer} start={start} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} onRegistered={setRegistration} />
+      <Shell props={props} source={source} viewer={viewer} start={start} mediaRef={media} onEmail={props.onEmail ?? settings.onEmail} onRegistered={setRegistration} onAir={onAir !== undefined} below={onAir?.below} />
     </PlayerContext.Provider>
   );
 }
@@ -199,9 +257,13 @@ interface ShellProps {
   mediaRef: RefObject<HTMLDivElement | null>;
   onEmail: OnEmail | undefined;
   onRegistered: (registration: Registration) => void;
+  /** A real broadcast is playing. */
+  onAir: boolean;
+  /** Stands below the video, with the cards. */
+  below: ReactNode;
 }
 
-function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }: ShellProps) {
+function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered, onAir, below }: ShellProps) {
   const { controller, config, labels } = usePlayer();
   const { behavior, style } = config;
   const slot = useRef<HTMLDivElement>(null);
@@ -271,6 +333,7 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
       hidden={(!started && !audio) || previewing || interrupt !== null || needsDirectTap || idle} {...(thumbnail && { thumbnail })} />
   );
   const stacked = config.skin === 'stacked' || audio;
+  const corner = style.logo && !style.hideLogo && style.logoPosition === 'top-left' ? 'right' : 'left';
 
   return (
     <div className={['pp-slot', props.className].filter(Boolean).join(' ')} ref={slot}>
@@ -296,21 +359,24 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
           {!audio && (config.watermark.enabled || mark) && started && <Watermark viewer={viewer} mark={mark} />}
           {(props.overlays ?? []).map((overlay) => <TimedOverlayView key={overlay.id} overlay={overlay} />)}
           {style.logo && !style.hideLogo && <Logo url={style.logo} link={style.logoLink} position={style.logoPosition} />}
-          {live && start !== null && !interrupt && <LiveNote start={start} corner={style.logo && !style.hideLogo && style.logoPosition === 'top-left' ? 'right' : 'left'} />}
+          {live && start !== null && !interrupt && <LiveNote start={start} corner={corner} />}
+          {onAir && started && !interrupt && <p className="pp-live pp-onair" data-corner={corner}><b>{labels.liveNow}</b></p>}
           <Captions />
           {showStart && (
             <button type="button" className="pp-start" data-shape={style.playShape} data-pulse={style.playPulse || undefined} onClick={() => { focusPlayer(); void controller.play(); }} aria-label={live ? labels.joinNow : title ? fill(labels.playVideo, { title }) : labels.play}>
               <PlayIcon />
             </button>
           )}
-          {buffering && !interrupt && <Loader style={style} label={labels.loading} />}
+          {buffering && !interrupt && !(onAir && error) && <Loader style={style} label={labels.loading} />}
+          {/* A broadcast that drops is picked up again by itself, so the viewer gets no error to act on. */}
+          {onAir && error && <Loader style={style} label={labels.reconnecting} />}
           {!stacked && controls}
           {interrupt === EMAIL_INTERRUPT && <EmailCapture onEmail={onEmail} />}
           {interrupt === REGISTER_INTERRUPT && <RegistrationForm viewer={viewer} onEmail={onEmail} onRegistered={onRegistered} />}
           {interrupt === WAIT_INTERRUPT && <WaitingRoom start={start ?? 0} title={title} />}
           {interrupt === OVER_INTERRUPT && <SessionOver title={title} />}
           {interrupt === CTA_INTERRUPT && <CallToAction />}
-          {error && (
+          {error && !onAir && (
             <div className="pp-modal" role="alert">
               <p className="pp-headline">{labels.errors[error] ?? error}</p>
               <button type="button" className="pp-cta" onClick={() => controller.retry()}>{labels.retry}</button>
@@ -321,6 +387,8 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
         </div>
         {stacked && controls}
         {mode === 'off' && !sticky && cards}
+        {mode === 'off' && !sticky && config.reactions.enabled && !onAir && <Reactions />}
+        {mode === 'off' && !sticky && below}
         {config.actionBar.enabled && mode === 'off' && !sticky && <ActionBar />}
       </div>
     </div>

@@ -224,6 +224,64 @@ Good to know:
 - Many browsers block sound without a click. Someone who reloads during the countdown may have to press the start button once.
 - On iPhone, the player's own fullscreen shows no offer. It is visible again after leaving fullscreen.
 
+## Real live broadcast with questions
+
+For an evening where you are really there: the player waits with a countdown, shows the picture as soon as you are on air, and lets viewers send you questions.
+
+```tsx
+<PrestigePlayer
+  title="Question evening"
+  videoId="question-evening"
+  options={{
+    broadcast: {
+      enabled: true,
+      // The lifecycle address of your Cloudflare Stream live input, or your own address.
+      statusUrl: 'https://customer-CODE.cloudflarestream.com/LIVE_INPUT_ID/lifecycle',
+      startsAt: '2027-02-23T19:30:00+01:00',
+      endsAt: '2027-02-23T20:15:00+01:00',
+      questions: true,
+      replayLink: '/recording',
+    },
+  }}
+  onQuestion={async ({ question, name, at }) => { await save(question, name, at); }}
+/>
+```
+
+Your own status address answers `{ "state": "waiting" }`, `{ "state": "live", "src": "https://…/video.m3u8" }` or `{ "state": "over" }`. Instead of an address you can pass `getBroadcast={async () => ({ state, src })}`. With only a `src` and a `startsAt`, the player starts that stream at that time and closes when the stream ends.
+
+Good to know:
+
+- When the stream drops, the viewer sees no error. The player loads it again, and when the status names a new stream it takes that one. A typed question survives all of this.
+- A live picture has no seek bar, no speed and no pause. Watch time is counted; percentages are not, because a broadcast has no length while it runs.
+- `at` is the number of seconds since the planned start, so you can find the moment back in the recording.
+- A question holds a name and sometimes an email address. That is personal data: name it in your privacy statement. The text of a question never goes to Google Analytics, the Meta Pixel or `onEvent`.
+- The browser asks the status address directly. If Cloudflare refuses that for your account, answer the status from your own server.
+- Many browsers block sound without a click. A viewer who did not touch the page yet presses the start button once.
+- There is no chat and no viewer counter.
+
+### Real reactions with the recording
+
+Afterwards you can let the questions and reactions of that evening pass by with the recording, each at its own moment:
+
+```tsx
+<PrestigePlayer
+  src="CLOUDFLARE_VIDEO_ID"
+  title="Question evening, recording"
+  options={{
+    reactions: {
+      enabled: true,
+      note: 'Reactions from the live session of 23 February',
+      items: [
+        { at: '4:10', name: 'Sam', text: 'Does this also work with Outlook?' },
+        { at: '12:30', text: 'Clear, thanks' },
+      ],
+    },
+  }}
+/>
+```
+
+Use only what people really wrote, and ask before you show a name. Invented reactions mislead your viewers and can break consumer law. That is why the line that says where they come from cannot be removed, and why the player shows nothing until you have real ones. With the admin, the questions of an evening are in `GET /api/questions.csv`, with the seconds since the start.
+
 ## JavaScript video player without React
 
 Take `prestige-player.js` and `hls.js` from the [latest release](https://github.com/Jasonmohab-ali/prestige-player/releases/latest). This works on any page, also in Vue, Svelte or plain HTML.

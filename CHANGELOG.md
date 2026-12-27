@@ -2,6 +2,18 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.7.0 (27 December 2026)
+
+- New: `broadcast` plays a real live stream. The player waits with a countdown, shows the picture once the broadcast is on air, loads it again after a drop and closes with an end screen. It asks a status address, the `lifecycle` address of a Cloudflare Stream live input, or your own `getBroadcast`. [Example](docs/examples.md#real-live-broadcast-with-questions)
+- New: a question form below a broadcast (`broadcast.questions`, `onQuestion`). The Worker stores questions for videos from the admin; read them at `/api/questions` and `/api/questions.csv`
+- New: `reactions` shows reactions from an earlier session below a recording, each at its own moment, under a line that says where they come from
+- New event `question`, without the text of the question
+- A live stream counts watch time in the view report, and sends no `milestone` or `watched`, because it has no length
+- "Forget this viewer" also removes that viewer's questions
+- Features: live streaming is no longer under "Not available". A chat between viewers and a viewer counter still are
+
+Database migration: `0008_questions.sql`. Run it before you put the Worker online.
+
 ## 0.6.0 (27 December 2026)
 
 - Measure in Google Analytics 4, Google Tag Manager and the Meta Pixel: start, 10, 25, 50, 75 and 90 percent really watched, finished, registrations, giveaway downloads and clicks on an offer. Off by default. [Setting it up](docs/analytics.md)

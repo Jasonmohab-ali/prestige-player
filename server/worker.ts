@@ -9,6 +9,7 @@ import {
 } from './library';
 import { countMails, readSeat, sendDueMails, sendTestMail, stopMails } from './mail';
 import { playlistPage, videoPage } from './page';
+import { readQuestions, saveQuestion } from './questions';
 import { deletePlaylist, listPlaylists, openPlaylist, savePlaylist } from './playlists';
 import { isAdmin, signIn, signOut } from './session';
 import { robots, videoSitemap } from './sitemap';
@@ -95,6 +96,10 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (env.LIMITER && !(await env.LIMITER.limit({ key: visitor })).success) throw new HttpError(429, 'Too many requests.');
     return name === 'views' ? saveView(request, env, context, async (videoId) => (await openMedia(request, env, videoId, options).catch(() => null))?.viewer ?? null) : saveEmail(request, env, context);
   }
+  if (call === 'POST /api/questions') {
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: `question:${visitor}` })).success) throw new HttpError(429, 'Too many requests.');
+    return saveQuestion(request, env);
+  }
   if (call === 'GET /api/seat' && id) {
     if (env.LIMITER && !(await env.LIMITER.limit({ key: `seat:${visitor}` })).success) throw new HttpError(429, 'Too many requests.');
     return readSeat(env, id);
@@ -114,6 +119,8 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (call === 'GET /api/stats') return readStats(env, url);
     if (call === 'GET /api/emails') return readEmails(env, false);
     if (call === 'GET /api/emails.csv') return readEmails(env, true);
+    if (call === 'GET /api/questions') return readQuestions(env, url, false);
+    if (call === 'GET /api/questions.csv') return readQuestions(env, url, true);
     if (call === 'GET /api/media') {
       if (id) {
         const row = await findMedia(env, id);

@@ -10,13 +10,14 @@ export class WatchTracker {
   tick(time: number, duration: number, rate: number): void {
     const previous = this.lastTime;
     this.lastTime = time;
-    if (duration <= 0) return;
     this.percentReached = Math.max(this.percentReached, percentOf(time, duration));
     if (previous === null) return;
     const step = time - previous;
     // Time updates arrive several times per second; a larger jump is seeking.
     if (step <= 0 || step > 2 * Math.max(1, rate)) return;
     this.secondsWatched += step;
+    // A live stream has no length, so only the watch time counts.
+    if (duration <= 0) return;
     const last = Math.min(99, Math.floor(percentOf(time, duration)));
     for (let index = Math.floor(percentOf(previous, duration)); index <= last; index += 1) this.buckets[index] = true;
   }

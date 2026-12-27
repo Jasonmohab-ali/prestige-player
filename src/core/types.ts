@@ -289,6 +289,84 @@ export interface SearchConfig {
   threshold: number;
 }
 
+/**
+ * A real live broadcast. Not the same as `webinar.live`, which plays a recording along with the clock.
+ * The stream comes from `statusUrl`, from `getBroadcast` on the player, or else from `src`.
+ */
+export interface BroadcastConfig {
+  enabled: boolean;
+  /**
+   * Address that says whether the broadcast is on air. It answers `{ state, src, startsAt }` as JSON.
+   * The lifecycle address of a Cloudflare Stream live input works as it is.
+   */
+  statusUrl?: string;
+  /** Planned start as an ISO date, for the countdown. The status may give its own. */
+  startsAt?: string;
+  /** Planned end as an ISO date. After it, a broadcast that is off air counts as over. */
+  endsAt?: string;
+  /** Seconds between two checks of the status. */
+  pollSeconds: number;
+  headline: string;
+  waitingText: string;
+  /** Shown when the picture stopped after it was on air. */
+  pausedText: string;
+  overHeadline: string;
+  overText: string;
+  /** Link on the end screen, for example to the recording. */
+  replayLink?: string;
+  replayText: string;
+  /** Form below the video to send a question to the host. */
+  questions: boolean;
+  /** Address that receives each question as JSON. Not needed with `onQuestion` or a video from the admin. */
+  questionsUrl?: string;
+  questionsHeadline: string;
+  questionsText: string;
+  questionsButton: string;
+  questionsThanks: string;
+  askName: boolean;
+}
+
+export type BroadcastState = 'waiting' | 'live' | 'over';
+
+/** What the status address or `getBroadcast` answers. */
+export interface BroadcastStatus {
+  state: BroadcastState;
+  /** The live stream, as a link or a source. Required while on air unless the player has its own `src`. */
+  src?: string;
+  /** Planned start, as an ISO date or in milliseconds. */
+  startsAt?: string | number;
+}
+
+/** A question from a viewer during a broadcast. */
+export interface Question {
+  question: string;
+  name?: string;
+  /** Known when the website or a form told the player who is watching. */
+  email?: string;
+  videoId: string;
+  /** Seconds since the viewer's picture started, when on air. */
+  at?: number;
+  page: string;
+}
+
+/** One reaction that was really given during an earlier session. */
+export interface Reaction {
+  /** Moment in the recording, in seconds or as "12:30". */
+  at: number | string;
+  text: string;
+  name?: string;
+}
+
+/** Reactions from an earlier session that pass by at their own moment while the recording plays. */
+export interface ReactionsConfig {
+  enabled: boolean;
+  /** Says where the reactions come from. Cannot be left empty, so nobody takes them for a live chat. */
+  note: string;
+  items: Reaction[];
+  /** How many stay visible at once. */
+  visible: number;
+}
+
 export interface PresetConfig {
   skin: Skin;
   controls: ControlsConfig;
@@ -298,6 +376,8 @@ export interface PresetConfig {
   callToAction: CallToActionConfig;
   actionBar: ActionBarConfig;
   webinar: WebinarConfig;
+  broadcast: BroadcastConfig;
+  reactions: ReactionsConfig;
   stickyOffer: StickyOfferConfig;
   giveaway: GiveawayConfig;
   upsell: UpsellConfig;
@@ -394,7 +474,7 @@ export interface MediaState {
 
 export type PlayerEventType =
   | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'watched' | 'ended' | 'complete' | 'error'
-  | 'email' | 'email-skip' | 'register' | 'offer-show' | 'offer-click' | 'giveaway-show' | 'giveaway-click' | 'upsell-show' | 'upsell-click' | 'upsell-decline' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
+  | 'email' | 'email-skip' | 'register' | 'question' | 'offer-show' | 'offer-click' | 'giveaway-show' | 'giveaway-click' | 'upsell-show' | 'upsell-click' | 'upsell-decline' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
 
 export interface PlayerEvent {
   type: PlayerEventType;
