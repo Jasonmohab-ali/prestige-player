@@ -47,6 +47,8 @@ By default the admin only knows who filled in the email form or registered for a
 
 The first one is certain. The other two come from the browser and can be made up, so do not base certificates or payments on them.
 
+Under Viewers you also see how many people registered for each webinar session. The CSV download has the chosen session in the column `session`.
+
 This is personal data. Mention it in your privacy statement and check whether you need permission. "Forget this viewer" removes the email address and the link with what they watched; the anonymous counts stay.
 
 ## Webhook
@@ -56,7 +58,7 @@ Set the address with `npx wrangler secret put WEBHOOK_URL`. The Worker then send
 | `type` | When | Fields |
 | --- | --- | --- |
 | `email` | Someone fills in the email form | `email`, `name`, `videoId` |
-| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt` |
+| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt`: the session, also when the viewer chose it |
 | `start` | A view begins | `videoId`, `title`, `sessionId`, `viewer`, `percent` |
 | `progress` | 25, 50 and 75 percent really watched; skipping ahead does not count | same |
 | `complete` | 95 percent really watched | same, with `percent: 100` |

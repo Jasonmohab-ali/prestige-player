@@ -31,6 +31,8 @@ const BASE: PresetConfig = {
   actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Read more', buttonRadius: 6 },
   webinar: {
     enabled: false, headline: 'Register to watch', text: '', askName: true, buttonText: 'Register', bottomText: '', radius: 6,
+    schedule: 'date', times: '10:00, 19:30', weekdays: [1, 2, 3, 4, 5, 6, 7], timeZone: 'UTC', daysAhead: 7, soon: false,
+    live: false, recordingNote: 'Recorded training', replay: false,
   },
   stickyOffer: {
     enabled: false, at: 0, headline: 'The offer', text: '', openInNewTab: true, buttonText: 'See the offer', buttonRadius: 6,
@@ -47,7 +49,7 @@ const TEXTS: Partial<Record<Language, PresetInput>> = {
     emailCapture: { headline: 'Vul je e-mailadres in om te kijken', buttonText: 'Afspelen' },
     callToAction: { headline: 'Meer weten?', buttonText: 'Bekijk het aanbod' },
     actionBar: { buttonText: 'Lees verder' },
-    webinar: { headline: 'Schrijf je in om te kijken', buttonText: 'Inschrijven' },
+    webinar: { headline: 'Schrijf je in om te kijken', buttonText: 'Inschrijven', recordingNote: 'Opgenomen training' },
     stickyOffer: { headline: 'Het aanbod', buttonText: 'Bekijk het aanbod' },
     search: { placeholder: 'Zoek in ondertitels' },
   },

@@ -2,7 +2,7 @@ import { HttpError, json, readJson } from './http';
 import { findMedia, readSettings } from './library';
 import type { Context, Env } from './types';
 import { notify, type HookEvent } from './webhook';
-import { readWebinar } from './webinar';
+import { readWebinar, registeredStart } from './webinar';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const ID = /^[\w:./?=&%-]{1,300}$/;
@@ -53,15 +53,16 @@ export async function saveEmail(request: Request, env: Env, context: Context): P
   if (!EMAIL.test(email) || typeof body.videoId !== 'string' || !ID.test(body.videoId)) throw new HttpError(400, 'Invalid email address.');
   const { videoId } = body;
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) || null : null;
-  await env.DB.prepare('INSERT INTO emails (video_id, email, name) VALUES (?1, ?2, ?3) ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name)')
-    .bind(videoId, email, name).run();
-  if (env.WEBHOOK_URL) {
-    const row = await findMedia(env, videoId);
-    const webinar = row && await readWebinar(env, row);
-    notify(env, context, [webinar
-      ? { type: 'registration', videoId, title: row.title, email, name, startsAt: webinar.startsAt || null }
-      : { type: 'email', videoId, email, name }]);
-  }
+  const row = await findMedia(env, videoId);
+  const webinar = row && await readWebinar(env, row);
+  const startsAt = webinar ? registeredStart(webinar, body.startsAt) : null;
+  // Whoever registers again moves to the newly chosen session.
+  await env.DB.prepare(`INSERT INTO emails (video_id, email, name, starts_at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name), starts_at = COALESCE(?4, starts_at)`)
+    .bind(videoId, email, name, startsAt).run();
+  notify(env, context, [webinar
+    ? { type: 'registration', videoId, title: row.title, email, name, startsAt }
+    : { type: 'email', videoId, email, name }]);
   return json({ ok: true });
 }
 
@@ -110,13 +111,22 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
 const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
-  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at FROM emails ORDER BY created_at DESC LIMIT 50000')
-    .all<{ email: string; name: string | null; video_id: string; created_at: string }>();
+  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at FROM emails ORDER BY created_at DESC LIMIT 50000')
+    .all<{ email: string; name: string | null; video_id: string; created_at: string; starts_at: string | null }>();
   if (!asCsv) return json(results);
-  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at].map(csvCell).join(','));
-  return new Response(['email,name,video,date', ...rows].join('\r\n'), {
+  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at, row.starts_at ?? ''].map(csvCell).join(','));
+  return new Response(['email,name,video,date,session', ...rows].join('\r\n'), {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="emails.csv"', 'Cache-Control': 'no-store' },
   });
+}
+
+/** How many people registered for each session, with the next session first and past ones after it. */
+export async function listSessions(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(`SELECT emails.video_id AS videoId, media.title, starts_at AS startsAt, COUNT(*) AS registered
+    FROM emails LEFT JOIN media ON media.id = emails.video_id WHERE starts_at IS NOT NULL GROUP BY emails.video_id, starts_at
+    ORDER BY starts_at < ?1, ABS(julianday(starts_at) - julianday(?1)) LIMIT 100`)
+    .bind(new Date().toISOString()).all<{ videoId: string; title: string | null; startsAt: string; registered: number }>();
+  return json(results);
 }
 
 /** Everyone who left an email address or was recognized while watching. */
@@ -134,7 +144,7 @@ export async function readViewer(env: Env, viewer: string): Promise<Response> {
   const [views, emails] = await Promise.all([
     env.DB.prepare('SELECT video_id, title, buckets, seconds_watched, created_at FROM views WHERE viewer = ?1 ORDER BY created_at DESC LIMIT 2000')
       .bind(viewer).all<{ video_id: string; title: string | null; buckets: string; seconds_watched: number; created_at: string }>(),
-    env.DB.prepare('SELECT video_id, created_at FROM emails WHERE email = ?1').bind(viewer).all<{ video_id: string; created_at: string }>(),
+    env.DB.prepare('SELECT video_id, created_at, starts_at FROM emails WHERE email = ?1').bind(viewer).all<{ video_id: string; created_at: string; starts_at: string | null }>(),
   ]);
   const videos = new Map<string, { videoId: string; title: string | null; views: number; seconds: number; buckets: string; lastSeen: string }>();
   for (const row of views.results) {
@@ -145,5 +155,5 @@ export async function readViewer(env: Env, viewer: string): Promise<Response> {
       lastSeen: known?.lastSeen ?? row.created_at,
     });
   }
-  return json({ viewer, videos: [...videos.values()], emails: emails.results.map((row) => ({ videoId: row.video_id, createdAt: row.created_at })) });
+  return json({ viewer, videos: [...videos.values()], emails: emails.results.map((row) => ({ videoId: row.video_id, createdAt: row.created_at, startsAt: row.starts_at })) });
 }

@@ -23,6 +23,8 @@ export interface PlayerState extends MediaState {
   interrupt: string | null;
   /** Furthest moment watched, in seconds. With noSkipAhead viewers cannot get past it. */
   reached: number;
+  /** The video follows the clock, so viewers cannot pause or seek. */
+  live: boolean;
   /** The browser blocked starting; the viewer has to click in the video itself. */
   needsDirectTap: boolean;
 }
@@ -53,6 +55,8 @@ export interface ControllerOptions {
   savePosition?: boolean;
   captionsOnByDefault?: boolean;
   noSkipAhead?: boolean;
+  /** Moment in milliseconds at which the video is at its beginning. Everybody then watches along with the clock. */
+  liveStart?: number | null;
   hideYoutubeUi?: boolean;
   onEnd?: 'stop' | 'restart' | 'loop';
   /** Fetches an access token for private Cloudflare videos. */
@@ -66,7 +70,7 @@ export interface ControllerOptions {
 const INITIAL: PlayerState = {
   loading: false, started: false, previewing: false, ready: false, playing: false, buffering: false, ended: false,
   currentTime: 0, duration: 0, buffered: 0, volume: 1, muted: false, rate: 1, qualities: [], quality: -1,
-  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, reached: 0, needsDirectTap: false,
+  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, reached: 0, live: false, needsDirectTap: false,
   capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null,
 };
 const REPORT_INTERVAL = 15000;
@@ -74,6 +78,13 @@ const START_TIMEOUT = 4000;
 const FINISHED_PERCENT = 97;
 /** Seconds a player may report ahead of the clock before it counts as skipping. */
 const SKIP_MARGIN = 2;
+/** Seconds a live session may differ from the clock before the video is moved. */
+const LIVE_MARGIN = 4;
+/** Gives a slow connection time to load before the next correction. */
+const LIVE_PAUSE = 15000;
+
+/** Screen for when a live session is over. */
+export const OVER_INTERRUPT = 'over';
 
 const active: PlayerController[] = [];
 
@@ -103,6 +114,9 @@ export class PlayerController {
   private lastSaved = 0;
   /** Moment of the last position report during playback, to tell watching from skipping. */
   private lastTick = 0;
+  private lastAligned = 0;
+  /** The viewer watches the recording at their own pace after the live session. */
+  private released = false;
   private handled = new Set<string>();
   private cues: Cue[] = [];
   private captionLoad: AbortController | null = null;
@@ -124,7 +138,9 @@ export class PlayerController {
 
   /** Settings that may change during playback. The source itself is not one of them. */
   update(options: Partial<Omit<ControllerOptions, 'source' | 'videoId'>>): void {
+    if ('liveStart' in options && options.liveStart !== this.options.liveStart) this.released = false;
     this.options = { ...this.options, ...options };
+    if (this.container) this.set({ live: this.isLive });
   }
 
   /** Tells who is watching, for example after filling in the email form. Lasts until the page closes. */
@@ -143,6 +159,7 @@ export class PlayerController {
     this.tracker = new WatchTracker();
     this.handled = new Set();
     this.milestone = 0;
+    this.released = false;
     this.cues = [];
     active.push(this);
     const preferences = loadPreferences();
@@ -153,6 +170,7 @@ export class PlayerController {
       muted: preferences.muted ?? false,
       rate: this.allowedRate(preferences.rate ?? 1),
       reached: this.options.noSkipAhead ? loadReached(this.videoId) : 0,
+      live: this.isLive,
     };
     this.notify();
     const { signal } = this.lifetime;
@@ -168,7 +186,8 @@ export class PlayerController {
       this.startPlayback();
     } else if (this.options.autoplay) {
       void this.play();
-    } else if (this.options.performance === 'playback') {
+    } else if (this.options.performance === 'playback' || this.isLive) {
+      // A live session needs the length of the video to know whether it is still going on.
       void this.load();
     }
   }
@@ -222,11 +241,14 @@ export class PlayerController {
   }
 
   toggle(): void {
-    if (!this.state.previewing && (this.state.playing || this.wantsPlay)) this.pause();
+    if (!this.state.previewing && (this.state.playing || this.wantsPlay)) {
+      if (!this.isLive) this.pause();
+    }
     else void this.play();
   }
 
   replay(): void {
+    if (this.isLive) return;
     for (const item of this.options.interrupts ?? []) if (item.repeats) this.handled.delete(item.id);
     this.set({ ended: false, interrupt: null, started: true });
     this.seek(0);
@@ -235,7 +257,7 @@ export class PlayerController {
 
   seek(value: number | string): void {
     const parsed = parseTime(value);
-    if (parsed === null) return;
+    if (parsed === null || this.isLive) return;
     this.makeActive();
     const wanted = this.state.duration > 0 ? Math.min(parsed, this.state.duration) : parsed;
     const time = this.options.noSkipAhead ? Math.min(wanted, this.state.reached) : wanted;
@@ -251,6 +273,7 @@ export class PlayerController {
 
   /** Jumps to a moment and continues playing, as when clicking a chapter or timestamp. */
   jump(value: number | string, title?: string): void {
+    if (this.isLive) return;
     if (this.state.previewing) this.set({ previewing: false });
     this.set({ started: true });
     this.seek(value);
@@ -306,15 +329,36 @@ export class PlayerController {
     return this.cues;
   }
 
-  /** Closes the screen over the video and continues playing, except at the end. */
-  resolveInterrupt(id: string): void {
+  /** Closes the screen over the video and continues with `follow`, or else with playing, except at the end. */
+  resolveInterrupt(id: string, follow?: string): void {
     if (this.state.interrupt !== id) return;
     this.handled.add(id);
+    if (follow) {
+      this.handled.delete(follow);
+      this.set({ interrupt: follow });
+      return;
+    }
     this.set({ interrupt: null });
     const next = this.findInterrupt(this.state.ended ? 100 : this.percent);
     if (next) this.set({ interrupt: next.id });
     else if (this.state.ended) this.finish();
     else this.startPlayback();
+  }
+
+  /** Shows a screen over the video that was already handled, for example to choose another session. */
+  showInterrupt(id: string): void {
+    this.handled.delete(id);
+    for (const item of this.options.interrupts ?? []) if (item.repeats) this.handled.delete(item.id);
+    this.wantsPlay = false;
+    this.provider?.pause();
+    this.set({ interrupt: id, buffering: false, ended: false });
+  }
+
+  /** Lets go of the clock after a live session, so the viewer can watch the recording at their own pace. */
+  release(): void {
+    this.released = true;
+    this.set({ live: false, interrupt: null });
+    this.replay();
   }
 
   emit(type: PlayerEventType, detail?: string): void {
@@ -333,7 +377,36 @@ export class PlayerController {
   }
 
   private allowedRate(rate: number): number {
+    if (this.isLive) return 1;
     return this.options.noSkipAhead ? Math.min(1, rate) : rate;
+  }
+
+  private get isLive(): boolean {
+    return typeof this.options.liveStart === 'number' && !this.released;
+  }
+
+  /** Where the video should be now, in seconds. */
+  private get livePosition(): number {
+    return Math.max(0, (Date.now() - this.options.liveStart!) / 1000);
+  }
+
+  /** Moves the video along with the clock. False when the session is over; `grace` lets a video that runs slightly behind finish. */
+  private followClock(grace = 0): boolean {
+    const { currentTime, duration } = this.state;
+    const time = this.livePosition;
+    if (duration > 0 && time >= duration + grace) {
+      this.wantsPlay = false;
+      this.provider?.pause();
+      this.set({ interrupt: OVER_INTERRUPT, buffering: false });
+      return false;
+    }
+    if (time < duration && Math.abs(time - currentTime) > LIVE_MARGIN && performance.now() - this.lastAligned > LIVE_PAUSE) {
+      this.lastAligned = performance.now();
+      this.tracker.break();
+      this.set({ currentTime: time });
+      this.provider?.seek(time);
+    }
+    return true;
   }
 
   private get percent(): number {
@@ -369,7 +442,8 @@ export class PlayerController {
     this.set({ loading: true, error: null });
     const saved = this.options.savePosition ? loadPosition(this.videoId) : 0;
     const resume = this.options.noSkipAhead ? Math.min(saved, this.state.reached) : saved;
-    const startAt = this.state.previewing ? 0 : this.state.currentTime || resume;
+    const startAt = this.isLive ? this.livePosition : this.state.previewing ? 0 : this.state.currentTime || resume;
+    if (this.isLive) this.set({ currentTime: startAt });
 
     try {
       const token = await this.options.getToken?.();
@@ -424,6 +498,10 @@ export class PlayerController {
   }
 
   private startPlayback(): void {
+    if (this.isLive) {
+      this.lastAligned = -LIVE_PAUSE;
+      if (!this.followClock()) return;
+    }
     this.wantsPlay = true;
     this.set({ buffering: true });
     if (this.provider) this.providerPlay();
@@ -466,6 +544,11 @@ export class PlayerController {
 
     if (!before.ready && state.ready) this.emit('ready');
     if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
+    // Someone who comes after the end has nothing to watch along with.
+    if (this.isLive && before.duration === 0 && state.duration > 0 && this.livePosition >= state.duration && state.interrupt === null) {
+      this.followClock();
+      return;
+    }
     if (changes.error) {
       this.wantsPlay = false;
       this.set({ buffering: false });
@@ -518,7 +601,7 @@ export class PlayerController {
   private skippedAhead(playing: boolean): boolean {
     const { currentTime, duration, ended, reached, started } = this.state;
     const time = ended && duration > 0 ? duration : currentTime;
-    if (this.options.noSkipAhead) {
+    if (this.options.noSkipAhead && !this.isLive) {
       const watched = playing ? (performance.now() - this.lastTick) / 1000 : 0;
       if (time > reached + watched + SKIP_MARGIN) {
         this.tracker.break();
@@ -536,6 +619,7 @@ export class PlayerController {
   private handleTime(): void {
     const { currentTime, duration, playing, rate } = this.state;
     if (playing) this.tracker.tick(currentTime, duration, rate);
+    if (playing && this.isLive) this.followClock(LIVE_MARGIN);
     this.updateCue();
     if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();
     this.updateMilestone(this.percent);
@@ -551,6 +635,7 @@ export class PlayerController {
   }
 
   private handleEnded(): void {
+    if (this.state.interrupt === OVER_INTERRUPT) return;
     this.wantsPlay = false;
     if (this.options.savePosition) savePosition(this.videoId, null);
     if (this.options.noSkipAhead) saveReached(this.videoId, this.state.reached);
@@ -565,6 +650,10 @@ export class PlayerController {
   /** The video and all screens after it are done. */
   private finish(): void {
     this.emit('complete');
+    if (this.isLive) {
+      this.set({ interrupt: OVER_INTERRUPT });
+      return;
+    }
     if (this.options.onEnd === 'loop') this.replay();
     if (this.options.onEnd === 'restart') {
       this.provider?.seek(0);

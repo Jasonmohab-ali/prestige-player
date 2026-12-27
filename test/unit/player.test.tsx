@@ -140,6 +140,53 @@ describe('webinar', () => {
     expect(screen.queryByRole('timer')).toBeNull();
   });
 
+  const live = { webinar: { schedule: 'choice', times: '', soon: true, live: true } } as const;
+
+  it('lets people choose a session and passes it on', async () => {
+    const onEmail = vi.fn();
+    const props = { src: '/movie.mp4', title: 'Webinar', preset: 'webinar', options: live, onEmail };
+    const { unmount } = render(<PrestigePlayer {...props} />);
+    const picker = screen.getByLabelText<HTMLSelectElement>('Choose a time');
+    const startsAt = new Date(Number(picker.value)).toISOString();
+    register();
+    await screen.findByRole('timer');
+    expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest', startsAt });
+    expect(screen.getByText('Recorded training')).toBeTruthy();
+    unmount();
+    render(<PrestigePlayer {...props} />);
+    expect(screen.getByRole('timer')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another time' }));
+    expect(screen.queryByLabelText('Email address')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    await screen.findByRole('timer');
+    expect(onEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps saying that a session is a recording, also without a text of your own', async () => {
+    const startsAt = new Date(Date.now() - 30_000).toISOString();
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" viewer={{ email: 'guest@example.com' }} options={{ webinar: { startsAt, live: true, recordingNote: ' ' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Join now' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100, playing: true, currentTime: 30 }));
+    expect(screen.getByText('Recorded training')).toBeTruthy();
+    expect(screen.queryByRole('slider', { name: 'Position in the video' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mute' })).toBeTruthy();
+  });
+
+  it('offers another time or the recording when the session is over', async () => {
+    const startsAt = new Date(Date.now() - 3_600_000).toISOString();
+    localStorage.setItem('prestige:registered:old', JSON.stringify({ email: 'guest@example.com', startsAt }));
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" videoId="old" preset="webinar" options={{ webinar: { ...live.webinar, replay: true } }} />);
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100 }));
+    expect(screen.getByText('This session is over')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose another time' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Watch the recording' }));
+    act(() => send({ playing: true, currentTime: 1 }));
+    expect(screen.getByRole('slider', { name: 'Position in the video' })).toBeTruthy();
+  });
+
   it('shows the offer from its moment on and keeps it', async () => {
     const types: string[] = [];
     render(<PrestigePlayer src="/movie.mp4" title="Webinar" options={{ stickyOffer: { enabled: true, at: '0:30', headline: 'Join us', link: '/offer' } }} onEvent={(event) => types.push(event.type)} />);

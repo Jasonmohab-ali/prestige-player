@@ -155,7 +155,14 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `headline`, `text` | Register to watch | |
 | `askName` | `true` | Asks for a name as well |
 | `buttonText`, `bottomText` | Register | |
-| `startsAt` | | Date and time with time zone, such as `2027-03-01T19:30:00+01:00`. Until then viewers see a countdown and can put it in their calendar |
+| `schedule` | `date` | `date`: one start for everybody. `choice`: viewers pick a session when they register |
+| `startsAt` | | For `date`. Date and time with time zone, such as `2027-03-01T19:30:00+01:00`. Until then viewers see a countdown and can put it in their calendar |
+| `times`, `timeZone` | `10:00, 19:30`, `UTC` | For `choice`. Start times on the clock of this time zone, such as `Europe/Amsterdam`. Viewers see them in their own |
+| `weekdays`, `daysAhead` | every day, `7` | For `choice`. Days as numbers, 1 is Monday and 7 is Sunday, and how many days ahead people can choose |
+| `soon` | `false` | For `choice`. Also offers the next quarter of an hour |
+| `live` | `false` | Everybody watches along with the clock. Joining late means joining further on, without pausing, seeking or changing the speed |
+| `recordingNote` | Recorded training | Stays in view during a `live` session. The wording is yours; when empty, the default text shows |
+| `replay` | `false` | Lets people watch at their own pace once their `live` session is over |
 | `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | |
 
 ### `stickyOffer`

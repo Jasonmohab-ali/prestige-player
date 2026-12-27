@@ -68,6 +68,67 @@ try {
   assert.equal((await read('/api/emails')).find((item) => item.email === 'wide@example.com').name, 'Guest');
   console.log('ok     webinar: registering, countdown, no skipping ahead and the offer');
 
+  const session = {
+    ...webinar, language: 'nl',
+    options: { ...webinar.options, webinar: { headline: 'Bouw je eerste AI-agent', text: 'Een gratis training van 45 minuten.', schedule: 'choice', times: '10:00, 19:30', timeZone: 'Europe/Amsterdam', soon: true, live: true, replay: true } },
+  };
+  await fetch(`${base}/api/media/session`, { method: 'PUT', headers: admin, body: JSON.stringify({ title: 'Session', published: true, config: session }) });
+  for (const [size, width, height] of [['wide', 1200, 860], ['phone', 390, 844]]) {
+    const guest = await (await browser.newContext({ viewport: { width, height }, timezoneId: 'Europe/Amsterdam', locale: 'nl-NL' })).newPage();
+    const snap = async (name) => { if (process.env.SHOTS) await guest.screenshot({ path: `${process.env.SHOTS}/session-${name}-${size}.png` }); };
+    const fits = async (name) => assert.ok(await guest.evaluate(() => {
+      const modal = document.querySelector('.pp-modal');
+      return document.documentElement.scrollWidth <= innerWidth && (!modal || modal.scrollHeight <= modal.clientHeight + 1);
+    }), `${name} fits on ${size}`);
+    /** Moves the chosen session into the past, as if the viewer comes back later. */
+    const startedAgo = async (seconds) => {
+      await guest.evaluate((ago) => {
+        const key = 'prestige:registered:session';
+        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), startsAt: new Date(Date.now() - ago * 1000).toISOString() }));
+      }, seconds);
+      await guest.reload();
+    };
+    await guest.goto(`${base}/v/session`);
+    const picker = guest.getByLabel('Kies een tijd');
+    await picker.waitFor();
+    assert.ok(await picker.locator('option').count() >= 14, 'a week of sessions');
+    await snap('register');
+    await fits('the form');
+    await picker.selectOption({ index: 2 });
+    const chosen = Number(await picker.inputValue());
+    await guest.getByRole('textbox', { name: 'Naam' }).fill('Guest');
+    await guest.getByRole('textbox', { name: 'E-mailadres' }).fill(`session-${size}@example.com`);
+    await guest.keyboard.press('Enter');
+    await guest.getByRole('timer').waitFor();
+    await snap('countdown');
+    await fits('the countdown');
+    assert.equal(Date.parse((await read('/api/emails')).find((item) => item.email === `session-${size}@example.com`).starts_at), chosen);
+
+    await startedAgo(5);
+    await guest.getByRole('button', { name: 'Doe mee' }).click();
+    await guest.waitForFunction(() => document.querySelector('video')?.currentTime > 5, null, { timeout: 20000 });
+    await guest.locator('.pp').press('k');
+    await guest.locator('.pp').press('l');
+    await guest.locator('.pp-surface').click();
+    await guest.waitForTimeout(1500);
+    const state = await guest.evaluate(() => ({ time: document.querySelector('video').currentTime, paused: document.querySelector('video').paused, start: Date.parse(JSON.parse(localStorage.getItem('prestige:registered:session')).startsAt), now: Date.now() }));
+    assert.equal(state.paused, false, 'a session cannot be paused');
+    assert.ok(Math.abs((state.now - state.start) / 1000 - state.time) < 4.5, `runs along with the clock: ${JSON.stringify(state)}`);
+    await guest.getByText('Opgenomen training').waitFor();
+    await guest.locator('.pp').hover();
+    await snap('live');
+    await fits('the session');
+
+    await startedAgo(3600);
+    await guest.getByText('Deze sessie is voorbij').waitFor({ timeout: 15000 });
+    await snap('over');
+    await fits('the end');
+    await guest.getByRole('button', { name: 'Bekijk de opname' }).click();
+    await guest.waitForFunction(() => { const { currentTime, paused } = document.querySelector('video'); return !paused && currentTime > 0.5 && currentTime < 10; }, null, { timeout: 20000 });
+    await guest.close();
+  }
+  console.log('ok     webinar: choosing a session, watching along with the clock, and the end');
+
   await page.route(`${base}/plain.html`, (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><script type="module" src="/prestige-player.js"></script>

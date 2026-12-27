@@ -1,14 +1,33 @@
 import { useMemo, useState } from 'react';
 import { formatTime } from '../src';
-import { api, messageOf, useLoad, when } from './api';
+import { api, messageOf, useLoad, when, type WebinarSession } from './api';
 import { Icon } from './icons';
 import { go } from './route';
 import { Notice, Pending } from './ui';
 
 const load = async (signal: AbortSignal) => {
-  const [viewers, settings] = await Promise.all([api.viewers(signal), api.settings(signal)]);
-  return { viewers, isTracking: settings.trackViewers };
+  const [viewers, sessions, settings] = await Promise.all([api.viewers(signal), api.sessions(signal), api.settings(signal)]);
+  return { viewers, sessions, isTracking: settings.trackViewers };
 };
+
+const sessionTime = (startsAt: string) => new Date(startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Registrations per start time; the next one comes first. */
+function Sessions({ sessions }: { sessions: WebinarSession[] }) {
+  return (
+    <section aria-labelledby="sessions">
+      <h2 id="sessions">Webinar sessions</h2>
+      <table>
+        <thead><tr><th scope="col">Starts, in your own time zone</th><th scope="col">Webinar</th><th scope="col">Registered</th></tr></thead>
+        <tbody>
+          {sessions.map((item) => (
+            <tr key={`${item.videoId}|${item.startsAt}`}><th scope="row">{sessionTime(item.startsAt)}{Date.parse(item.startsAt) < Date.now() && <small>Has started</small>}</th><td>{item.title ?? item.videoId}</td><td>{item.registered}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 
 export function Viewers() {
   const { data, error, reload } = useLoad(load);
@@ -34,6 +53,7 @@ export function Viewers() {
             </tbody>
           </table>
         )}
+      {data && data.sessions.length > 0 && <Sessions sessions={data.sessions} />}
     </main>
   );
 }
@@ -91,7 +111,7 @@ export function ViewerPage({ viewer }: { viewer: string }) {
           {data.emails.length > 0 && (
             <section aria-labelledby="forms">
               <h2 id="forms">Left an email address</h2>
-              <ul>{data.emails.map((item) => <li key={item.videoId}>{data.titles.get(item.videoId) ?? item.videoId}, {when(item.createdAt)}</li>)}</ul>
+              <ul>{data.emails.map((item) => <li key={item.videoId}>{data.titles.get(item.videoId) ?? item.videoId}, {when(item.createdAt)}{item.startsAt && `, for the session of ${sessionTime(item.startsAt)}`}</li>)}</ul>
             </section>
           )}
         </>

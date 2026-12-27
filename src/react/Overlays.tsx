@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent,
 import { rememberEmailGiven } from '../core/storage';
 import { parseTime, percentOf } from '../core/time';
 import { fillTemplate } from '../core/watermark';
-import type { Registration, TimedOverlay, Viewer } from '../core/types';
+import type { TimedOverlay, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { ReplayIcon } from './icons';
 
@@ -30,7 +30,7 @@ export function Captions() {
   );
 }
 
-export type OnEmail = (email: string, videoId: string, details?: { name?: string }) => Promise<void> | void;
+export type OnEmail = (email: string, videoId: string, details?: { name?: string; startsAt?: string }) => Promise<void> | void;
 
 interface ContactFormProps {
   settings: { headline: string; bottomText: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
@@ -39,12 +39,18 @@ interface ContactFormProps {
   /** Only for a form that follows a click, otherwise the page would scroll to it. */
   takesFocus?: boolean;
   onEmail: OnEmail | undefined;
-  onDone: (registration: Registration) => void;
+  /** Someone whose address is already known only has to answer the extra fields. */
+  known?: { email: string; name?: string } | undefined;
+  /** Extra fields above the name. */
+  fields?: ReactNode;
+  /** What the extra fields add to the registration, read when sending. */
+  extra?: () => { startsAt?: string };
+  onDone: (registration: { email: string; name?: string; startsAt?: string }) => void;
   children?: ReactNode;
 }
 
 /** Asks for an email address, and a name if you want that too. Continues only after the address has been stored. */
-export function ContactForm({ settings, text, askName, takesFocus, onEmail, onDone, children }: ContactFormProps) {
+export function ContactForm({ settings, text, askName, takesFocus, known, fields, extra, onEmail, onDone, children }: ContactFormProps) {
   const { controller, labels } = usePlayer();
   const [isSending, setSending] = useState(false);
   const [error, setError] = useState<{ field: 'name' | 'email' | null; text: string } | null>(null);
@@ -53,17 +59,18 @@ export function ContactForm({ settings, text, askName, takesFocus, onEmail, onDo
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const email = String(data.get('email') ?? '').trim();
-    const name = String(data.get('name') ?? '').trim();
-    if (askName && !name) return setError({ field: 'name', text: labels.invalidName });
+    const email = known?.email ?? String(data.get('email') ?? '').trim();
+    const name = known ? (known.name ?? '') : String(data.get('name') ?? '').trim();
+    if (!known && askName && !name) return setError({ field: 'name', text: labels.invalidName });
     if (!EMAIL_PATTERN.test(email)) return setError({ field: 'email', text: labels.invalidEmail });
     setSending(true);
     setError(null);
     try {
       if (!onEmail) throw new Error('Set onEmail to receive email addresses.');
-      await (name ? onEmail(email, controller.videoId, { name }) : onEmail(email, controller.videoId));
+      const details = { ...(name && { name }), ...extra?.() };
+      await (Object.keys(details).length > 0 ? onEmail(email, controller.videoId, details) : onEmail(email, controller.videoId));
       controller.identify(email);
-      onDone({ email, ...(name && { name }) });
+      onDone({ email, ...details });
     } catch (cause) {
       console.error('Prestige Player:', cause);
       setError({ field: null, text: labels.emailFailed });
@@ -79,15 +86,20 @@ export function ContactForm({ settings, text, askName, takesFocus, onEmail, onDo
     <form className="pp-modal" noValidate aria-labelledby={`${id}-title`} onSubmit={(event) => void submit(event)}>
       <p className="pp-headline" id={`${id}-title`}>{settings.headline}</p>
       {text && <p className="pp-small">{text}</p>}
-      <div className="pp-field" data-stacked={askName || undefined}>
-        {askName && (
+      <div className="pp-field" data-stacked={askName || fields ? true : undefined}>
+        {fields}
+        {!known && askName && (
           <>
             <label className="pp-sr" htmlFor={`${id}-name`}>{labels.name}</label>
             <input {...field('name')} type="text" autoComplete="name" maxLength={120} />
           </>
         )}
-        <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
-        <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
+        {!known && (
+          <>
+            <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
+            <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
+          </>
+        )}
         <button type="submit" className="pp-cta" disabled={isSending} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
           {isSending ? labels.sending : settings.buttonText}
         </button>
@@ -120,6 +132,7 @@ export function CallToAction() {
   const { controller, config, labels } = usePlayer();
   const settings = config.callToAction;
   const ended = usePlayerState((state) => state.ended);
+  const live = usePlayerState((state) => state.live);
   const href = safeHref(settings.link);
   useEffect(() => controller.emit('cta-show'), [controller]);
 
@@ -132,9 +145,9 @@ export function CallToAction() {
           style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.buttonRadius)}
           onClick={() => controller.emit('cta-click', href)}>{settings.buttonText}</a>
       )}
-      {ended
+      {ended && !live
         ? settings.showRewatch && <button type="button" className="pp-link" onClick={() => controller.replay()}><ReplayIcon />{labels.replay}</button>
-        : <button type="button" className="pp-link" onClick={() => controller.resolveInterrupt(CTA_INTERRUPT)}>{labels.continue}</button>}
+        : <button type="button" className="pp-link" onClick={() => controller.resolveInterrupt(CTA_INTERRUPT)}>{ended ? labels.close : labels.continue}</button>}
     </div>
   );
 }

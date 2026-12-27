@@ -144,10 +144,35 @@ People register, wait for the start if you set one, cannot skip ahead, and see y
 
 With the admin you set this per video under Webinar, and registrations arrive under Viewers. The [webhook](cloudflare.md#webhook) passes them on to your email program, which can send the confirmation and the reminder; the player itself sends no email.
 
+### Let people choose a time and watch along together
+
+```tsx
+<PrestigePlayer
+  src="https://youtu.be/VIDEO_ID"
+  title="Build your first AI agent"
+  preset="webinar"
+  options={{
+    webinar: {
+      schedule: 'choice',
+      times: '10:00, 19:30',
+      timeZone: 'Europe/Amsterdam',
+      weekdays: [1, 2, 3, 4, 5],
+      soon: true, // also offers the next quarter of an hour
+      live: true, // the video follows the clock
+      replay: true, // watch at your own pace afterwards
+    },
+  }}
+  onEmail={async (email, videoId, details) => { await save(email, videoId, details?.name, details?.startsAt); }}
+/>
+```
+
+`details.startsAt` is the chosen session as an ISO date. With `live`, someone who joins ten minutes late lands ten minutes into the video, and coming back after a reload continues where the session is by then. After the end people can choose another time, or watch the recording if you allow that. Both settings also work on their own: a choice of times without `live` starts a normal video at the chosen time, and `live` with one `startsAt` gives one session for everybody.
+
 Good to know:
 
-- It is a recording. Tell your viewers so, and do not present it as live.
-- The registration and the skipping block run in the browser. They stop viewers, not someone with technical knowledge. For a video with the [copy lock](cloudflare.md#copy-lock) the server also keeps it closed until the start.
+- It is a recording. Presenting it as really live misleads your viewers and can break consumer law. A `live` session therefore always shows `recordingNote`, and there is no viewer counter or chat to imitate a crowd.
+- The session runs on the clock of the viewer's device. If that is wrong, so is the start.
+- The registration and the skipping block run in the browser. They stop viewers, not someone with technical knowledge. For a video with the [copy lock](cloudflare.md#copy-lock) the server also keeps it closed until the start. That works for one start for everybody; when viewers choose their own time, a session is always going on for someone, so the server lets the video through.
 - Many browsers block sound without a click. Someone who reloads during the countdown may have to press the start button once.
 - On iPhone, the player's own fullscreen shows no offer. It is visible again after leaving fullscreen.
 

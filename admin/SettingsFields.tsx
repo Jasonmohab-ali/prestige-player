@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { mergePresets, type PresetConfig, type PresetInput } from '../src';
-import { Choice, Color, DateTime, ImageField, Range, Text, Toggle } from './ui';
+import { Choice, Color, DateTime, ImageField, Range, Text, Toggle, Weekdays } from './ui';
 
 type Group = Exclude<keyof PresetConfig, 'skin'>;
 
@@ -11,7 +11,8 @@ export type Control =
   | { kind: 'choice'; options: Record<string, string>; draw?: (value: string) => ReactNode }
   | { kind: 'text'; type?: string; multiline?: boolean; placeholder?: string }
   | { kind: 'image' }
-  | { kind: 'date' };
+  | { kind: 'date' }
+  | { kind: 'weekdays' };
 
 export interface Setting {
   group: Group;
@@ -45,6 +46,7 @@ export function SettingsFields({ settings, config, onChange }: { settings: Setti
       case 'range': return <Range key={id} label={label} value={value as number} min={control.min} max={control.max} step={control.step} unit={control.unit} onChange={set} />;
       case 'choice': return <Choice key={id} label={label} value={value as string} options={control.options} draw={control.draw} onChange={set} />;
       case 'date': return <DateTime key={id} label={label} value={value as string | undefined} help={help} onChange={set} />;
+      case 'weekdays': return <Weekdays key={id} label={label} value={value as number[]} onChange={set} />;
       case 'image': return <ImageField key={id} label={label} value={value as string | undefined} help={help} onChange={set} />;
       case 'text': return <Text key={id} label={label} value={(value as string | undefined) ?? ''} type={control.type} multiline={control.multiline} placeholder={control.placeholder} help={help} onChange={set} />;
     }

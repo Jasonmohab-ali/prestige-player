@@ -85,6 +85,21 @@ export function DateTime({ label, value, onChange, help }: { label: string; valu
   return <Text label={label} type="datetime-local" value={local} help={help} onChange={(next) => onChange(next ? new Date(next).toISOString() : undefined)} />;
 }
 
+/** Days of the week as buttons; Monday is 1 and Sunday 7. */
+export function Weekdays({ label, value, onChange }: { label: string; value: number[]; onChange: (value: number[]) => void }) {
+  return (
+    <fieldset className="choice">
+      <legend>{label}</legend>
+      <div>
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, index) => {
+          const day = index + 1;
+          return <label key={name}><input type="checkbox" checked={value.includes(day)} onChange={(event) => onChange(event.currentTarget.checked ? [...value, day].sort() : value.filter((item) => item !== day))} /><span>{name}</span></label>;
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function Toggle({ label, checked, onChange, help, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; help?: string | undefined; disabled?: boolean }) {
   const id = useId();
   return (

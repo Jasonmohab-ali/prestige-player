@@ -44,8 +44,9 @@ export const saveReached = (videoId: string, time: number) => write(`reached:${v
 export function loadRegistration(videoId: string): Registration | null {
   const value = read(`registered:${videoId}`);
   if (typeof value !== 'object' || value === null) return null;
-  const { email, name } = value as Record<string, unknown>;
-  return typeof email === 'string' && email ? { email, ...(typeof name === 'string' && name && { name }) } : null;
+  const { email, name, startsAt } = value as Record<string, unknown>;
+  if (typeof email !== 'string' || !email) return null;
+  return { email, ...(typeof name === 'string' && name && { name }), ...(typeof startsAt === 'string' && startsAt && { startsAt }) };
 }
 
 export const saveRegistration = (videoId: string, registration: Registration | null) => write(`registered:${videoId}`, registration);

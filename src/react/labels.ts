@@ -14,6 +14,9 @@ export const english = {
   markRemoved: 'The video stopped because the watermark was removed.',
   anotherServer: 'another server', ownServer: 'the video server of this website', video: 'video', videos: 'videos',
   name: 'Name', invalidName: 'Enter your name.', startsOn: 'Starts on', startsByItself: 'Keep this page open. The video starts by itself.',
+  chooseTime: 'Choose a time', otherTime: 'Choose another time', today: 'Today', tomorrow: 'Tomorrow', startsSoon: '{time}, starts in {minutes} min',
+  ownTimeZone: 'Times are shown in your own time zone.', recorded: 'Recorded training', since: 'Started at {time}', joinNow: 'Join now',
+  sessionOver: 'This session is over', watchReplay: 'Watch the recording',
   addToCalendar: 'Add to calendar', days: 'days', hours: 'hours', minutes: 'minutes', seconds: 'seconds',
   /** How dates are written. */
   locale: 'en-GB',
@@ -37,6 +40,9 @@ export const dutch: Labels = {
   markRemoved: 'De video is gestopt omdat het watermerk is weggehaald.',
   anotherServer: 'een andere server', ownServer: 'de videoserver van deze website', video: 'video', videos: 'video\'s',
   name: 'Naam', invalidName: 'Vul je naam in.', startsOn: 'Begint op', startsByItself: 'Laat deze pagina open. De video start vanzelf.',
+  chooseTime: 'Kies een tijd', otherTime: 'Kies een andere tijd', today: 'Vandaag', tomorrow: 'Morgen', startsSoon: '{time}, begint over {minutes} min',
+  ownTimeZone: 'De tijden staan in je eigen tijdzone.', recorded: 'Opgenomen training', since: 'Bezig sinds {time}', joinNow: 'Doe mee',
+  sessionOver: 'Deze sessie is voorbij', watchReplay: 'Bekijk de opname',
   addToCalendar: 'Zet in agenda', days: 'dagen', hours: 'uur', minutes: 'minuten', seconds: 'seconden',
   locale: 'nl-NL',
   errors: {
