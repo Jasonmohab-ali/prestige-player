@@ -84,6 +84,18 @@ describe('PlayerController', () => {
     expect(events.filter((event) => event.type === 'milestone').map((event) => event.detail)).toEqual(['10', '20', '30']);
   });
 
+  it('reports what was really watched, not where someone skipped to', async () => {
+    const { controller, events } = await start({ title: 'Lesson' });
+    void controller.play();
+    send({ playing: true });
+    watch(0, 12);
+    controller.seek(80);
+    watch(80, 96);
+    const watched = events.filter((event) => event.type === 'watched');
+    expect(watched.map((event) => event.detail)).toEqual(['10', '25']);
+    expect(watched[0]).toMatchObject({ title: 'Lesson' });
+  });
+
   it('remembers the position and resumes there', async () => {
     const first = await start({ savePosition: true });
     void first.controller.play();

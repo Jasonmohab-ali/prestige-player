@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
-import type { Language } from '../core/types';
+import type { AnalyticsAdapter, Language } from '../core/types';
 import { Playlist, type PlaylistProps } from './Playlist';
 import { RemotePending, useRemote, type RemoteAddress } from './remote';
 import type { RemoteMedia } from './RemotePlayer';
 
-export type RemotePlaylistProps = RemoteAddress & Omit<PlaylistProps, 'items'>;
+export type RemotePlaylistProps = RemoteAddress & Omit<PlaylistProps, 'items'> & {
+  /** Where viewing behavior goes besides the admin, such as googleAnalytics(). */
+  analytics?: AnalyticsAdapter[];
+};
 
 interface RemoteList {
   title: string;
@@ -19,8 +22,8 @@ export function RemotePlaylist(props: RemotePlaylistProps) {
   return <LoadedPlaylist key={`${props.server}|${props.id}`} {...props} />;
 }
 
-function LoadedPlaylist({ id, server, ...props }: RemotePlaylistProps) {
-  const { data, error, connections, retry } = useRemote<RemoteList>({ id, server }, 'playlist');
+function LoadedPlaylist({ id, server, analytics, ...props }: RemotePlaylistProps) {
+  const { data, error, connections, retry } = useRemote<RemoteList>({ id, server }, 'playlist', analytics);
   const items = useMemo(
     () => (data?.items ?? []).map((item) => ({ ...item.config, id: item.id, title: item.title, videoId: item.id, ...connections })),
     [data, connections],

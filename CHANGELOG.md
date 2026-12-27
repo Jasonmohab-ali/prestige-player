@@ -2,6 +2,20 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.6.0 (27 December 2026)
+
+- Measure in Google Analytics 4, Google Tag Manager and the Meta Pixel: start, 10, 25, 50, 75 and 90 percent really watched, finished, registrations, giveaway downloads and clicks on an offer. Off by default. [Setting it up](docs/analytics.md)
+- New: `googleTagManager()`, `metaPixel()`, and the attribute `analytics="google-analytics google-tag-manager meta-pixel"` on `<prestige-player>`
+- New: `measureFrames()` measures a player in an iframe with the tags of the page around it
+- Admin: Google Analytics and Meta Pixel on shareable pages, with a question that comes first and nothing loaded before the answer. The code for your own website is with each video under Embed
+- Events have the `title` of the video, there is a new event `watched`, and `error` says with `fatal` whether the video itself stopped
+- Changed: `googleAnalytics()` follows what was really watched. `video_progress` comes at five fixed steps instead of every 10 percent, and `video_complete` needs 90 percent watched instead of reaching the end. Expect lower, more honest numbers than before
+- Changed: in Google Analytics `video_title` is the title instead of the `videoId`, and a click on the giveaway is `resource_download` instead of `file_download`, which Google already sends by itself
+- Changed: `analytics` on `RemotePlayer` and in `PrestigeProvider` comes on top of the report to the admin instead of replacing it. If you added `reportTo` with the address of the admin yourself, remove it there
+- `RemotePlaylist` accepts `analytics`
+
+No database migration this time.
+
 ## 0.5.0 (27 December 2026)
 
 - Webinar: viewers see which time zone the times are in and can choose another, on the form and during the countdown (`timeZonePicker`, on by default). The form now also shows the date of a webinar with one start

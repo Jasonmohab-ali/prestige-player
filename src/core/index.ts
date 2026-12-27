@@ -10,4 +10,6 @@ export { isTimeZone, parseTimes, timeZoneName, timeZones, upcomingSessions } fro
 export { claimSeat } from './seat';
 export type { Session } from './schedule';
 export { formatTime, parseTime } from './time';
-export { googleAnalytics, reportTo } from './analytics';
+export { reportTo } from './analytics';
+export { forwardToPage, measureFrames } from './frames';
+export { googleAnalytics, googleTagManager, metaPixel, type MeasureOptions } from './measure';

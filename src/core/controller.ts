@@ -76,6 +76,8 @@ const INITIAL: PlayerState = {
 const REPORT_INTERVAL = 15000;
 const START_TIMEOUT = 4000;
 const FINISHED_PERCENT = 97;
+/** Parts of the video, in percent, that count once they were really watched. Google Analytics uses the same steps, up to 75. */
+const WATCHED_STEPS = [10, 25, 50, 75, 90];
 /** Seconds a player may report ahead of the clock before it counts as skipping. */
 const SKIP_MARGIN = 2;
 /** Seconds a live session may differ from the clock before the video is moved. */
@@ -111,6 +113,7 @@ export class PlayerController {
   private reportTimer: number | undefined;
   private tracker = new WatchTracker();
   private milestone = 0;
+  private watchedStep = 0;
   private lastSaved = 0;
   /** Moment of the last position report during playback, to tell watching from skipping. */
   private lastTick = 0;
@@ -159,6 +162,7 @@ export class PlayerController {
     this.tracker = new WatchTracker();
     this.handled = new Set();
     this.milestone = 0;
+    this.watchedStep = 0;
     this.released = false;
     this.cues = [];
     active.push(this);
@@ -365,12 +369,14 @@ export class PlayerController {
     const event: PlayerEvent = {
       type,
       videoId: this.videoId,
+      ...(this.options.title && { title: this.options.title }),
       sessionId: this.sessionId,
       time: this.state.currentTime,
       duration: this.state.duration,
       percent: this.percent,
       watchedPercent: this.tracker.watchedPercent,
       ...(detail !== undefined && { detail }),
+      ...(type === 'error' && { fatal: this.state.error !== null }),
     };
     this.options.onEvent?.(event);
     for (const adapter of this.options.analytics ?? []) adapter.onEvent?.(event);
@@ -623,6 +629,7 @@ export class PlayerController {
     this.updateCue();
     if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();
     this.updateMilestone(this.percent);
+    this.updateWatched();
     // Without 100: that one belongs to the real end.
     if (playing) this.checkInterrupts(Math.min(this.percent, 99.99));
   }
@@ -632,6 +639,14 @@ export class PlayerController {
     if (reached <= this.milestone || !this.state.started) return;
     this.milestone = reached;
     this.emit('milestone', String(reached));
+  }
+
+  private updateWatched(): void {
+    const watched = this.tracker.watchedPercent;
+    while (watched >= (WATCHED_STEPS[this.watchedStep] ?? Infinity)) {
+      this.emit('watched', String(WATCHED_STEPS[this.watchedStep]));
+      this.watchedStep += 1;
+    }
   }
 
   private handleEnded(): void {

@@ -88,6 +88,28 @@ describe('analytics', () => {
   });
 });
 
+describe('measurement on shareable pages', () => {
+  const save = (tags: object) => call('/api/settings', { method: 'PUT', headers: admin, body: JSON.stringify({ sites: [], defaultStyle: null, tags }) });
+  const page = async (path: string) => (await call(path)).text();
+
+  it('checks the ids and asks for a privacy statement', async () => {
+    const privacyUrl = 'https://school.example.com/privacy';
+    for (const tags of [{ measurementId: "G-1');alert(1)", privacyUrl }, { pixelId: '12ab', privacyUrl }, { measurementId: 'G-TEST1234' }, { measurementId: 'G-TEST1234', privacyUrl: 'javascript:alert(1)' }]) {
+      expect((await save(tags)).status).toBe(400);
+    }
+    expect(await (await save({ measurementId: ' g-test1234 ', privacyUrl })).json()).toMatchObject({ tags: { measurementId: 'G-TEST1234', pixelId: '', privacyUrl } });
+  });
+  it('only measures on the open page itself; an iframe tells the website around it', async () => {
+    await put('measured', { title: 'Measured', published: true, config: { src: CF } });
+    expect(await page('/v/measured')).toContain('await pageTags({"measurementId":"G-TEST1234"');
+    const embedded = await page('/embed/measured');
+    expect(embedded).toContain('[forwardToPage()]');
+    expect(embedded).not.toContain('G-TEST1234');
+    await save({});
+    expect(await page('/v/measured')).not.toContain('await pageTags');
+  });
+});
+
 describe('email addresses', () => {
   it('stores an address once and makes the CSV safe', async () => {
     for (const email of ['Viewer@Example.com', 'viewer@example.com', '=cmd@example.com']) {

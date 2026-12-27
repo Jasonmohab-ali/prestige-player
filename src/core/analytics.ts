@@ -1,41 +1,4 @@
-import type { AnalyticsAdapter, PlayerEvent, ViewReport } from './types';
-
-type Gtag = (command: 'event', name: string, parameters: Record<string, unknown>) => void;
-
-const GA_NAMES: Partial<Record<PlayerEvent['type'], string>> = {
-  play: 'video_start',
-  milestone: 'video_progress',
-  ended: 'video_complete',
-  email: 'generate_lead',
-  register: 'generate_lead',
-  'offer-click': 'video_cta_click',
-  'giveaway-click': 'file_download',
-  'upsell-click': 'video_cta_click',
-  'cta-click': 'video_cta_click',
-  'action-click': 'video_action_click',
-};
-
-/** Sends viewing behavior to Google Analytics 4. Does not load gtag itself and never sends email addresses. */
-export function googleAnalytics(): AnalyticsAdapter {
-  const started = new Set<string>();
-  return {
-    onEvent: (event) => {
-      const name = GA_NAMES[event.type];
-      const gtag = (window as Window & { gtag?: Gtag }).gtag;
-      if (!name || !gtag) return;
-      if (event.type === 'play') {
-        if (started.has(event.sessionId)) return;
-        started.add(event.sessionId);
-      }
-      gtag('event', name, {
-        video_title: event.videoId,
-        video_current_time: Math.round(event.time),
-        video_duration: Math.round(event.duration),
-        video_percent: Math.round(event.percent),
-      });
-    },
-  };
-}
+import type { AnalyticsAdapter, ViewReport } from './types';
 
 /** Sends view reports to the included Worker or your own address. Use `include` if another domain has to recognize the viewer by a cookie. */
 export function reportTo(url: string, credentials: RequestCredentials = 'same-origin'): AnalyticsAdapter {

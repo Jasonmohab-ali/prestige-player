@@ -5,6 +5,7 @@ import { HttpError, json, readJson } from './http';
 import {
   allowedSites, createUpload, deleteMedia, deleteStyle, describeSettings, findMedia, listMedia, listStream, listStyles, present, readFile, requireStream, resolveMedia,
   saveFile, saveMedia, saveSettings, saveStyle, type MediaRow,
+  readSettings,
 } from './library';
 import { countMails, readSeat, sendDueMails, sendTestMail, stopMails } from './mail';
 import { playlistPage, videoPage } from './page';
@@ -62,13 +63,13 @@ async function route(request: Request, env: Env, context: Context, options: Work
 
   if ((area === 'v' || area === 'embed') && name && request.method === 'GET') {
     const { row } = await openMedia(request, env, name, options);
-    const page = videoPage(row, (await resolveMedia(env, row, url.origin)).config, url, area === 'embed');
+    const page = videoPage(row, (await resolveMedia(env, row, url.origin)).config, url, area === 'embed', (await readSettings(env)).tags);
     if (row.protected === 1) page.headers.set('Content-Security-Policy', `frame-ancestors 'self' ${(await allowedSites(env)).join(' ')}`);
     return page;
   }
   if ((area === 'list' || area === 'embed-list') && name && request.method === 'GET') {
     const playlist = await openPlaylist(env, name, url.origin, await isAdmin(request, env), maySee(request, env, options));
-    const page = playlistPage(playlist, area === 'embed-list');
+    const page = playlistPage(playlist, area === 'embed-list', playlist.items.some((item) => item.private) ? null : (await readSettings(env)).tags);
     if (playlist.items.some((item) => item.protected)) page.headers.set('Content-Security-Policy', `frame-ancestors 'self' ${(await allowedSites(env)).join(' ')}`);
     return page;
   }

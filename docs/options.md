@@ -40,7 +40,7 @@ Props of `PrestigePlayer`, items of `Playlist` and entries of `media` in `Presti
 | `performance` | `playback` loads right away, `page` on interaction, `extreme` does not load the poster in advance either |
 | `viewer` | `{ id, email, name }`, for the watermark and analytics |
 | `consent` | `false` loads nothing from the video service until the viewer agrees; `onConsent` tells you when |
-| `analytics` | List of adapters: `reportTo(url)`, `googleAnalytics()` or your own |
+| `analytics` | List of adapters: `reportTo(url)`, `googleAnalytics()`, `googleTagManager()`, `metaPixel()` or your own. See [Analytics](analytics.md) |
 | `onEvent`, `onEmail`, `onController` | See [Events](#events) and [Controlling the player](#controlling-the-player-from-code) |
 | `getToken` | Fetches an access token for a private Cloudflare video without the Worker |
 
@@ -255,12 +255,13 @@ In React, `onController` gives you the same object.
 
 ## Events
 
-`onEvent` receives `type`, `videoId`, `time`, `duration`, `percent`, `watchedPercent` and sometimes `detail`.
+`onEvent` receives `type`, `videoId`, `title`, `time`, `duration`, `percent`, `watchedPercent` and sometimes `detail`. With `error`, `fatal` says whether the video itself stopped.
 
 | Type | When |
 | --- | --- |
 | `ready`, `play`, `pause`, `seek`, `ended`, `error` | Playback |
-| `milestone` | Every 10 percent |
+| `milestone` | Every 10 percent of the video, also after skipping |
+| `watched` | 10, 25, 50, 75 and 90 percent really watched; `detail` is the number |
 | `complete` | The video and every screen after it are finished. Skipping to the end counts too; check `watchedPercent` for what was really watched |
 | `email`, `email-skip` | Email form |
 | `register` | Registration for a webinar; `detail` is the address |

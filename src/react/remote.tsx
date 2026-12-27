@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { reportTo } from '../core/analytics';
 import { claimSeat } from '../core/seat';
-import type { Language } from '../core/types';
-import { useLabels } from './context';
+import type { AnalyticsAdapter, Language } from '../core/types';
+import { useLabels, usePrestigeSettings } from './context';
 import { Loader } from './Loader';
 import type { PrestigePlayerProps } from './PrestigePlayer';
 
@@ -23,16 +23,17 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
 const post = <T,>(url: string, body: unknown) =>
   call<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-/** Fetches something from the admin and gives the player its connections for analytics and email addresses. */
-export function useRemote<T>({ id, server }: RemoteAddress, area: string) {
+/** Fetches something from the admin and gives the player its connections for analytics and email addresses. Your own analytics come on top. */
+export function useRemote<T>({ id, server }: RemoteAddress, area: string, own?: AnalyticsAdapter[]) {
+  const shared = usePrestigeSettings().analytics;
   const base = server.replace(/\/+$/, '');
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const connections = useMemo((): Pick<PrestigePlayerProps, 'analytics' | 'onEmail'> => ({
-    analytics: [reportTo(`${base}/api/views`, 'include')],
+    analytics: [reportTo(`${base}/api/views`, 'include'), ...(own ?? shared)],
     onEmail: async (email, videoId, details) => { await post(`${base}/api/emails`, { ...details, email, videoId, page: window.location.href }); },
-  }), [base]);
+  }), [base, own, shared]);
 
   useEffect(() => {
     const request = new AbortController();

@@ -15,8 +15,8 @@ export function RemotePlayer(props: RemotePlayerProps) {
   return <LoadedPlayer key={`${props.server}|${props.id}`} {...props} />;
 }
 
-function LoadedPlayer({ id, server, ...props }: RemotePlayerProps) {
-  const { data: media, error, connections, retry } = useRemote<RemoteMedia>({ id, server }, 'player');
+function LoadedPlayer({ id, server, analytics, ...props }: RemotePlayerProps) {
+  const { data: media, error, connections, retry } = useRemote<RemoteMedia>({ id, server }, 'player', analytics);
   if (!media) return <RemotePending error={error} language={props.language} onRetry={retry} />;
   return <PrestigePlayer {...media.config} title={media.title} videoId={media.id} {...connections} {...props} />;
 }

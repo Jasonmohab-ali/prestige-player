@@ -1,5 +1,6 @@
 import { parseSource, storedAudioId } from '../src/core/source';
 import type { Language, MediaItem, PresetInput } from '../src/core/types';
+import type { PageTags } from '../src/standalone/page-tags';
 import { dropUnusedAudio } from './audio';
 import { mergeMails, type MailInput } from './mail-text';
 import { HttpError, json, readJson } from './http';
@@ -40,6 +41,8 @@ export interface Settings {
   trackViewers: boolean;
   /** Sender of the emails around a webinar. Without an address nothing is sent. */
   mail: Sender;
+  /** Google Analytics and Meta Pixel on the shareable pages. */
+  tags: PageTags;
 }
 
 export interface Sender {
@@ -156,6 +159,7 @@ export async function readSettings(env: Env): Promise<Settings> {
     sites: (values.get('sites') as string[] | undefined) ?? [], defaultStyle: (values.get('defaultStyle') as string | null | undefined) ?? null,
     language: values.get('language') === 'nl' ? 'nl' : 'en', trackViewers: values.get('trackViewers') === true,
     mail: { name: '', address: '', replyTo: '', ...(values.get('mail') as Partial<Sender> | undefined) },
+    tags: { measurementId: '', pixelId: '', privacyUrl: '', ...(values.get('tags') as Partial<PageTags> | undefined) },
   };
 }
 
@@ -178,19 +182,30 @@ function checkSender(value: unknown): Sender {
   return sender;
 }
 
+function checkTags(value: unknown): PageTags {
+  const given = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  const text = (key: keyof PageTags) => (typeof given[key] === 'string' ? (given[key] as string).trim() : '');
+  const tags: PageTags = { measurementId: text('measurementId').toUpperCase(), pixelId: text('pixelId'), privacyUrl: text('privacyUrl') };
+  if (tags.measurementId && !/^G-[A-Z0-9]{4,20}$/.test(tags.measurementId)) throw new HttpError(400, 'A Google Analytics measurement ID looks like G-XXXXXXXXXX. You find it in Google Analytics under Admin, Data streams.');
+  if (tags.pixelId && !/^[1-9]\d{5,21}$/.test(tags.pixelId)) throw new HttpError(400, 'A Meta Pixel ID is a long number. You find it in Meta Events Manager.');
+  if (tags.privacyUrl && !/^https?:$/.test(URL.parse(tags.privacyUrl)?.protocol ?? '')) throw new HttpError(400, 'The address of the privacy statement starts with https://.');
+  if ((tags.measurementId || tags.pixelId) && !tags.privacyUrl) throw new HttpError(400, 'Fill in the address of your privacy statement. Visitors have to be able to read what happens before they agree.');
+  return tags;
+}
+
 export async function allowedSites(env: Env): Promise<string[]> {
   return [...(env.ALLOWED_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean), ...(await readSettings(env)).sites];
 }
 
 export async function saveSettings(request: Request, env: Env): Promise<Response> {
-  const { sites, defaultStyle, language, trackViewers, mail } = await readJson(request);
+  const { sites, defaultStyle, language, trackViewers, mail, tags } = await readJson(request);
   if (!Array.isArray(sites) || (defaultStyle !== null && typeof defaultStyle !== 'string')) throw new HttpError(400, 'Incomplete settings.');
   const origins = sites.map((site: unknown) => {
     const url = typeof site === 'string' ? URL.parse(/^https?:\/\//.test(site.trim()) ? site.trim() : `https://${site.trim()}`) : null;
     if (!url?.hostname.match(/\.|^localhost$/)) throw new HttpError(400, `"${String(site)}" is not a valid web address.`);
     return url.origin;
   });
-  await storeSettings(env, { sites: [...new Set(origins)], defaultStyle, language: language === 'nl' ? 'nl' : 'en', trackViewers: trackViewers === true, mail: checkSender(mail) });
+  await storeSettings(env, { sites: [...new Set(origins)], defaultStyle, language: language === 'nl' ? 'nl' : 'en', trackViewers: trackViewers === true, mail: checkSender(mail), tags: checkTags(tags) });
   return describeSettings(env);
 }
 
