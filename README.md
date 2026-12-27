@@ -332,3 +332,23 @@ Is this useful to you? A star helps others find it.
 The pictures on this page show [Big Buck Bunny](https://peach.blender.org), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The names and numbers in them are made up.
 
 Prestige Player is an independent project. It contains no code from Presto Player and is not affiliated with it. [Feature comparison](docs/features.md)
+
+<!-- jason-projects:start -->
+
+## More projects by Jason Mohab-Ali
+
+<p align="center">
+  <a href="https://aibuildprint.nl"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/ai-buildprint.png"><img src="docs/images/projects/ai-buildprint.gif" alt="AI Buildprint" height="44"></picture></a>
+  <a href="https://studio.aibuildprint.nl"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/studio.png"><img src="docs/images/projects/studio.gif" alt="AI Buildprint Studio" height="44"></picture></a>
+  <a href="https://agent.aibuildprint.nl"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/agent.png"><img src="docs/images/projects/agent.gif" alt="AI Buildprint Agent" height="44"></picture></a>
+  <br>
+  <a href="https://aibuildprint.nl/gratis/mcp"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/mcp.png"><img src="docs/images/projects/mcp.gif" alt="AI Buildprint MCP’s" height="44"></picture></a>
+  <a href="https://jasonmohabali.nl"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/jason.png"><img src="docs/images/projects/jason.gif" alt="Jason Mohab-Ali · jasonmohabali.nl" height="44"></picture></a>
+  <a href="https://jasonmohabali.dev"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/servicedesk.png"><img src="docs/images/projects/servicedesk.gif" alt="Jason Mohab-Ali service desk" height="44"></picture></a>
+  <br>
+  <a href="https://seos.studio"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/seos.png"><img src="docs/images/projects/seos.gif" alt="SEOs.studio" height="44"></picture></a>
+  <a href="https://firstreply.nl"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/firstreply.png"><img src="docs/images/projects/firstreply.gif" alt="FirstReply.nl" height="44"></picture></a>
+  <a href="https://1creation.app"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/projects/1creation.png"><img src="docs/images/projects/1creation.gif" alt="1Creation.app" height="44"></picture></a>
+</p>
+
+<!-- jason-projects:end -->
