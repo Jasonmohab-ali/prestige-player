@@ -41,6 +41,10 @@ export interface Env {
     get(key: string, options: { range: { offset: number; length: number } }): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
     delete(key: string): Promise<unknown>;
   };
+  /** Cloudflare Email Service, for the emails around a webinar. */
+  EMAIL?: {
+    send(message: { to: string; from: { email: string; name: string }; replyTo?: string; subject: string; html: string; text: string; headers: Record<string, string> }): Promise<unknown>;
+  };
   /** Password of the admin and token for the API. */
   ADMIN_TOKEN: string;
   /** Websites allowed to report views and send emails, separated by commas. */

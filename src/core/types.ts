@@ -193,6 +193,8 @@ export interface WebinarConfig {
   daysAhead: number;
   /** Also offers a session at the next quarter of an hour. */
   soon: boolean;
+  /** Viewers can see the times in another time zone than the one of their device. */
+  timeZonePicker: boolean;
   /** Everybody watches along with the clock: joining late means joining further on, without pausing or seeking. */
   live: boolean;
   /** Always visible during a live session, because viewers must know that they watch a recording. */
@@ -221,11 +223,9 @@ export interface WebinarConfig {
   radius: number;
 }
 
-/** Offer that appears at a moment and then stays, while the video plays on. */
-export interface StickyOfferConfig {
+/** Card below the video with a button. */
+export interface CardConfig {
   enabled: boolean;
-  /** Seconds or text such as "42:10". */
-  at: number | string;
   headline: string;
   text: string;
   link?: string;
@@ -236,6 +236,32 @@ export interface StickyOfferConfig {
   buttonColor?: string;
   buttonTextColor?: string;
   buttonRadius: number;
+}
+
+/** Offer that appears at a moment and then stays, while the video plays on. */
+export interface StickyOfferConfig extends CardConfig {
+  /** Seconds or text such as "42:10". */
+  at: number | string;
+}
+
+/** Something free for the people who watch, such as a checklist or template. */
+export interface GiveawayConfig extends CardConfig {
+  /** registration: right after registering, also during the countdown. moment: from `at` on. end: after the video. */
+  when: 'registration' | 'moment' | 'end';
+  at: number | string;
+  image?: string;
+  /** Names the giveaway on the registration form, as a reason to register. */
+  announce: boolean;
+}
+
+/** Second offer that takes the place of the first one. */
+export interface UpsellConfig extends CardConfig {
+  /** click: once someone has clicked the first offer. moment: from `at` on. */
+  when: 'click' | 'moment';
+  at: number | string;
+  image?: string;
+  /** Closes the upsell and brings back the first offer. Empty: no such button. */
+  declineText: string;
 }
 
 export interface WatermarkConfig {
@@ -273,6 +299,8 @@ export interface PresetConfig {
   actionBar: ActionBarConfig;
   webinar: WebinarConfig;
   stickyOffer: StickyOfferConfig;
+  giveaway: GiveawayConfig;
+  upsell: UpsellConfig;
   watermark: WatermarkConfig;
   search: SearchConfig;
 }
@@ -322,6 +350,8 @@ export interface Registration {
   name?: string;
   /** Session the viewer chose, as an ISO date. */
   startsAt?: string;
+  /** Time zone the viewer sees the times in, such as Europe/Amsterdam. */
+  timeZone?: string;
 }
 
 export interface Quality {
@@ -364,7 +394,7 @@ export interface MediaState {
 
 export type PlayerEventType =
   | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'ended' | 'complete' | 'error'
-  | 'email' | 'email-skip' | 'register' | 'offer-show' | 'offer-click' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
+  | 'email' | 'email-skip' | 'register' | 'offer-show' | 'offer-click' | 'giveaway-show' | 'giveaway-click' | 'upsell-show' | 'upsell-click' | 'upsell-decline' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
 
 export interface PlayerEvent {
   type: PlayerEventType;

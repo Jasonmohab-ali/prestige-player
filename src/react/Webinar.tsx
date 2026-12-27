@@ -1,36 +1,34 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { calendarFile } from '../core/calendar';
 import { saveRegistration } from '../core/storage';
-import { hasOwnStart, sessionStart, upcomingSessions, type Session } from '../core/schedule';
+import { cityOf, dayIn, hasOwnStart, sessionStart, timeZoneName, timeZones, upcomingSessions, type Session } from '../core/schedule';
 import { readableOn, standsOut } from '../core/style';
-import { parseTime } from '../core/time';
 import type { PresetConfig, Registration, Viewer } from '../core/types';
-import { usePlayer, usePlayerState } from './context';
+import { usePlayer } from './context';
+import { GiftIcon } from './icons';
 import { fill, type Labels } from './labels';
-import { buttonStyle, ContactForm, safeHref, type OnEmail } from './Overlays';
+import { buttonStyle, ContactForm, type OnEmail } from './Overlays';
 
 export const REGISTER_INTERRUPT = 'register';
 export const WAIT_INTERRUPT = 'wait';
 
 const MINUTE = 60_000;
-const DAY = 86_400_000;
 
 /** Name of the day a session falls on, for the viewer. */
-function dayName(start: number, labels: Labels): string {
-  const midnight = new Date().setHours(0, 0, 0, 0);
-  const days = Math.round((new Date(start).setHours(0, 0, 0, 0) - midnight) / DAY);
+function dayName(start: number, labels: Labels, timeZone: string): string {
+  const days = dayIn(start, timeZone) - dayIn(Date.now(), timeZone);
   if (days === 0) return labels.today;
   if (days === 1) return labels.tomorrow;
-  return new Intl.DateTimeFormat(labels.locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(start);
+  return new Intl.DateTimeFormat(labels.locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(start);
 }
 
-export const clockTime = (start: number, labels: Labels) => new Intl.DateTimeFormat(labels.locale, { hour: '2-digit', minute: '2-digit' }).format(start);
+const clockTime = (start: number, labels: Labels, timeZone: string) => new Intl.DateTimeFormat(labels.locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(start);
 
 /** Sessions per day. They are already in order. */
-function byDay(sessions: Session[], labels: Labels): Array<{ day: string; list: Session[] }> {
+function byDay(sessions: Session[], labels: Labels, timeZone: string): Array<{ day: string; list: Session[] }> {
   const days: Array<{ day: string; list: Session[] }> = [];
   for (const session of sessions) {
-    const day = dayName(session.start, labels);
+    const day = dayName(session.start, labels, timeZone);
     if (days.at(-1)?.day === day) days.at(-1)!.list.push(session);
     else days.push({ day, list: [session] });
   }
@@ -99,17 +97,17 @@ interface SessionPickerProps {
 }
 
 function SessionPicker({ sessions, selected, now, radius, onSelect }: SessionPickerProps) {
-  const { labels } = usePlayer();
+  const { labels, timeZone } = usePlayer();
   const id = useId();
   const text = ({ start, soon }: Session) => {
-    const time = clockTime(start, labels);
+    const time = clockTime(start, labels, timeZone);
     return soon ? fill(labels.startsSoon, { time, minutes: String(Math.max(1, Math.ceil((start - now) / MINUTE))) }) : time;
   };
   return (
     <>
       <label className="pp-field-label" htmlFor={id}>{labels.chooseTime}</label>
       <select id={id} value={selected} style={{ borderRadius: radius }} onChange={(event) => onSelect(Number(event.currentTarget.value))}>
-        {byDay(sessions, labels).map(({ day, list }) => (
+        {byDay(sessions, labels, timeZone).map(({ day, list }) => (
           // The day stands in each option too, because a closed list shows only the option.
           <optgroup key={day} label={day}>
             {list.map((session) => <option key={session.start} value={session.start}>{`${day} ${text(session)}`}</option>)}
@@ -120,6 +118,24 @@ function SessionPicker({ sessions, selected, now, radius, onSelect }: SessionPic
   );
 }
 
+const momentText = (start: number, labels: Labels, timeZone: string) => new Intl.DateTimeFormat(labels.locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(start);
+
+/** Lets people see the times as they are somewhere else, for example while traveling. */
+function TimeZonePicker({ at, radius }: { at: number; radius: number }) {
+  const { config, labels, timeZone, setTimeZone } = usePlayer();
+  const id = useId();
+  const areas = useMemo(() => timeZones(timeZone), [timeZone]);
+  if (!config.webinar.timeZonePicker) return <p className="pp-small">{labels.timeZone}: {timeZoneName(timeZone, at)}</p>;
+  return (
+    <div className="pp-zone">
+      <label htmlFor={id}>{labels.timeZone}</label>
+      <select id={id} value={timeZone} style={{ borderRadius: radius }} onChange={(event) => setTimeZone(event.currentTarget.value)}>
+        {areas.map(({ area, zones }) => <optgroup key={area} label={area}>{zones.map((zone) => <option key={zone} value={zone}>{zone === timeZone ? timeZoneName(zone, at) : cityOf(zone)}</option>)}</optgroup>)}
+      </select>
+    </div>
+  );
+}
+
 interface RegistrationFormProps {
   viewer: Viewer | undefined;
   onEmail: OnEmail | undefined;
@@ -127,8 +143,9 @@ interface RegistrationFormProps {
 }
 
 export function RegistrationForm({ viewer, onEmail, onRegistered }: RegistrationFormProps) {
-  const { controller, config, labels } = usePlayer();
+  const { controller, config, labels, timeZone } = usePlayer();
   const settings = config.webinar;
+  const { giveaway } = config;
   const [now, setNow] = useState(() => Date.now());
   const [chosen, setChosen] = useState<number | null>(null);
   useEffect(() => {
@@ -137,14 +154,16 @@ export function RegistrationForm({ viewer, onEmail, onRegistered }: Registration
   }, []);
   const sessions = settings.schedule === 'choice' ? upcomingSessions(settings, now) : [];
   const selected = sessions.find(({ start }) => start === chosen)?.start ?? sessions[0]?.start;
-  const isElsewhere = selected !== undefined && Intl.DateTimeFormat().resolvedOptions().timeZone !== settings.timeZone;
+  // One start for everybody: people want to know when it is before they register.
+  const announced = hasOwnStart(settings) ? null : sessionStart(settings, null);
   // Without a session to choose, watching along begins right away.
-  const extra = () => (hasOwnStart(settings) ? { startsAt: new Date(selected ?? Date.now()).toISOString() } : {});
+  const extra = () => ({ timeZone, ...(hasOwnStart(settings) && { startsAt: new Date(selected ?? Date.now()).toISOString() }) });
 
   return (
     <ContactForm settings={settings} frame={screenFrame(config)} intro={(titleId) => <Intro titleId={titleId} heading={settings.headline} text={settings.text} />} askName={settings.askName} onEmail={onEmail} extra={extra}
       known={viewer?.email ? { email: viewer.email, ...(viewer.name && { name: viewer.name }) } : undefined}
-      {...(selected !== undefined && { fields: <SessionPicker sessions={sessions} selected={selected} now={now} radius={settings.radius} onSelect={setChosen} /> })}
+      {...(selected !== undefined && { fields: <><SessionPicker sessions={sessions} selected={selected} now={now} radius={settings.radius} onSelect={setChosen} /><TimeZonePicker at={selected} radius={settings.radius} /></> })}
+      {...(announced !== null && announced > now && { fields: <><p className="pp-moment">{labels.startsOn} {momentText(announced, labels, timeZone)}</p><TimeZonePicker at={announced} radius={settings.radius} /></> })}
       onDone={(registration) => {
         saveRegistration(controller.videoId, registration);
         onRegistered(registration);
@@ -154,7 +173,7 @@ export function RegistrationForm({ viewer, onEmail, onRegistered }: Registration
         controller.emit('register', registration.email);
         controller.resolveInterrupt(REGISTER_INTERRUPT, start !== null && start > Date.now() ? WAIT_INTERRUPT : undefined);
       }}>
-      {isElsewhere && <p className="pp-small">{labels.ownTimeZone}</p>}
+      {giveaway.enabled && giveaway.announce && <p className="pp-gift"><GiftIcon />{fill(labels.freeWith, { title: giveaway.headline })}</p>}
       {settings.live && <p className="pp-small"><RecordingNote /></p>}
     </ContactForm>
   );
@@ -168,8 +187,8 @@ function RecordingNote() {
 
 /** Stays over the video during a live session. */
 export function LiveNote({ start, corner }: { start: number; corner: 'left' | 'right' }) {
-  const { labels } = usePlayer();
-  return <p className="pp-live" data-corner={corner}><b><RecordingNote /></b>{start <= Date.now() && <span>{fill(labels.since, { time: clockTime(start, labels) })}</span>}</p>;
+  const { labels, timeZone } = usePlayer();
+  return <p className="pp-live" data-corner={corner}><b><RecordingNote /></b>{start <= Date.now() && <span>{fill(labels.since, { time: clockTime(start, labels, timeZone) })}</span>}</p>;
 }
 
 function OtherTime() {
@@ -195,7 +214,7 @@ const PARTS = [['days', 86_400], ['hours', 3600], ['minutes', 60], ['seconds', 1
 
 /** Countdown until the start. The video then begins by itself, or with one click where the browser asks for that. */
 export function WaitingRoom({ start, title }: { start: number; title: string }) {
-  const { controller, config, labels } = usePlayer();
+  const { controller, config, labels, timeZone } = usePlayer();
   const [now, setNow] = useState(() => Date.now());
   const left = Math.max(0, Math.ceil((start - now) / SECOND));
 
@@ -207,7 +226,7 @@ export function WaitingRoom({ start, title }: { start: number; title: string }) 
     if (left === 0) controller.resolveInterrupt(WAIT_INTERRUPT);
   }, [controller, left]);
 
-  const moment = new Intl.DateTimeFormat(labels.locale, { dateStyle: 'full', timeStyle: 'short' }).format(start);
+  const moment = momentText(start, labels, timeZone);
   const download = () => {
     const url = URL.createObjectURL(new Blob([calendarFile({ start, title: title || config.webinar.headline, url: window.location.href })], { type: 'text/calendar' }));
     const link = Object.assign(document.createElement('a'), { href: url, download: 'webinar.ics' });
@@ -227,6 +246,7 @@ export function WaitingRoom({ start, title }: { start: number; title: string }) 
         })}
       </div>
       <p className="pp-small">{labels.startsByItself}</p>
+      <TimeZonePicker at={start} radius={config.webinar.radius} />
       <div className="pp-links">
         <button type="button" className="pp-link" onClick={download}>{labels.addToCalendar}</button>
         <OtherTime />
@@ -235,34 +255,3 @@ export function WaitingRoom({ start, title }: { start: number; title: string }) 
     </Screen>
   );
 }
-
-/** Whether the viewer has reached the moment of the offer. Going back does not hide it again. */
-export function useStickyOffer(): boolean {
-  const { controller, config } = usePlayer();
-  const { enabled, at } = config.stickyOffer;
-  const from = parseTime(at) ?? 0;
-  const visible = usePlayerState((state) => enabled && state.started && state.reached >= from);
-  useEffect(() => { if (visible) controller.emit('offer-show'); }, [controller, visible]);
-  return visible;
-}
-
-export function StickyOffer({ floating }: { floating: boolean }) {
-  const { controller, config } = usePlayer();
-  const settings = config.stickyOffer;
-  const href = safeHref(settings.link);
-  return (
-    <aside className="pp-offer" data-floating={floating || undefined} aria-label={settings.headline}
-      style={{ ...(settings.background && { background: settings.background }), ...(settings.color && { color: settings.color }) }}>
-      <div>
-        <p className="pp-offer-title">{settings.headline}</p>
-        {settings.text && <p className="pp-offer-text">{settings.text}</p>}
-      </div>
-      {href && (
-        <a className="pp-cta" href={href} {...(settings.openInNewTab && { target: '_blank', rel: 'noopener' })}
-          style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.buttonRadius)}
-          onClick={() => controller.emit('offer-click', href)}>{settings.buttonText}</a>
-      )}
-    </aside>
-  );
-}
-

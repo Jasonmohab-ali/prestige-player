@@ -20,16 +20,18 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
   const [defaultStyle, setDefaultStyle] = useState(settings.defaultStyle ?? '');
   const [language, setLanguage] = useState(settings.language);
   const [trackViewers, setTrackViewers] = useState(settings.trackViewers);
+  const [mail, setMail] = useState(settings.mail);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '') || language !== saved.language || trackViewers !== saved.trackViewers;
+  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '') || language !== saved.language || trackViewers !== saved.trackViewers || JSON.stringify(mail) !== JSON.stringify(saved.mail);
   useUnsavedGuard(dirty);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null, language, trackViewers });
+      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null, language, trackViewers, mail });
       setSaved(next);
+      setMail(next.mail);
       setSites(next.sites.join('\n'));
     } catch (cause) {
       setError(messageOf(cause));
@@ -45,10 +47,16 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
       <Choice label="Language of the player" value={language} options={{ en: 'English', nl: 'Nederlands' }} onChange={(value) => setLanguage(value as Language)} />
       <Toggle label="Keep what each viewer watches" checked={trackViewers} onChange={setTrackViewers}
         help="For people who filled in the email form or are signed in to your website. This is personal data: mention it in your privacy statement." />
+      <h2>Sender of the webinar emails</h2>
+      <Text label="Name" value={mail.name} onChange={(name) => setMail({ ...mail, name })} />
+      <Text label="Email address" type="email" value={mail.address} placeholder="hello@yourdomain.com" onChange={(address) => setMail({ ...mail, address })}
+        help="An address on the domain you set up in Cloudflare Email Service. Empty: no emails are sent." />
+      <Text label="Replies go to" type="email" value={mail.replyTo} onChange={(replyTo) => setMail({ ...mail, replyTo })} help="Empty: to the address above." />
       <h2>Connections</h2>
       <dl className="connections">
         <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'On: uploading, locking and creating captions' : 'Off: videos cannot be locked'}</dd></div>
         <div><dt>Audio storage</dt><dd>{saved.connections.audio ? 'On: uploading and locking mp3 files' : 'Off: audio cannot be locked'}</dd></div>
+        <div><dt>Email</dt><dd>{saved.connections.email ? saved.mail.address ? 'On: you write the emails with each webinar' : 'Connected, but the sender is still missing' : 'Off: webinars send no emails'}</dd></div>
         <div><dt>Other software</dt><dd>{saved.connections.webhook ? 'On: new email addresses and watch progress are passed on' : 'Off: email addresses and watch progress stay here'}</dd></div>
       </dl>
       <p className="hint">You set up connections and the password in Cloudflare. The steps are in the guide.</p>

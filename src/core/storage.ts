@@ -1,3 +1,4 @@
+import { isTimeZone, ownTimeZone } from './schedule';
 import type { Registration } from './types';
 
 export interface Preferences {
@@ -44,12 +45,20 @@ export const saveReached = (videoId: string, time: number) => write(`reached:${v
 export function loadRegistration(videoId: string): Registration | null {
   const value = read(`registered:${videoId}`);
   if (typeof value !== 'object' || value === null) return null;
-  const { email, name, startsAt } = value as Record<string, unknown>;
+  const { email, name, startsAt, timeZone } = value as Record<string, unknown>;
   if (typeof email !== 'string' || !email) return null;
-  return { email, ...(typeof name === 'string' && name && { name }), ...(typeof startsAt === 'string' && startsAt && { startsAt }) };
+  return { email, ...(typeof name === 'string' && name && { name }), ...(typeof startsAt === 'string' && startsAt && { startsAt }), ...(typeof timeZone === 'string' && timeZone && { timeZone }) };
 }
 
 export const saveRegistration = (videoId: string, registration: Registration | null) => write(`registered:${videoId}`, registration);
+
+/** Time zone someone chose, for every webinar on this site. Null: that of the device. */
+export function loadTimeZone(): string | null {
+  const value = read('time-zone');
+  return typeof value === 'string' && isTimeZone(value) ? value : null;
+}
+
+export const saveTimeZone = (timeZone: string) => write('time-zone', timeZone === ownTimeZone() ? null : timeZone);
 
 export function loadPreferences(): Preferences {
   const value = read('preferences');

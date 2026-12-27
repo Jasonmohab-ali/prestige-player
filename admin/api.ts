@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { MailInput, MailKind } from '../server/mail-text';
 import { storedAudioId, type Language, type MediaItem, type PresetInput, type VideoStats } from '../src';
 
 export interface Media {
@@ -10,7 +11,13 @@ export interface Media {
   protected: boolean;
   published: boolean;
   updatedAt: string;
-  config: MediaItem;
+  config: MediaItem & { mails?: MailInput };
+}
+export interface MailCount {
+  kind: MailKind;
+  status: 'sent' | 'failed' | 'retry';
+  error: string | null;
+  count: number;
 }
 export interface SavedStyle {
   id: string;
@@ -24,7 +31,9 @@ export interface Settings {
   language: Language;
   /** Keep what each recognized viewer watched. */
   trackViewers: boolean;
-  connections: { stream: boolean; audio: boolean; webhook: boolean };
+  /** Sender of the emails around a webinar. */
+  mail: { name: string; address: string; replyTo: string };
+  connections: { stream: boolean; audio: boolean; webhook: boolean; email: boolean };
 }
 export interface Viewer {
   viewer: string;
@@ -116,7 +125,9 @@ export const api = {
   uploadAudio: async (file: File) => (await call<{ url: string }>('POST', `/api/audio?name=${encodeURIComponent(file.name)}`, file)).url,
   stream: (signal?: AbortSignal) => call<StreamItem[]>('GET', '/api/stream', undefined, signal),
   createUpload: (name: string, seconds: number) => call<{ id: string; uploadURL: string }>('POST', '/api/stream', { name, seconds }),
-  uploadFile: async (file: Blob) => (await call<{ url: string }>('POST', '/api/files', file)).url,
+  uploadFile: async (file: Blob, name = '') => (await call<{ url: string }>('POST', `/api/files?name=${encodeURIComponent(name)}`, file)).url,
+  mails: (id: string, signal?: AbortSignal) => call<MailCount[]>('GET', path('mails', id), undefined, signal),
+  testMail: (id: string, kind: MailKind, to: string) => call<void>('POST', path('mails', id), { kind, to }),
 };
 
 /** Sends a video straight to Cloudflare and reports progress in percent. */

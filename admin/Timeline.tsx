@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { parseTime, type Chapter, type PlayerController, type PresetConfig, type TimedOverlay } from '../src';
 
-type Group = 'Chapters' | 'Overlays' | 'Email form' | 'Offer' | 'Bar below' | 'Webinar';
+type Group = 'Chapters' | 'Overlays' | 'Email form' | 'Offer' | 'Bar below' | 'Webinar' | 'Giveaway' | 'Upsell';
 
 /** Something that happens at a certain point in the video, in percent of its length. */
 interface Moment {
@@ -17,7 +17,7 @@ interface TimelineProps {
   controller: PlayerController | null;
   chapters: Chapter[];
   overlays: TimedOverlay[];
-  config: Pick<PresetConfig, 'emailCapture' | 'callToAction' | 'actionBar' | 'stickyOffer'>;
+  config: Pick<PresetConfig, 'emailCapture' | 'callToAction' | 'actionBar' | 'stickyOffer' | 'giveaway' | 'upsell'>;
   onOpen: (group: Group, percent: number) => void;
 }
 
@@ -68,15 +68,23 @@ export function Timeline({ controller, chapters, overlays, config, onOpen }: Tim
   const subscribe = controller?.subscribe ?? nothing;
   const duration = useSyncExternalStore(subscribe, () => controller?.getState().duration ?? 0);
   const time = useSyncExternalStore(subscribe, () => controller?.getState().currentTime ?? 0);
-  const { emailCapture, callToAction, actionBar, stickyOffer } = config;
-  const offerAt = parseTime(stickyOffer.at) ?? 0;
+  const { emailCapture, callToAction, actionBar, stickyOffer, giveaway, upsell } = config;
+  // An upsell after a click has no moment of its own.
+  const cards = [
+    ...(stickyOffer.enabled ? [{ id: 'webinar', label: 'Offer that stays', group: 'Webinar', at: stickyOffer.at } as const] : []),
+    ...(giveaway.enabled && giveaway.when === 'moment' ? [{ id: 'giveaway', label: 'Giveaway', group: 'Giveaway', at: giveaway.at } as const] : []),
+    ...(upsell.enabled && upsell.when === 'moment' ? [{ id: 'upsell', label: 'Upsell', group: 'Upsell', at: upsell.at } as const] : []),
+  ];
   const parts = duration > 0 ? chapterMoments(chapters, duration) : [];
   const moments: Moment[] = [
     ...(duration > 0 ? overlayMoments(overlays, duration) : []),
     ...(emailCapture.enabled ? [{ id: 'email', label: 'Email form', group: 'Email form', from: emailCapture.at } as const] : []),
     ...(callToAction.enabled ? [{ id: 'aanbod', label: 'Offer', group: 'Offer', from: callToAction.at } as const] : []),
     ...(actionBar.enabled ? [{ id: 'balk', label: 'Bar below', group: 'Bar below', from: actionBar.at, to: 100 } as const] : []),
-    ...(stickyOffer.enabled && offerAt < duration ? [{ id: 'webinar', label: 'Offer that stays', group: 'Webinar', from: (offerAt / duration) * 100, to: 100 } as const] : []),
+    ...cards.flatMap(({ id, label, group, at }): Moment[] => {
+      const start = parseTime(at) ?? 0;
+      return start < duration ? [{ id, label, group, from: (start / duration) * 100, to: 100 }] : [];
+    }),
   ];
   const waiting = duration <= 0 && chapters.length + overlays.length > 0;
   const empty = !waiting && parts.length + moments.length === 0;

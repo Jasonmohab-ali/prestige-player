@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { reportTo } from '../core/analytics';
+import { claimSeat } from '../core/seat';
 import type { Language } from '../core/types';
 import { useLabels } from './context';
 import { Loader } from './Loader';
@@ -30,12 +31,13 @@ export function useRemote<T>({ id, server }: RemoteAddress, area: string) {
   const [attempt, setAttempt] = useState(0);
   const connections = useMemo((): Pick<PrestigePlayerProps, 'analytics' | 'onEmail'> => ({
     analytics: [reportTo(`${base}/api/views`, 'include')],
-    onEmail: async (email, videoId, details) => { await post(`${base}/api/emails`, { ...details, email, videoId }); },
+    onEmail: async (email, videoId, details) => { await post(`${base}/api/emails`, { ...details, email, videoId, page: window.location.href }); },
   }), [base]);
 
   useEffect(() => {
     const request = new AbortController();
-    call<T>(`${base}/api/${area}/${encodeURIComponent(id)}`, { signal: request.signal }).then(
+    // A link from an email registers first, because the player reads the registration when it starts.
+    claimSeat(base).then(() => call<T>(`${base}/api/${area}/${encodeURIComponent(id)}`, { signal: request.signal })).then(
       (answer) => { if (!request.signal.aborted) setData(answer); },
       (cause: unknown) => { if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); },
     );

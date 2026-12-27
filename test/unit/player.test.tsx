@@ -123,7 +123,7 @@ describe('webinar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(screen.getByRole('alert').textContent).toBe('Enter your name.');
     register();
-    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest' }));
+    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest', timeZone: expect.any(String) }));
     await waitFor(() => expect(providers.file).toHaveBeenCalled());
     unmount();
     render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" onEmail={onEmail} />);
@@ -171,7 +171,7 @@ describe('webinar', () => {
     const startsAt = new Date(Number(picker.value)).toISOString();
     register();
     await screen.findByRole('timer');
-    expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest', startsAt });
+    expect(onEmail).toHaveBeenCalledWith('guest@example.com', expect.any(String), { name: 'Guest', startsAt, timeZone: expect.any(String) });
     expect(screen.getByText('Recorded training')).toBeTruthy();
     unmount();
     render(<PrestigePlayer {...props} />);
@@ -221,6 +221,60 @@ describe('webinar', () => {
     expect(screen.getByText('Join us')).toBeTruthy();
     expect(types.filter((type) => type === 'offer-show')).toHaveLength(1);
   });
+
+  it('shows the times in the time zone someone chooses, and remembers it', async () => {
+    const onEmail = vi.fn();
+    const startsAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const at = (timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(Date.parse(startsAt));
+    const props = { src: '/movie.mp4', title: 'Webinar', preset: 'webinar', options: { webinar: { startsAt } }, onEmail };
+    const { unmount } = render(<PrestigePlayer {...props} />);
+    register();
+    await screen.findByRole('timer');
+    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Asia/Tokyo' } });
+    expect(document.body.textContent).toContain(at('Asia/Tokyo'));
+    unmount();
+    render(<PrestigePlayer {...props} videoId="other" options={live} />);
+    expect(screen.getByLabelText<HTMLSelectElement>('Time zone').value).toBe('Asia/Tokyo');
+    const picker = screen.getByLabelText<HTMLSelectElement>('Choose a time');
+    expect(picker.textContent).toContain(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(Number(picker.value)));
+    register();
+    await waitFor(() => expect(onEmail).toHaveBeenLastCalledWith('guest@example.com', 'other', expect.objectContaining({ timeZone: 'Asia/Tokyo' })));
+  });
+
+  it('gives the giveaway to those who registered', async () => {
+    const giveaway = { enabled: true, headline: 'Checklist', link: '/checklist.pdf' };
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" preset="webinar" options={{ giveaway }} onEmail={() => undefined} />);
+    expect(screen.getByText('Free with your registration: Checklist')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Download it' })).toBeNull();
+    register();
+    expect((await screen.findByRole('link', { name: 'Download it' })).getAttribute('href')).toBe('/checklist.pdf');
+  });
+
+  it('keeps a giveaway for the end until the end', async () => {
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" options={{ giveaway: { enabled: true, when: 'end', headline: 'Checklist', link: '/checklist.pdf' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Webinar' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100, playing: true, currentTime: 90 }));
+    expect(screen.queryByText('Checklist')).toBeNull();
+    act(() => send({ currentTime: 99 }));
+    expect(screen.getByText('Checklist')).toBeTruthy();
+  });
+
+  it('puts the upsell in the place of the offer after a click, until someone declines', async () => {
+    const types: string[] = [];
+    const options = { stickyOffer: { enabled: true, headline: 'Join us', link: '#offer' }, upsell: { enabled: true, headline: 'With coaching', link: '#upsell' } };
+    render(<PrestigePlayer src="/movie.mp4" title="Webinar" options={options} onEvent={(event) => types.push(event.type)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Webinar' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => send({ ready: true, duration: 100, playing: true, currentTime: 1 }));
+    expect(screen.queryByText('With coaching')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'See the offer' }));
+    expect(screen.queryByText('Join us')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Add this too' }));
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks' }));
+    expect(screen.getByText('Join us')).toBeTruthy();
+    expect(types.filter((type) => type.startsWith('upsell'))).toEqual(['upsell-show', 'upsell-click', 'upsell-decline']);
+  });
 });
 
 describe('RemotePlayer', () => {
@@ -231,6 +285,17 @@ describe('RemotePlayer', () => {
     const region = await screen.findByRole('region', { name: 'Lesson' });
     expect(region.style.getPropertyValue('--pp-radius')).toBe('30px');
     expect(fetchMock.mock.calls[0]![0]).toBe(`${server}/api/player/lesson`);
+  });
+  it('registers someone who opens the link from an email, and hides that link', async () => {
+    window.history.replaceState(null, '', '/webinar?pp-seat=abc&page=2');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => (String(url).includes('/api/seat/')
+      ? Response.json({ videoId: 'seat-webinar', email: 'guest@example.com', name: 'Guest' })
+      : Response.json({ id: 'seat-webinar', title: 'Webinar', config: { src: '/movie.mp4', preset: 'webinar' } })));
+    render(<RemotePlayer server="https://mail.example.com" id="seat-webinar" />);
+    expect(await screen.findByRole('button', { name: 'Play video: Webinar' })).toBeTruthy();
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://mail.example.com/api/seat/abc');
+    expect(window.location.search).toBe('?page=2');
+    window.history.replaceState(null, '', '/');
   });
   it('lets viewers try again after an error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Video not found.' }, { status: 404 }))

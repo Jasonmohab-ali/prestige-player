@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { mergePresets, type PresetConfig, type PresetInput } from '../src';
-import { Choice, Color, DateTime, ImageField, Range, Text, Toggle, Weekdays } from './ui';
+import { Choice, Color, DateTime, FileField, ImageField, Range, Text, Toggle, Weekdays } from './ui';
 
 type Group = Exclude<keyof PresetConfig, 'skin'>;
 
@@ -11,6 +11,7 @@ export type Control =
   | { kind: 'choice'; options: Record<string, string>; draw?: (value: string) => ReactNode }
   | { kind: 'text'; type?: string; multiline?: boolean; placeholder?: string }
   | { kind: 'image' }
+  | { kind: 'file' }
   | { kind: 'date' }
   | { kind: 'weekdays' };
 
@@ -48,6 +49,7 @@ export function SettingsFields({ settings, config, onChange }: { settings: Setti
       case 'date': return <DateTime key={id} label={label} value={value as string | undefined} help={help} onChange={set} />;
       case 'weekdays': return <Weekdays key={id} label={label} value={value as number[]} onChange={set} />;
       case 'image': return <ImageField key={id} label={label} value={value as string | undefined} help={help} onChange={set} />;
+      case 'file': return <FileField key={id} label={label} value={value as string | undefined} help={help} onChange={set} />;
       case 'text': return <Text key={id} label={label} value={(value as string | undefined) ?? ''} type={control.type} multiline={control.multiline} placeholder={control.placeholder} help={help} onChange={set} />;
     }
   });

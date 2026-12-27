@@ -1,5 +1,7 @@
 import { HttpError, json, readJson } from './http';
-import { findMedia, readSettings } from './library';
+import { isTimeZone } from '../src/core/schedule';
+import { allowedSites, findMedia, readSettings } from './library';
+import { confirmRegistration } from './mail';
 import type { Context, Env } from './types';
 import { notify, type HookEvent } from './webhook';
 import { readWebinar, registeredStart } from './webinar';
@@ -47,6 +49,12 @@ export async function saveView(request: Request, env: Env, context: Context, con
   return new Response(null, { status: 204 });
 }
 
+/** Page someone registered on, for the link in the emails. Only your own websites count, and without what follows the question mark. */
+async function registeredPage(env: Env, value: unknown, own: string): Promise<string | null> {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  return url && url.origin !== own && (await allowedSites(env)).includes(url.origin) ? `${url.origin}${url.pathname}`.slice(0, 500) : null;
+}
+
 export async function saveEmail(request: Request, env: Env, context: Context): Promise<Response> {
   const body = await readJson(request);
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -57,11 +65,15 @@ export async function saveEmail(request: Request, env: Env, context: Context): P
   const webinar = row && await readWebinar(env, row);
   const startsAt = webinar ? registeredStart(webinar, body.startsAt) : null;
   // Whoever registers again moves to the newly chosen session.
-  await env.DB.prepare(`INSERT INTO emails (video_id, email, name, starts_at) VALUES (?1, ?2, ?3, ?4)
-    ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name), starts_at = COALESCE(?4, starts_at)`)
-    .bind(videoId, email, name, startsAt).run();
+  const timeZone = typeof body.timeZone === 'string' && body.timeZone.length < 60 && isTimeZone(body.timeZone) ? body.timeZone : null;
+  const { origin } = new URL(request.url);
+  await env.DB.prepare(`INSERT INTO emails (video_id, email, name, starts_at, time_zone, page, server, seat) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name), starts_at = COALESCE(?4, starts_at), time_zone = COALESCE(?5, time_zone),
+    page = COALESCE(?6, page), server = ?7, seat = COALESCE(seat, ?8)`)
+    .bind(videoId, email, name, startsAt, timeZone, await registeredPage(env, body.page, origin), origin, crypto.randomUUID().replace(/-/g, '')).run();
+  if (webinar && row.published === 1) context.waitUntil(confirmRegistration(env, row, email).catch((error: unknown) => console.error(error)));
   notify(env, context, [webinar
-    ? { type: 'registration', videoId, title: row.title, email, name, startsAt }
+    ? { type: 'registration', videoId, title: row.title, email, name, startsAt, timeZone }
     : { type: 'email', videoId, email, name }]);
   return json({ ok: true });
 }
@@ -102,6 +114,7 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
   const { viewer } = await readJson(request);
   if (typeof viewer !== 'string') throw new HttpError(400, 'Provide the email address or name.');
   await env.DB.prepare('DELETE FROM emails WHERE email = lower(?1)').bind(viewer).run();
+  await env.DB.prepare('DELETE FROM mails WHERE email = lower(?1)').bind(viewer).run();
   await env.DB.prepare('UPDATE views SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
   await env.DB.prepare('UPDATE plays SET viewer = NULL WHERE lower(viewer) = lower(?1)').bind(viewer).run();
   return new Response(null, { status: 204 });
@@ -111,11 +124,11 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
 const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
-  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at FROM emails ORDER BY created_at DESC LIMIT 50000')
-    .all<{ email: string; name: string | null; video_id: string; created_at: string; starts_at: string | null }>();
+  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at, time_zone FROM emails ORDER BY created_at DESC LIMIT 50000')
+    .all<{ email: string; name: string | null; video_id: string; created_at: string; starts_at: string | null; time_zone: string | null }>();
   if (!asCsv) return json(results);
-  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at, row.starts_at ?? ''].map(csvCell).join(','));
-  return new Response(['email,name,video,date,session', ...rows].join('\r\n'), {
+  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at, row.starts_at ?? '', row.time_zone ?? ''].map(csvCell).join(','));
+  return new Response(['email,name,video,date,session,time_zone', ...rows].join('\r\n'), {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="emails.csv"', 'Cache-Control': 'no-store' },
   });
 }

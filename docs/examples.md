@@ -142,7 +142,26 @@ People register, wait for the start if you set one, cannot skip ahead, and see y
 />
 ```
 
-With the admin you set this per video under Webinar, and registrations arrive under Viewers. The [webhook](cloudflare.md#webhook) passes them on to your email program, which can send the confirmation and the reminder; the player itself sends no email.
+With the admin you set this per video under Webinar, and registrations arrive under Viewers. The Worker can send a [confirmation, a reminder and a follow-up](cloudflare.md#webinar-emails). The [webhook](cloudflare.md#webhook) passes registrations on to your email program for everything after that.
+
+### Giveaway and upsell
+
+![A webinar with a giveaway on the registration form, an email with a personal button, the offer below the video and the upsell after a click](images/webinar-selling.webp)
+
+```tsx
+<PrestigePlayer
+  src="https://youtu.be/VIDEO_ID"
+  title="Build your first AI agent"
+  preset="webinar"
+  options={{
+    giveaway: { enabled: true, headline: 'The checklist', buttonText: 'Download the checklist', link: '/checklist.pdf' },
+    stickyOffer: { enabled: true, at: '42:10', headline: 'Join the course', buttonText: 'See the course', link: '/course' },
+    upsell: { enabled: true, headline: 'Add an hour of coaching', buttonText: 'Add coaching', link: '/coaching' },
+  }}
+/>
+```
+
+The giveaway stands on the registration form as a reason to register, and people get it right after registering. Whoever clicks the offer sees the upsell in its place, with a button to turn it down. See [`giveaway`](options.md#giveaway) and [`upsell`](options.md#upsell) for other moments.
 
 ### Webinar in your own brand
 
@@ -195,7 +214,7 @@ The registration, the countdown and the end screen are black and white until you
 />
 ```
 
-`details.startsAt` is the chosen session as an ISO date. With `live`, someone who joins ten minutes late lands ten minutes into the video, and coming back after a reload continues where the session is by then. After the end people can choose another time, or watch the recording if you allow that. Both settings also work on their own: a choice of times without `live` starts a normal video at the chosen time, and `live` with one `startsAt` gives one session for everybody.
+`details.startsAt` is the chosen session as an ISO date, and `details.timeZone` the time zone the viewer saw it in. Viewers can change that zone below the times; turn it off with `timeZonePicker: false`. With `live`, someone who joins ten minutes late lands ten minutes into the video, and coming back after a reload continues where the session is by then. After the end people can choose another time, or watch the recording if you allow that. Both settings also work on their own: a choice of times without `live` starts a normal video at the chosen time, and `live` with one `startsAt` gives one session for everybody.
 
 Good to know:
 

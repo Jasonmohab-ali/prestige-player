@@ -1,9 +1,8 @@
 import { videoSchema } from '../src/react/VideoSchema';
 import type { MediaItem } from '../src/core/types';
 import type { MediaRow } from './library';
+import { escapeHtml } from './mail-text';
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
 const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 const PAGE_CSS = `body { margin: 0; padding: clamp(16px, 4vw, 48px); font: 1.0625rem/1.55 system-ui, sans-serif; color: #000; background: #fff; }
@@ -65,12 +64,13 @@ export function videoPage(row: MediaRow, config: MediaItem, url: URL, embed: boo
   return htmlPage({
     title, description: config.description, language: config.language, embed,
     head: row.private === 1 ? HIDDEN : embed ? ONLY_EMBEDDED : `<script type="application/ld+json">${scriptJson(schema)}</script>`,
-    script: `import { mount, reportTo } from '/prestige-player.js';
+    script: `import { claimSeat, mount, reportTo } from '/prestige-player.js';
 const post = async (path, body) => {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error('Request failed: ' + response.status);
   return response.json();
 };
+await claimSeat(location.origin);
 mount('#player', {
   ...${scriptJson({ ...config, title, videoId: id })},
   analytics: [reportTo('/api/views')],

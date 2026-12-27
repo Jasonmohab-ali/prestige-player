@@ -42,6 +42,32 @@ export function isTimeZone(timeZone: string): boolean {
   }
 }
 
+/** Time zone of the device. */
+export const ownTimeZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Number of the day in a time zone, to compare days with each other. */
+export const dayIn = (time: number, timeZone: string): number => Math.floor(clockIn(timeZone)(time) / DAY);
+
+/** Readable name of a time zone, such as "New York". */
+export const cityOf = (timeZone: string): string => timeZone.split('/').slice(1).reverse().join(', ').replace(/_/g, ' ') || timeZone;
+
+/** The same with the difference to UTC at that moment, such as "New York (GMT-5)". */
+export function timeZoneName(timeZone: string, at = Date.now()): string {
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' }).formatToParts(at).find(({ type }) => type === 'timeZoneName')?.value;
+  const city = cityOf(timeZone);
+  return offset && offset !== city ? `${city} (${offset})` : city;
+}
+
+/** All time zones the browser knows, per part of the world. `include` is in the list in any case. */
+export function timeZones(include: string): Array<{ area: string; zones: string[] }> {
+  const areas = new Map<string, string[]>();
+  for (const zone of [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', include])].sort()) {
+    const area = zone.includes('/') ? zone.split('/')[0]! : 'UTC';
+    areas.set(area, [...(areas.get(area) ?? []), zone]);
+  }
+  return [...areas].map(([area, zones]) => ({ area, zones }));
+}
+
 export interface Session {
   /** Start in milliseconds. */
   start: number;

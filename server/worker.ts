@@ -3,9 +3,10 @@ import { saveAudio } from './audio';
 import { findPlay, openPlay, readPart, readPoster } from './copy-lock';
 import { HttpError, json, readJson } from './http';
 import {
-  createUpload, deleteMedia, deleteStyle, describeSettings, findMedia, listMedia, listStream, listStyles, present, readFile, readSettings, requireStream, resolveMedia,
+  allowedSites, createUpload, deleteMedia, deleteStyle, describeSettings, findMedia, listMedia, listStream, listStyles, present, readFile, requireStream, resolveMedia,
   saveFile, saveMedia, saveSettings, saveStyle, type MediaRow,
 } from './library';
+import { countMails, readSeat, sendDueMails, sendTestMail, stopMails } from './mail';
 import { playlistPage, videoPage } from './page';
 import { deletePlaylist, listPlaylists, openPlaylist, savePlaylist } from './playlists';
 import { isAdmin, signIn, signOut } from './session';
@@ -78,7 +79,8 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (!row || (row.published === 0 && !(await isAdmin(request, env)))) throw new HttpError(404, 'No image found.');
     return readPoster(env, row);
   }
-  if (area === 'files' && name && request.method === 'GET') return readFile(env, name);
+  if (area === 'files' && name && request.method === 'GET') return readFile(env, name, id);
+  if (area === 'stop' && name && (request.method === 'GET' || request.method === 'POST')) return stopMails(request, env, name);
   if (url.pathname === '/' && request.method === 'GET') return Response.redirect(`${url.origin}/admin/`, 302);
 
   const visitor = request.headers.get('CF-Connecting-IP') ?? 'unknown';
@@ -91,6 +93,10 @@ async function route(request: Request, env: Env, context: Context, options: Work
   if (call === 'POST /api/views' || call === 'POST /api/emails') {
     if (env.LIMITER && !(await env.LIMITER.limit({ key: visitor })).success) throw new HttpError(429, 'Too many requests.');
     return name === 'views' ? saveView(request, env, context, async (videoId) => (await openMedia(request, env, videoId, options).catch(() => null))?.viewer ?? null) : saveEmail(request, env, context);
+  }
+  if (call === 'GET /api/seat' && id) {
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: `seat:${visitor}` })).success) throw new HttpError(429, 'Too many requests.');
+    return readSeat(env, id);
   }
   if (call === 'GET /api/player' && id) return json(await resolveMedia(env, (await openMedia(request, env, id, options)).row, url.origin));
   if (call === 'GET /api/playlist' && id) return json(await openPlaylist(env, id, url.origin, await isAdmin(request, env), maySee(request, env, options)));
@@ -120,6 +126,8 @@ async function route(request: Request, env: Env, context: Context, options: Work
     if (call === 'PUT /api/media' && id) return saveMedia(request, env, id);
     if (call === 'DELETE /api/media' && id) return deleteMedia(env, id);
     if (call === 'GET /api/sessions') return listSessions(env);
+    if (call === 'GET /api/mails' && id) return countMails(env, id);
+    if (call === 'POST /api/mails' && id) return sendTestMail(request, env, id);
     if (call === 'GET /api/viewers') return url.searchParams.has('viewer') ? readViewer(env, url.searchParams.get('viewer')!) : listViewers(env);
     if (call === 'DELETE /api/viewers') return deleteViewer(request, env);
     if (call === 'GET /api/playlists') return listPlaylists(env);
@@ -137,10 +145,6 @@ async function route(request: Request, env: Env, context: Context, options: Work
   }
   if (env.ASSETS && request.method === 'GET') return env.ASSETS.fetch(request);
   throw new HttpError(404, 'Not found.');
-}
-
-async function allowedSites(env: Env): Promise<string[]> {
-  return [...(env.ALLOWED_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean), ...(await readSettings(env)).sites];
 }
 
 async function isAllowedSite(origin: string, own: string, env: Env): Promise<boolean> {
@@ -175,6 +179,10 @@ export function createWorker(options: WorkerOptions = {}) {
       const result = new Response(response.body, response);
       cors.forEach((value, key) => result.headers.set(key, value));
       return result;
+    },
+    /** Sends the emails that are due. Runs on the schedule in wrangler.jsonc. */
+    async scheduled(_event: unknown, env: Env, _context: Context): Promise<void> {
+      await sendDueMails(env);
     },
   };
 }

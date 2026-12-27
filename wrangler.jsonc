@@ -9,6 +9,10 @@
   "stream": { "binding": "STREAM" },
   // Storage for audio with a copy lock. First run "wrangler r2 bucket create prestige-audio".
   // "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "prestige-audio" }],
+  // Emails around a webinar. First set up your domain under Email Service in the Cloudflare dashboard.
+  // "send_email": [{ "name": "EMAIL" }],
+  // Looks every five minutes whether a reminder or follow-up is due. Does nothing without the line above.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }, { "name": "LOGIN_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }, { "name": "PART_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } }],
   "vars": { "ALLOWED_ORIGINS": "http://localhost:5188" }
 }

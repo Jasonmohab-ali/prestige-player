@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -462,5 +462,147 @@ describe('webinar', () => {
     expect((await open('locked-webinar', admin)).status).toBe(200);
     await put('locked-webinar', config(new Date(Date.now() - 1000).toISOString()));
     expect((await open('locked-webinar')).status).toBe(200);
+  });
+});
+
+describe('webinar emails', () => {
+  type Message = Parameters<NonNullable<Env['EMAIL']>['send']>[0];
+  const send = vi.fn(async (_message: Message): Promise<unknown> => ({ messageId: '1' }));
+  const settings = (mail: object) => call('/api/settings', { method: 'PUT', headers: admin, body: JSON.stringify({ sites: ['https://school.example.com'], defaultStyle: null, mail }) });
+  const register = (videoId: string, email: string, extra = {}) =>
+    call('/api/emails', { method: 'POST', headers: { Origin: 'https://school.example.com' }, body: JSON.stringify({ videoId, email, name: 'Guest', timeZone: 'Asia/Tokyo', page: 'https://school.example.com/training?a=1#b', ...extra }) });
+  const settle = async () => { await Promise.all(waiting.splice(0)); };
+  const run = () => worker.scheduled(null, env, { waitUntil: () => undefined });
+  const to = (address: string) => send.mock.calls.map(([message]) => message).filter((message) => message.to === address);
+  const on = { enabled: true };
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const save = (id: string, startsAt: string, mails: object, options = {}) =>
+    put(id, { title: 'Build an agent', published: true, config: { src: CF, preset: 'webinar', mails, options: { webinar: { startsAt }, ...options } } });
+
+  beforeAll(async () => {
+    env = { ...env, EMAIL: { send } };
+    await settings({ name: 'School', address: 'hello@school.example.com', replyTo: '' });
+  });
+  afterEach(() => { send.mockReset(); send.mockResolvedValue({ messageId: '1' }); });
+
+  it('confirms once, in the time zone of the viewer, with a personal link that registers another device', async () => {
+    await save('mail-confirm', '2030-01-10T10:00:00.000Z', { confirm: on }, { giveaway: { enabled: true, link: 'https://school.example.com/checklist.pdf', buttonText: 'Get the checklist' } });
+    await register('mail-confirm', 'one@example.com');
+    await register('mail-confirm', 'one@example.com');
+    await settle();
+    expect(to('one@example.com')).toHaveLength(1);
+    const [message] = to('one@example.com');
+    expect(message).toMatchObject({ from: { email: 'hello@school.example.com', name: 'School' }, subject: 'You are registered: Build an agent' });
+    expect(message!.text).toContain('19:00');
+    expect(message!.text).toContain('Tokyo (GMT+9)');
+    expect(message!.text).toContain('Get the checklist: https://school.example.com/checklist.pdf');
+    const [, seat] = message!.text.match(/https:\/\/school\.example\.com\/training\?pp-seat=(\w+)/)!;
+    expect(await (await call(`/api/seat/${seat}`)).json()).toMatchObject({ videoId: 'mail-confirm', email: 'one@example.com', name: 'Guest' });
+    expect((await call('/api/seat/wrong')).status).toBe(404);
+  });
+
+  it('never shows the texts of the emails to viewers', async () => {
+    await save('mail-secret', inMinutes(600), { confirm: { enabled: true, text: 'Only for my guests' } });
+    expect(await (await call('/api/player/mail-secret')).text()).not.toContain('Only for my guests');
+    expect(await (await call('/v/mail-secret')).text()).not.toContain('Only for my guests');
+    expect(await (await call('/api/media/mail-secret', { headers: admin })).text()).toContain('Only for my guests');
+  });
+
+  it('reminds in time, once, and only who did not just register', async () => {
+    const mails = { confirm: on, remind: { enabled: true, minutes: 60 } };
+    await save('mail-remind', inMinutes(180), mails);
+    await register('mail-remind', 'early@example.com');
+    await settle();
+    await run();
+    expect(to('early@example.com').map(({ subject }) => subject)).toEqual(['You are registered: Build an agent']);
+    // The webinar moves forward: the new date counts, also for who registered before.
+    await save('mail-remind', inMinutes(40), mails);
+    await register('mail-remind', 'late@example.com');
+    await settle();
+    await run();
+    await run();
+    expect(to('early@example.com').map(({ subject }) => subject)).toEqual(['You are registered: Build an agent', 'Starts soon: Build an agent']);
+    expect(to('late@example.com')).toHaveLength(1);
+  });
+
+  it('writes afterwards, but not to webinars of long ago', async () => {
+    const mails = { follow: { enabled: true, hours: 2 } };
+    await save('mail-follow', inMinutes(-130), mails);
+    await save('mail-old', inMinutes(-60 * 24 * 9), mails);
+    await register('mail-follow', 'guest@example.com');
+    await register('mail-old', 'old@example.com');
+    await settle();
+    await run();
+    expect(to('guest@example.com').map(({ subject }) => subject)).toEqual(['About Build an agent']);
+    expect(to('old@example.com')).toHaveLength(0);
+  });
+
+  it('stops after someone unsubscribes, and only after confirming that', async () => {
+    await save('mail-stop', inMinutes(40), { remind: on });
+    await register('mail-stop', 'stop@example.com');
+    const { seat } = (await env.DB.prepare('SELECT seat FROM emails WHERE email = ?1').bind('stop@example.com').first<{ seat: string }>())!;
+    expect(await (await call(`/stop/${seat}`)).text()).toContain('<form method="post">');
+    expect((await env.DB.prepare('SELECT mail_off FROM emails WHERE seat = ?1').bind(seat).first<{ mail_off: number }>())!.mail_off).toBe(0);
+    expect((await call(`/stop/${seat}`, { method: 'POST', body: 'List-Unsubscribe=One-Click' })).status).toBe(200);
+    await run();
+    expect(to('stop@example.com')).toHaveLength(0);
+  });
+
+  it('tries again after a passing fault and gives up on a refused address', async () => {
+    await save('mail-retry', inMinutes(600), { confirm: on });
+    send.mockImplementation(async ({ to: address }) => { throw Object.assign(new Error('no'), { code: address.startsWith('gone') ? 'E_RECIPIENT_SUPPRESSED' : 'E_RATE_LIMIT_EXCEEDED' }); });
+    await register('mail-retry', 'busy@example.com');
+    await register('mail-retry', 'gone@example.com');
+    await settle();
+    await run();
+    expect(send, 'not right away').toHaveBeenCalledTimes(2);
+    await env.DB.prepare("UPDATE mails SET retry_at = '2020-01-01T00:00:00.000Z' WHERE status = 'retry'").run();
+    send.mockReset();
+    await run();
+    expect(send.mock.calls.map(([message]) => message.to)).toEqual(['busy@example.com']);
+    expect(await (await call('/api/mails/mail-retry', { headers: admin })).json()).toEqual(expect.arrayContaining([
+      { kind: 'confirm', status: 'sent', error: null, count: 1 }, { kind: 'confirm', status: 'failed', error: 'E_RECIPIENT_SUPPRESSED', count: 1 },
+    ]));
+  });
+
+  it('cannot be used to flood a mailbox or to send someone a link of your own', async () => {
+    for (let index = 0; index < 13; index += 1) {
+      await save(`mail-flood-${index}`, inMinutes(600), { confirm: on });
+      await register(`mail-flood-${index}`, 'victim@example.com', { name: 'Win at https://evil.com {link}', page: 'https://evil.com/' });
+      await settle();
+    }
+    expect(to('victim@example.com')).toHaveLength(10);
+    const { text, html } = to('victim@example.com')[0]!;
+    expect(text + html).not.toMatch(/evil\.com/);
+    expect(text).toContain(`${BASE}/v/mail-flood-0?pp-seat=`);
+  });
+
+  it('sends nothing for a draft, without a sender or without a connection', async () => {
+    await put('mail-draft', { title: 'Draft', published: false, config: { src: CF, preset: 'webinar', mails: { confirm: on } } });
+    await register('mail-draft', 'none@example.com');
+    await save('mail-none', inMinutes(40), { confirm: on, remind: on });
+    await settings({ name: '', address: '' });
+    await register('mail-none', 'none@example.com');
+    await settle();
+    await run();
+    expect(send).not.toHaveBeenCalled();
+    expect((await call('/api/mails/mail-none', { method: 'POST', headers: admin, body: '{"kind":"confirm","to":"me@example.com"}' })).status).toBe(409);
+    expect((await settings({ name: 'x', address: 'no address' })).status).toBe(400);
+    await settings({ name: 'School\r\nBcc: x@example.com', address: 'hello@school.example.com' });
+    expect((await call('/api/mails/mail-none', { method: 'POST', headers: admin, body: '{"kind":"confirm","to":"me@example.com"}' })).status).toBe(200);
+    expect(to('me@example.com')[0]!.from.name).not.toMatch(/[\r\n]/);
+    expect((await call('/api/mails/mail-none', { method: 'POST', body: '{"kind":"confirm","to":"me@example.com"}' })).status).toBe(401);
+  });
+
+  it('forgets the emails of a person too', async () => {
+    await call('/api/viewers', { method: 'DELETE', headers: admin, body: '{"viewer":"one@example.com"}' });
+    expect((await env.DB.prepare('SELECT COUNT(*) AS count FROM mails WHERE email = ?1').bind('one@example.com').first<{ count: number }>())!.count).toBe(0);
+  });
+
+  it('keeps a pdf as a giveaway and offers it as a download', async () => {
+    const response = await call('/api/files?name=My%20checklist.pdf', { method: 'POST', headers: { ...admin, 'Content-Type': 'application/pdf' }, body: '%PDF-1.7' });
+    const { url } = (await response.json()) as { url: string };
+    expect(url).toMatch(/\/files\/\w+\/My%20checklist\.pdf$/);
+    expect((await call(new URL(url).pathname)).headers.get('Content-Disposition')).toBe('attachment; filename="My checklist.pdf"');
   });
 });

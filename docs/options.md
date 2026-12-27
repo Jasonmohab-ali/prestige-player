@@ -158,6 +158,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `schedule` | `date` | `date`: one start for everybody. `choice`: viewers pick a session when they register |
 | `startsAt` | | For `date`. Date and time with time zone, such as `2027-03-01T19:30:00+01:00`. Until then viewers see a countdown and can put it in their calendar |
 | `times`, `timeZone` | `10:00, 19:30`, `UTC` | For `choice`. Start times on the clock of this time zone, such as `Europe/Amsterdam`. Viewers see them in their own |
+| `timeZonePicker` | `true` | Viewers see the time zone their times are in and can choose another. The choice is remembered in their browser |
 | `weekdays`, `daysAhead` | every day, `7` | For `choice`. Days as numbers, 1 is Monday and 7 is Sunday, and how many days ahead people can choose |
 | `soon` | `false` | For `choice`. Also offers the next quarter of an hour |
 | `live` | `false` | Everybody watches along with the clock. Joining late means joining further on, without pausing, seeking or changing the speed |
@@ -184,6 +185,36 @@ Appears below the video while it plays on, or in the corner in fullscreen. It st
 | `link`, `openInNewTab` | none, `true` | Without a link there is no button |
 | `buttonText` | See the offer | |
 | `background`, `color`, `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, none, none, `6` | |
+
+### `giveaway`
+
+Something free for the people who watch, such as a checklist or template. Appears below the video, or in the corner in fullscreen.
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `when` | `registration` | `registration`: right after registering, also during the countdown. `moment`: from `at` on. `end`: after the video |
+| `at` | `0` | For `moment`. Seconds or text such as `'20:00'` |
+| `announce` | `true` | Names the giveaway on the registration form |
+| `headline`, `text`, `image` | Your free gift | |
+| `link`, `openInNewTab`, `buttonText` | none, `true`, Download it | Without a link there is no button. Anyone who has the link can open it |
+| `background`, `color`, `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, none, none, `6` | |
+
+### `upsell`
+
+A second offer that takes the place of `stickyOffer`.
+
+| Option | Default | Explanation |
+| --- | --- | --- |
+| `enabled` | `false` | |
+| `when` | `click` | `click`: after a click on the first offer. `moment`: from `at` on |
+| `at` | `0` | For `moment` |
+| `headline`, `text`, `image` | Goes well with it | |
+| `link`, `openInNewTab`, `buttonText` | none, `true`, Add this too | |
+| `declineText` | No thanks | Closes the upsell and brings back the first offer. Empty: no such button |
+| `background`, `color`, `buttonColor`, `buttonTextColor`, `buttonRadius` | none, none, none, none, `6` | |
+
+A click is not a purchase: the player cannot see what someone buys on your checkout page.
 
 ### `watermark`
 
@@ -234,6 +265,8 @@ In React, `onController` gives you the same object.
 | `email`, `email-skip` | Email form |
 | `register` | Registration for a webinar; `detail` is the address |
 | `offer-show`, `offer-click` | Offer that stays |
+| `giveaway-show`, `giveaway-click` | Giveaway |
+| `upsell-show`, `upsell-click`, `upsell-decline` | Upsell |
 | `cta-show`, `cta-click`, `action-click`, `overlay-click` | Offer, action bar and overlays |
 | `chapter` | The viewer picks a chapter; `detail` is its title |
 

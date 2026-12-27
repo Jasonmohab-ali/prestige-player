@@ -9,6 +9,8 @@ const GA_NAMES: Partial<Record<PlayerEvent['type'], string>> = {
   email: 'generate_lead',
   register: 'generate_lead',
   'offer-click': 'video_cta_click',
+  'giveaway-click': 'file_download',
+  'upsell-click': 'video_cta_click',
   'cta-click': 'video_cta_click',
   'action-click': 'video_action_click',
 };

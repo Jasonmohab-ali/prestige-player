@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { builtInPresets, defaultTexts, formatTime, isTimeZone, mergePresets, parseSource, parseTime, parseTimes, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type PresetConfig, type PresetInput, type TimedOverlay } from '../src';
+import { builtInPresets, defaultTexts, formatTime, isTimeZone, mergePresets, parseSource, parseTime, parseTimes, resolvePreset, storedAudioId, type CaptionTrack, type Chapter, type Language, type MediaItem, type OverlayPosition, type PlayerController, type PresetConfig, type PresetInput, type TimedOverlay } from '../src';
 import { api, messageOf, playable, useLoad, type Media, type SavedStyle, type Settings } from './api';
 import { go, useUnsavedGuard } from './route';
 import { setting, SettingsFields, type Setting } from './SettingsFields';
 import { EmbedCode } from './EmbedCode';
+import { MailFields } from './MailFields';
 import { jumpTo, Stage } from './Stage';
 import { Timeline } from './Timeline';
 import { Choice, EditorBar, Groups, ImageField, Notice, Pending, Range, Status, Text, Toggle, Upload } from './ui';
@@ -78,6 +79,7 @@ const webinarSettings: Setting[] = [
     setting('webinar', 'daysAhead', 'Can be chosen ahead', { kind: 'range', min: 1, max: 30, unit: ' days' }),
     setting('webinar', 'soon', 'Also offer the next quarter of an hour', { kind: 'toggle' }, { help: 'For people who want to watch right now.' }),
   ].map((item): Setting => ({ ...item, when: ({ webinar }) => webinar.enabled && webinar.schedule === 'choice' })),
+  setting('webinar', 'timeZonePicker', 'Viewers can choose their time zone', { kind: 'toggle' }, { when: ({ webinar }) => webinar.enabled, help: 'Times are in the time zone of their device until they choose another one.' }),
   setting('webinar', 'live', 'Watch along together', { kind: 'toggle' }, { when: ({ webinar }) => webinar.enabled, help: 'The video follows the clock. Joining late means joining further on, and viewers cannot pause or skip. The preview plays as a normal video; open the page of the video to see it as your viewers do.' }),
   ...[
     setting('webinar', 'recordingNote', 'Note that this is a recording', { kind: 'text' }, { help: 'Always in view during the session, because viewers must not think it is really live. The wording is up to you.' }),
@@ -100,6 +102,43 @@ const stickySettings: Setting[] = [
   ].map((item): Setting => ({ ...item, when: ({ stickyOffer }) => stickyOffer.enabled })),
 ];
 
+/** Look of a card below the video. */
+const cardLook = (group: 'giveaway' | 'upsell'): Setting[] => [
+  setting(group, 'image', 'Image', { kind: 'image' }),
+  setting(group, 'background', 'Background', color),
+  setting(group, 'color', 'Text color', color),
+  setting(group, 'buttonColor', 'Button color', color),
+  setting(group, 'buttonRadius', 'Button corner radius', rounding),
+];
+const giveawaySettings: Setting[] = [
+  setting('giveaway', 'enabled', 'Give something away', { kind: 'toggle' }, { help: 'For example a checklist or template. Appears below the video.' }),
+  ...[
+    setting('giveaway', 'headline', 'Heading', { kind: 'text' }),
+    setting('giveaway', 'text', 'Text', { kind: 'text', multiline: true }),
+    setting('giveaway', 'link', 'Link or pdf', { kind: 'file' }, { help: 'A pdf up to 1.9 MB. Whoever has the link can open it, so do not use this for something you sell.' }),
+    setting('giveaway', 'buttonText', 'Button text', { kind: 'text' }),
+    setting('giveaway', 'when', 'Appears', { kind: 'choice', options: { registration: 'Right away', moment: 'At a moment', end: 'At the end' } }),
+  ].map((item): Setting => ({ ...item, when: ({ giveaway }) => giveaway.enabled })),
+  setting('giveaway', 'at', 'Appears at', { kind: 'text', placeholder: '42:10' }, { when: ({ giveaway }) => giveaway.enabled && giveaway.when === 'moment', help: 'Minutes and seconds in the video.' }),
+  setting('giveaway', 'announce', 'Mention it on the registration form', { kind: 'toggle' }, { when: ({ giveaway, webinar }) => giveaway.enabled && webinar.enabled }),
+  ...cardLook('giveaway').map((item): Setting => ({ ...item, when: ({ giveaway }) => giveaway.enabled })),
+];
+const upsellSettings: Setting[] = [
+  setting('upsell', 'enabled', 'Show an upsell', { kind: 'toggle' }, { help: 'A second offer that takes the place of the first one.' }),
+  ...[
+    setting('upsell', 'when', 'Appears', { kind: 'choice', options: { click: 'After a click on the offer', moment: 'At a moment' } }),
+  ].map((item): Setting => ({ ...item, when: ({ upsell }) => upsell.enabled })),
+  setting('upsell', 'at', 'Appears at', { kind: 'text', placeholder: '48:00' }, { when: ({ upsell }) => upsell.enabled && upsell.when === 'moment', help: 'Minutes and seconds in the video.' }),
+  ...[
+    setting('upsell', 'headline', 'Heading', { kind: 'text' }),
+    setting('upsell', 'text', 'Text', { kind: 'text', multiline: true }),
+    setting('upsell', 'buttonText', 'Button text', { kind: 'text' }),
+    setting('upsell', 'link', 'Link', link, { help: 'Without a link there is no button.' }),
+    setting('upsell', 'declineText', 'Text to decline', { kind: 'text' }, { help: 'Brings back the first offer. Empty: no such button.' }),
+    ...cardLook('upsell'),
+  ].map((item): Setting => ({ ...item, when: ({ upsell }) => upsell.enabled })),
+];
+
 /** Stops saving a webinar nobody could choose a time for. */
 function checkSchedule({ enabled, schedule, times, timeZone, weekdays, soon }: PresetConfig['webinar']): void {
   if (!enabled || schedule !== 'choice') return;
@@ -120,7 +159,7 @@ function withWebinarDefaults(before: PresetInput, after: PresetInput): PresetInp
 }
 
 /** In the preview you have to be able to jump to any moment, also before the webinar starts. */
-const forPreview = ({ options, ...config }: MediaItem): MediaItem => ({
+const forPreview = ({ options, mails: _mails, ...config }: Media['config']): MediaItem => ({
   ...config, ...(options && { options: { ...options, behavior: { ...options.behavior, noSkipAhead: false }, webinar: { ...options.webinar, schedule: 'date', startsAt: '', live: false } } }),
 });
 
@@ -145,8 +184,8 @@ const withKeys = <T extends object>(items: T[] | undefined): Array<Keyed<T>> => 
 const withoutKeys = <T extends object>(items: Array<Keyed<T>>): T[] => items.map(({ key: _key, ...item }) => item as unknown as T);
 
 /** Drops empty values, so the saved video holds only real choices. */
-function tidy(config: MediaItem): MediaItem {
-  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && value.length === 0))) as unknown as MediaItem;
+function tidy(config: Media['config']): Media['config'] {
+  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && value.length === 0))) as unknown as Media['config'];
 }
 
 function linkError(src: string): string | null {
@@ -185,7 +224,7 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
   // An error belongs to the input at that time and disappears once it changes.
   const error = failure?.snapshot === snapshot ? failure.text : null;
 
-  const patch = (changes: Partial<MediaItem>) => setBase((current) => ({ ...current, ...changes }));
+  const patch = (changes: Partial<Media['config']>) => setBase((current) => ({ ...current, ...changes }));
   const options = base.options ?? {};
   const setOptions = (next: NonNullable<MediaItem['options']>) => patch({ options: next });
   const source = parseSource(base.src);
@@ -213,7 +252,12 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
     if (!title.trim()) throw new Error('Give the video a title.');
     const wrong = chapters.find((chapter) => parseTime(chapter.time) === null || !chapter.title.trim());
     if (wrong) throw new Error(`Chapter "${wrong.title || wrong.time}" is missing a title or a time such as 1:20.`);
-    if (effective.stickyOffer.enabled && parseTime(effective.stickyOffer.at) === null) throw new Error('The time of the offer that stays must look like 42:10.');
+    const { stickyOffer, giveaway, upsell } = effective;
+    if (stickyOffer.enabled && parseTime(stickyOffer.at) === null) throw new Error('The time of the offer that stays must look like 42:10.');
+    if (giveaway.enabled && giveaway.when === 'moment' && parseTime(giveaway.at) === null) throw new Error('The time of the giveaway must look like 42:10.');
+    if (giveaway.enabled && !giveaway.link) throw new Error('The giveaway has no link or pdf yet.');
+    if (upsell.enabled && upsell.when === 'moment' && parseTime(upsell.at) === null) throw new Error('The time of the upsell must look like 42:10.');
+    if (upsell.enabled && upsell.when === 'click' && !stickyOffer.enabled && !effective.callToAction.enabled) throw new Error('An upsell after a click needs an offer to click on first.');
     checkSchedule(effective.webinar);
     await api.saveMedia({ id: saved.id, title, config, published, private: isPrivate, protected: isProtected });
     setStored(snapshot);
@@ -319,6 +363,14 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
             <SettingsFields settings={stickySettings} config={options} onChange={setOptions} />
           </>
         ) },
+        { title: 'Webinar emails', content: effective.webinar.enabled
+          ? (
+            <MailFields id={saved.id} title={title} language={base.language ?? settings.language} mails={base.mails} preset={mergePresets(defaultTexts(settings.language), style ? resolvePreset(style) : {}, options)}
+              blocked={!settings.connections.email ? 'connection' : settings.mail.address ? null : 'sender'} dirty={dirty} onChange={(mails) => patch({ mails })} />
+          )
+          : <Notice tone="info">Turn on the registration under Webinar first. The emails go to the people who register.</Notice> },
+        { title: 'Giveaway', content: <SettingsFields settings={giveawaySettings} config={options} onChange={setOptions} /> },
+        { title: 'Upsell', content: <SettingsFields settings={upsellSettings} config={options} onChange={setOptions} /> },
         { title: 'Email form', content: <SettingsFields settings={emailSettings} config={options} onChange={setOptions} /> },
         { title: 'Offer', content: <SettingsFields settings={offerSettings} config={options} onChange={setOptions} /> },
         { title: 'Bar below', content: <SettingsFields settings={barSettings} config={options} onChange={setOptions} /> },
