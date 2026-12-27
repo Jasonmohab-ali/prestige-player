@@ -393,12 +393,13 @@ export interface MediaState {
 }
 
 export type PlayerEventType =
-  | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'ended' | 'complete' | 'error'
+  | 'ready' | 'play' | 'pause' | 'seek' | 'milestone' | 'watched' | 'ended' | 'complete' | 'error'
   | 'email' | 'email-skip' | 'register' | 'offer-show' | 'offer-click' | 'giveaway-show' | 'giveaway-click' | 'upsell-show' | 'upsell-click' | 'upsell-decline' | 'cta-show' | 'cta-click' | 'action-click' | 'chapter' | 'overlay-click';
 
 export interface PlayerEvent {
   type: PlayerEventType;
   videoId: string;
+  title?: string;
   sessionId: string;
   time: number;
   duration: number;
@@ -406,8 +407,10 @@ export interface PlayerEvent {
   percent: number;
   /** Part of the video that was really watched, so without skipped parts. */
   watchedPercent: number;
-  /** Email address, chapter title, link or error message, depending on the type. */
+  /** Email address, chapter title, link, percentage or error message, depending on the type. */
   detail?: string;
+  /** Only for error: the video itself stopped, instead of only the captions or picture in picture. */
+  fatal?: boolean;
 }
 
 export interface ViewReport {

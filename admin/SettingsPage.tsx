@@ -21,17 +21,19 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
   const [language, setLanguage] = useState(settings.language);
   const [trackViewers, setTrackViewers] = useState(settings.trackViewers);
   const [mail, setMail] = useState(settings.mail);
+  const [tags, setTags] = useState(settings.tags);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '') || language !== saved.language || trackViewers !== saved.trackViewers || JSON.stringify(mail) !== JSON.stringify(saved.mail);
+  const dirty = sites !== saved.sites.join('\n') || defaultStyle !== (saved.defaultStyle ?? '') || language !== saved.language || trackViewers !== saved.trackViewers || JSON.stringify({ mail, tags }) !== JSON.stringify({ mail: saved.mail, tags: saved.tags });
   useUnsavedGuard(dirty);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null, language, trackViewers, mail });
+      const next = await api.saveSettings({ sites: sites.split('\n').map((site) => site.trim()).filter(Boolean), defaultStyle: defaultStyle || null, language, trackViewers, mail, tags });
       setSaved(next);
       setMail(next.mail);
+      setTags(next.tags);
       setSites(next.sites.join('\n'));
     } catch (cause) {
       setError(messageOf(cause));
@@ -52,6 +54,11 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
       <Text label="Email address" type="email" value={mail.address} placeholder="hello@yourdomain.com" onChange={(address) => setMail({ ...mail, address })}
         help="An address on the domain you set up in Cloudflare Email Service. Empty: no emails are sent." />
       <Text label="Replies go to" type="email" value={mail.replyTo} onChange={(replyTo) => setMail({ ...mail, replyTo })} help="Empty: to the address above." />
+      <h2>Measurement on shareable pages</h2>
+      <p className="hint">Visitors first see a question and nothing loads until they agree. Videos for members only are never measured. On your own website the player uses the tags you already have there; the code is with each video under Embed.</p>
+      <Text label="Google Analytics measurement ID" value={tags.measurementId} placeholder="G-XXXXXXXXXX" onChange={(measurementId) => setTags({ ...tags, measurementId })} help="In Google Analytics under Admin, Data streams." />
+      <Text label="Meta Pixel ID" value={tags.pixelId} placeholder="123456789012345" onChange={(pixelId) => setTags({ ...tags, pixelId })} help="In Meta Events Manager. Only fill this in if you advertise on Facebook or Instagram." />
+      <Text label="Address of your privacy statement" type="url" value={tags.privacyUrl} placeholder="https://yourdomain.com/privacy" onChange={(privacyUrl) => setTags({ ...tags, privacyUrl })} help="Needed as soon as you measure." />
       <h2>Connections</h2>
       <dl className="connections">
         <div><dt>Cloudflare Stream</dt><dd>{saved.connections.stream ? 'On: uploading, locking and creating captions' : 'Off: videos cannot be locked'}</dd></div>

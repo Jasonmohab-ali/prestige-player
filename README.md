@@ -13,7 +13,7 @@
 
 <img src="docs/images/demo.gif" width="720" alt="The player starts a video, finds the word butterfly in the captions despite a typo, opens the chapters, changes style three times and ends with the registration and countdown of a webinar">
 
-[Quick start](#quick-start) &nbsp; [Examples](docs/examples.md) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin-with-video-analytics) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
+[Quick start](#quick-start) &nbsp; [Examples](docs/examples.md) &nbsp; [Options](docs/options.md) &nbsp; [Admin](#admin-with-video-analytics) &nbsp; [Copy lock](#what-the-copy-lock-does-and-does-not-do) &nbsp; [Analytics](docs/analytics.md) &nbsp; [Put it online](docs/cloudflare.md#put-it-online) &nbsp; [Questions](#questions)
 
 </div>
 
@@ -149,6 +149,20 @@ Download the zip from the [latest release](https://github.com/Jasonmohab-ali/pre
 
 More settings go in the `config` attribute as JSON, or through `import { mount } from '/prestige-player.js'`.
 
+## Google Analytics, Tag Manager and Meta Pixel
+
+See per video how many people start, reach 10, 25, 50, 75 and 90 percent, finish, register and click your offer. The player uses the tag that is already on your page and counts what was really watched, not where someone skipped to.
+
+```html
+<prestige-player media="intro" analytics="google-analytics meta-pixel"></prestige-player>
+```
+
+```tsx
+<PrestigePlayer src="..." title="Introduction" analytics={analytics} /> // const analytics = [googleAnalytics(), metaPixel()]
+```
+
+Off by default, nothing before permission, and never an email address. [Set it up](docs/analytics.md)
+
 ## Admin with video analytics
 
 <img src="docs/images/admin-videos.webp" alt="List of videos in the admin, each with a chart of where viewers drop off and the status of the copy lock">
@@ -272,7 +286,7 @@ Yes, with the [version without React](#use-the-player-without-react). It is a `<
 <details>
 <summary>Which data does it collect?</summary>
 
-The player itself sends nothing by default. YouTube, Loom and Vimeo do their own tracking; with `consent={false}` they only load after the viewer agrees. If you connect analytics, the Worker stores how far each session watched. Names or email addresses are only kept if you turn that on, and "Forget this viewer" removes them. [Viewers](docs/cloudflare.md#viewers)
+The player itself sends nothing by default. YouTube, Loom and Vimeo do their own tracking; with `consent={false}` they only load after the viewer agrees. If you connect the admin, the Worker stores how far each session watched. Google and Meta only receive something if you [turn that on](docs/analytics.md#permission-and-privacy). Names or email addresses are only kept if you turn that on, and "Forget this viewer" removes them. [Viewers](docs/cloudflare.md#viewers)
 </details>
 
 <details>

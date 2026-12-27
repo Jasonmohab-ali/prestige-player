@@ -38,7 +38,8 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Playlists, in code or put together in the admin | `Playlist`, `RemotePlaylist` |
 | Ask for consent before YouTube or another service loads | `consent` |
 | Video data for Google and a video sitemap | `VideoSchema`, `/sitemap.xml` |
-| Analytics with drop-off point, Google Analytics | `VideoReport`, `reportTo`, `googleAnalytics` |
+| Analytics with drop-off point | `VideoReport`, `reportTo` |
+| Google Analytics 4, Tag Manager and Meta Pixel, only after permission | [Analytics](analytics.md) |
 | What each viewer watched, per video | [Viewers](cloudflare.md#viewers) |
 | Pass emails and watch progress on to other software | [Webhook](cloudflare.md#webhook) |
 | Private video and private audio with [copy lock](cloudflare.md#copy-lock) and viewer code | [Worker](cloudflare.md) |

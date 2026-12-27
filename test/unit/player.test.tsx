@@ -297,6 +297,21 @@ describe('RemotePlayer', () => {
     expect(window.location.search).toBe('?page=2');
     window.history.replaceState(null, '', '/');
   });
+  it('keeps reporting to the admin when the website measures too', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ id: 'lesson', title: 'Lesson', private: false, config: { src: '/movie.mp4' } }));
+    const beacon = vi.fn((_url: string) => true);
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { sendBeacon: beacon }));
+    const own = { onEvent: vi.fn(), onReport: vi.fn() };
+    const { unmount } = render(<RemotePlayer server={server} id="lesson" analytics={[own]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Play video: Lesson' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    act(() => { send({ playing: true, duration: 100 }); for (let time = 0; time <= 12; time += 0.5) send({ currentTime: time }); });
+    unmount();
+    await waitFor(() => expect(own.onReport).toHaveBeenCalled());
+    expect(own.onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'watched', detail: '10', title: 'Lesson' }));
+    expect([...beacon.mock.calls, ...fetchMock.mock.calls].map(([url]) => String(url))).toContain(`${server}/api/views`);
+    vi.unstubAllGlobals();
+  });
   it('lets viewers try again after an error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Video not found.' }, { status: 404 }))
       .mockResolvedValue(Response.json({ id: 'lesson', title: 'Lesson', private: false, config: { src: '/movie.mp4' } }));

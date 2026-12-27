@@ -61,8 +61,8 @@ export async function openPlaylist(env: Env, id: string, origin: string, admin: 
   return {
     id: playlist.id, title: playlist.title, autoAdvance: config.autoAdvance, countdown: config.countdown, language: (await readSettings(env)).language,
     items: await Promise.all(visible.map(async (media) => {
-      const { id: mediaId, title, config: item, protected: isProtected } = await resolveMedia(env, media, origin);
-      return { id: mediaId, title, config: item, protected: isProtected };
+      const { id: mediaId, title, config: item, protected: isProtected, private: isPrivate } = await resolveMedia(env, media, origin);
+      return { id: mediaId, title, config: item, protected: isProtected, private: isPrivate };
     })),
   };
 }

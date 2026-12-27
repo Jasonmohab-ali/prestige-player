@@ -33,6 +33,8 @@ export interface Settings {
   trackViewers: boolean;
   /** Sender of the emails around a webinar. */
   mail: { name: string; address: string; replyTo: string };
+  /** Measurement on the shareable pages. */
+  tags: { measurementId: string; pixelId: string; privacyUrl: string };
   connections: { stream: boolean; audio: boolean; webhook: boolean; email: boolean };
 }
 export interface Viewer {

@@ -32,7 +32,7 @@ For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the sla
 | Security | Which videos are locked, and looking up a viewer code from a leaked recording |
 | Analytics | Per video and per period, with the point where viewers drop off |
 | Viewers | Who left an email address or was recognized, what they watched, CSV download, and forgetting someone |
-| Settings | Allowed websites, default style, language of the player, sender of the emails and whether to keep what each viewer watches |
+| Settings | Allowed websites, default style, language of the player, sender of the emails, [Google Analytics and Meta Pixel on shareable pages](analytics.md#shareable-pages) and whether to keep what each viewer watches |
 
 There is one password for everyone who uses the admin. Signing in lasts twelve hours. Change `ADMIN_TOKEN` and everyone is signed out at once. `LOGIN_LIMITER` in `wrangler.jsonc` slows down password guessing.
 

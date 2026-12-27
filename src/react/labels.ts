@@ -17,6 +17,8 @@ export const english = {
   chooseTime: 'Choose a time', otherTime: 'Choose another time', today: 'Today', tomorrow: 'Tomorrow', startsSoon: '{time}, starts in {minutes} min',
   timeZone: 'Time zone', freeWith: 'Free with your registration: {title}', recorded: 'Recorded training', since: 'Started at {time}', joinNow: 'Join now',
   sessionOver: 'This session is over', watchReplay: 'Watch the recording',
+  measureTitle: 'May we measure how this page is used?', measureText: 'We would like to know which videos people watch and where our visitors come from. This uses cookies from {service}. The page works the same if you say no.', and: ' and ',
+  measurePrivacy: 'Privacy statement', measureNo: 'No', measureYes: 'Yes', measureStatistics: 'Statistics only', measureAll: 'Yes, everything', measureChange: 'Privacy choice',
   addToCalendar: 'Add to calendar', days: 'days', hours: 'hours', minutes: 'minutes', seconds: 'seconds',
   /** How dates are written. */
   locale: 'en-GB',
@@ -43,6 +45,8 @@ export const dutch: Labels = {
   chooseTime: 'Kies een tijd', otherTime: 'Kies een andere tijd', today: 'Vandaag', tomorrow: 'Morgen', startsSoon: '{time}, begint over {minutes} min',
   timeZone: 'Tijdzone', freeWith: 'Gratis bij je inschrijving: {title}', recorded: 'Opgenomen training', since: 'Bezig sinds {time}', joinNow: 'Doe mee',
   sessionOver: 'Deze sessie is voorbij', watchReplay: 'Bekijk de opname',
+  measureTitle: 'Mogen we meten hoe deze pagina wordt gebruikt?', measureText: 'We willen graag weten welke video\'s mensen bekijken en waar onze bezoekers vandaan komen. Daarvoor zijn cookies van {service} nodig. De pagina werkt hetzelfde als je nee zegt.', and: ' en ',
+  measurePrivacy: 'Privacyverklaring', measureNo: 'Nee', measureYes: 'Ja', measureStatistics: 'Alleen statistieken', measureAll: 'Ja, alles', measureChange: 'Privacykeuze',
   addToCalendar: 'Zet in agenda', days: 'dagen', hours: 'uur', minutes: 'minuten', seconds: 'seconden',
   locale: 'nl-NL',
   errors: {
