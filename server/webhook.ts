@@ -1,8 +1,8 @@
 import type { Context, Env } from './types';
 
 export type HookEvent =
-  | { type: 'email'; videoId: string; email: string; name: string | null }
-  | { type: 'registration'; videoId: string; title: string; email: string; name: string | null; startsAt: string | null; timeZone: string | null }
+  | { type: 'email'; videoId: string; email: string; name: string | null; optIn: boolean | null }
+  | { type: 'registration'; videoId: string; title: string; email: string; name: string | null; startsAt: string | null; timeZone: string | null; optIn: boolean | null }
   | { type: 'start' | 'progress' | 'complete'; videoId: string; title: string | null; sessionId: string; viewer: string | null; percent: number };
 
 const encoder = new TextEncoder();

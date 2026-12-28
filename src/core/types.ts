@@ -133,6 +133,8 @@ export interface EmailCaptureConfig {
   allowSkip: boolean;
   headline: string;
   bottomText: string;
+  /** Label of a checkbox that starts unchecked, for a separate yes such as other emails. Empty: no checkbox. */
+  optInText: string;
   buttonText: string;
   buttonColor?: string;
   buttonTextColor?: string;
@@ -179,6 +181,8 @@ export interface WebinarConfig {
   buttonText: string;
   /** Below the button, for example what you use the address for. */
   bottomText: string;
+  /** Label of a checkbox that starts unchecked, for a separate yes such as other emails. Empty: no checkbox. */
+  optInText: string;
   /** date: one start for everybody. choice: viewers pick a session when they register. */
   schedule: 'date' | 'choice';
   /** Date and time with time zone, such as 2027-03-01T19:30:00+01:00. Until then viewers see a countdown. For schedule "date". */
@@ -352,6 +356,8 @@ export interface Registration {
   startsAt?: string;
   /** Time zone the viewer sees the times in, such as Europe/Amsterdam. */
   timeZone?: string;
+  /** Whether the viewer ticked the checkbox of `optInText`. Absent when the form had none. */
+  optIn?: boolean;
 }
 
 export interface Quality {

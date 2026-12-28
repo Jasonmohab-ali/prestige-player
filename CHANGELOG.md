@@ -2,6 +2,16 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.7.0 (28 December 2026)
+
+- New: `optInText` on `emailCapture` and `webinar` adds a checkbox to the form that starts unchecked, for a separate yes such as emails about your course. Empty, the default, shows no checkbox
+- `onEmail` gets `optIn: true` or `false` in its details when the form had the checkbox
+- The webhook messages `email` and `registration` have `optIn`: `true`, `false`, or `null` when the form had no checkbox
+- Admin: the checkbox is a field under Email and Webinar, and the CSV of addresses has a column `opt_in`
+- The checkbox works in the browser. It records what someone chose, not who they are
+
+Database migration: `0008_opt_in.sql`. Run it before you put the code online.
+
 ## 0.6.0 (27 December 2026)
 
 - Measure in Google Analytics 4, Google Tag Manager and the Meta Pixel: start, 10, 25, 50, 75 and 90 percent really watched, finished, registrations, giveaway downloads and clicks on an offer. Off by default. [Setting it up](docs/analytics.md)

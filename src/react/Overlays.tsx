@@ -31,10 +31,10 @@ export function Captions() {
   );
 }
 
-export type OnEmail = (email: string, videoId: string, details?: { name?: string; startsAt?: string; timeZone?: string }) => Promise<void> | void;
+export type OnEmail = (email: string, videoId: string, details?: { name?: string; startsAt?: string; timeZone?: string; optIn?: boolean }) => Promise<void> | void;
 
 interface ContactFormProps {
-  settings: { headline: string; bottomText: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
+  settings: { headline: string; bottomText: string; optInText?: string; buttonText: string; buttonColor?: string; buttonTextColor?: string; radius: number };
   /** Takes the place of the heading; use the id for the element that names the form. */
   intro?: (titleId: string) => ReactNode;
   /** Look of the form as a screen of its own. */
@@ -71,7 +71,8 @@ export function ContactForm({ settings, intro, frame, askName, takesFocus, known
     setError(null);
     try {
       if (!onEmail) throw new Error('Set onEmail to receive email addresses.');
-      const details = { ...(name && { name }), ...extra?.() };
+      // Only a form that showed the checkbox reports an answer, so "not asked" stays apart from "no".
+      const details = { ...(name && { name }), ...extra?.(), ...(settings.optInText && { optIn: data.get('optIn') === 'on' }) };
       await (Object.keys(details).length > 0 ? onEmail(email, controller.videoId, details) : onEmail(email, controller.videoId));
       controller.identify(email);
       onDone({ email, ...details });
@@ -90,7 +91,7 @@ export function ContactForm({ settings, intro, frame, askName, takesFocus, known
     <form {...frame} className={frame?.className ?? 'pp-modal'} noValidate aria-labelledby={`${id}-title`} onSubmit={(event) => void submit(event)}>
       {intro ? intro(`${id}-title`) : <p className="pp-headline" id={`${id}-title`}>{settings.headline}</p>}
       <div className="pp-form">
-        <div className="pp-field" data-stacked={askName || fields ? true : undefined}>
+        <div className="pp-field" data-stacked={askName || fields || settings.optInText ? true : undefined}>
           {fields}
           {!known && askName && (
             <>
@@ -103,6 +104,12 @@ export function ContactForm({ settings, intro, frame, askName, takesFocus, known
               <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
               <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
             </>
+          )}
+          {settings.optInText && (
+            <label className="pp-check">
+              <input type="checkbox" name="optIn" />
+              <span>{settings.optInText}</span>
+            </label>
           )}
           <button type="submit" className="pp-cta" disabled={isSending} style={buttonStyle(settings.buttonColor, settings.buttonTextColor, settings.radius)}>
             {isSending ? labels.sending : settings.buttonText}

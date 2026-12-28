@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails', '0008_opt_in'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -121,6 +121,27 @@ describe('email addresses', () => {
   });
   it('refuses an invalid address', async () => {
     expect((await call('/api/emails', { method: 'POST', body: JSON.stringify({ email: 'no', videoId: 'lesson' }) })).status).toBe(400);
+  });
+  it('keeps the answer to the checkbox apart from a form without one', async () => {
+    const sent = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null));
+    env.WEBHOOK_URL = 'https://hook.example.com';
+    const give = (email: string, optIn?: unknown) => call('/api/emails', { method: 'POST', body: JSON.stringify({ email, videoId: 'optin', ...(optIn !== undefined && { optIn }) }) });
+    await give('asked-yes@example.com', true);
+    await give('asked-no@example.com', false);
+    await give('not-asked@example.com');
+    await give('not-asked@example.com', 'yes');
+    // A later visit without the tick does not take an earlier yes back.
+    await give('asked-yes@example.com', false);
+    await Promise.all(waiting);
+    delete env.WEBHOOK_URL;
+    const answers = sent.mock.calls.map((item) => JSON.parse(String(item[1]!.body)) as { email: string; optIn: boolean | null }).map(({ email, optIn }) => [email, optIn]);
+    expect(answers).toEqual([['asked-yes@example.com', true], ['asked-no@example.com', false], ['not-asked@example.com', null], ['not-asked@example.com', null], ['asked-yes@example.com', true]]);
+    const csv = await (await call('/api/emails.csv', { headers: admin })).text();
+    expect(csv.split('\r\n')[0]).toBe('email,name,video,date,session,time_zone,opt_in');
+    expect(csv).toMatch(/"asked-yes@example\.com".*"yes"/);
+    expect(csv).toMatch(/"asked-no@example\.com".*"no"/);
+    expect(csv).toMatch(/"not-asked@example\.com".*""$/m);
+    sent.mockRestore();
   });
 });
 

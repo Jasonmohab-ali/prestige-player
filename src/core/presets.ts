@@ -22,7 +22,7 @@ const BASE: PresetConfig = {
   },
   emailCapture: {
     enabled: false, at: 0, allowSkip: false, headline: 'Enter your email address to watch',
-    bottomText: '', buttonText: 'Play', radius: 6,
+    bottomText: '', optInText: '', buttonText: 'Play', radius: 6,
   },
   callToAction: {
     enabled: false, at: 100, showRewatch: true, headline: 'Want to know more?', bottomText: '', openInNewTab: false,
@@ -30,7 +30,7 @@ const BASE: PresetConfig = {
   },
   actionBar: { enabled: false, at: 0, text: '', button: 'none', buttonText: 'Read more', buttonRadius: 6 },
   webinar: {
-    enabled: false, headline: 'Register to watch', text: '', askName: true, buttonText: 'Register', bottomText: '', radius: 6,
+    enabled: false, headline: 'Register to watch', text: '', askName: true, buttonText: 'Register', bottomText: '', optInText: '', radius: 6,
     schedule: 'date', times: '10:00, 19:30', weekdays: [1, 2, 3, 4, 5, 6, 7], timeZone: 'UTC', daysAhead: 7, soon: false, timeZonePicker: true,
     live: false, recordingNote: 'Recorded training', replay: false,
     theme: 'dark', layout: 'split', hostName: '', hostRole: '', timer: 'plain',

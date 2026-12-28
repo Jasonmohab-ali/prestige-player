@@ -208,6 +208,8 @@
 /* Long enough for a day and a time, with the same look as the other fields. */
 .pp-field select { height: 44px; min-width: 0; padding: 0 10px; border: 2px solid transparent; background: #fff; color: #000; font: inherit; }
 .pp-field-label { font-size: .875rem; font-weight: 600; text-align: start; }
+.pp-check { display: flex; gap: 10px; align-items: flex-start; font-size: .875rem; text-align: start; cursor: pointer; }
+.pp-field .pp-check input { flex: none; width: 24px; height: 24px; margin: 0; padding: 0; accent-color: currentColor; }
 .pp-live {
   position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 0 .7em; max-width: calc(100% - 90px); margin: 0; padding: .35em .7em; border-radius: 4px;
   background: rgb(0 0 0 / .82); color: #fff; font-size: clamp(.8125rem, 1.7cqi, .9375rem); line-height: 1.4; pointer-events: none;
@@ -242,6 +244,7 @@
 .pp-webinar .pp-field { width: 100%; }
 .pp-webinar .pp-field :is(input, select) { width: 100%; border: 1px solid var(--line); background: color-mix(in srgb, currentColor 4%, var(--pp-screen)); color: inherit; }
 .pp-webinar .pp-field input::placeholder { color: inherit; opacity: .72; }
+.pp-webinar .pp-field .pp-check input { width: 24px; border: 0; background: none; }
 .pp-webinar option, .pp-webinar optgroup { background: #fff; color: #000; }
 .pp-webinar .pp-cta { font-weight: 650; background: var(--pp-action); color: var(--pp-on-action); }
 .pp-webinar .pp-field .pp-cta { min-height: 46px; }
