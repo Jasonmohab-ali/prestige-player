@@ -46,6 +46,20 @@ describe('PrestigePlayer', () => {
     await waitFor(() => expect(screen.queryByLabelText('Email address')).toBeNull());
   });
 
+  it.each([[false], [true]])('shows a checkbox that starts unchecked and reports the answer (ticked: %s)', async (ticked) => {
+    const onEmail = vi.fn();
+    const options = { emailCapture: { enabled: true, at: 0, optInText: 'Also email me about the course' } };
+    render(<PrestigePlayer src="/movie.mp4" title="Movie" videoId="lesson-2" options={options} onEmail={onEmail} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
+    const box = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Also email me about the course' });
+    expect(box.checked).toBe(false);
+    if (ticked) fireEvent.click(box);
+    const input = screen.getByLabelText('Email address');
+    fireEvent.change(input, { target: { value: 'viewer@example.com' } });
+    fireEvent.submit(input);
+    await waitFor(() => expect(onEmail).toHaveBeenCalledWith('viewer@example.com', 'lesson-2', { optIn: ticked }));
+  });
+
   it('speaks Dutch when the video asks for it', async () => {
     render(<PrestigePlayer src="/movie.mp4" title="Film" language="nl" options={email} />);
     fireEvent.click(screen.getByRole('button', { name: 'Video afspelen: Film' }));

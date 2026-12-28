@@ -78,11 +78,13 @@ Set the address with `npx wrangler secret put WEBHOOK_URL`. The Worker then send
 
 | `type` | When | Fields |
 | --- | --- | --- |
-| `email` | Someone fills in the email form | `email`, `name`, `videoId` |
-| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt`: the session, also when the viewer chose it, `timeZone` |
+| `email` | Someone fills in the email form | `email`, `name`, `videoId`, `optIn` |
+| `registration` | Someone registers for a webinar | `email`, `name`, `videoId`, `title`, `startsAt`: the session, also when the viewer chose it, `timeZone`, `optIn` |
 | `start` | A view begins | `videoId`, `title`, `sessionId`, `viewer`, `percent` |
 | `progress` | 25, 50 and 75 percent really watched; skipping ahead does not count | same |
 | `complete` | 95 percent really watched | same, with `percent: 100` |
+
+`optIn` is the answer to the checkbox of `optInText`: `true`, `false`, or `null` when the form had no checkbox. Only add someone to other emails when it is `true`. A yes stays a yes when the same person fills in the form again without the tick; taking it back goes through the unsubscribe link of your email program.
 
 Every message also has `at`, the time. `viewer` is `null` unless you keep what each viewer watches. A message can arrive twice when two reports cross; use `sessionId`, `type` and `percent` together to skip doubles. A message that fails is not sent again.
 

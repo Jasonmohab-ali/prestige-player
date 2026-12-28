@@ -67,14 +67,18 @@ export async function saveEmail(request: Request, env: Env, context: Context): P
   // Whoever registers again moves to the newly chosen session.
   const timeZone = typeof body.timeZone === 'string' && body.timeZone.length < 60 && isTimeZone(body.timeZone) ? body.timeZone : null;
   const { origin } = new URL(request.url);
-  await env.DB.prepare(`INSERT INTO emails (video_id, email, name, starts_at, time_zone, page, server, seat) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+  // Null: the form had no checkbox. A yes stays a yes when someone registers again; taking it back goes through your email program.
+  const optIn = typeof body.optIn === 'boolean' ? Number(body.optIn) : null;
+  await env.DB.prepare(`INSERT INTO emails (video_id, email, name, starts_at, time_zone, page, server, seat, opt_in) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
     ON CONFLICT (video_id, email) DO UPDATE SET name = COALESCE(?3, name), starts_at = COALESCE(?4, starts_at), time_zone = COALESCE(?5, time_zone),
-    page = COALESCE(?6, page), server = ?7, seat = COALESCE(seat, ?8)`)
-    .bind(videoId, email, name, startsAt, timeZone, await registeredPage(env, body.page, origin), origin, crypto.randomUUID().replace(/-/g, '')).run();
+    page = COALESCE(?6, page), server = ?7, seat = COALESCE(seat, ?8), opt_in = CASE WHEN opt_in = 1 THEN 1 ELSE COALESCE(?9, opt_in) END`)
+    .bind(videoId, email, name, startsAt, timeZone, await registeredPage(env, body.page, origin), origin, crypto.randomUUID().replace(/-/g, ''), optIn).run();
+  const saved = await env.DB.prepare('SELECT opt_in FROM emails WHERE video_id = ?1 AND email = ?2').bind(videoId, email).first<{ opt_in: number | null }>();
+  const agreed = saved?.opt_in == null ? null : saved.opt_in === 1;
   if (webinar && row.published === 1) context.waitUntil(confirmRegistration(env, row, email).catch((error: unknown) => console.error(error)));
   notify(env, context, [webinar
-    ? { type: 'registration', videoId, title: row.title, email, name, startsAt, timeZone }
-    : { type: 'email', videoId, email, name }]);
+    ? { type: 'registration', videoId, title: row.title, email, name, startsAt, timeZone, optIn: agreed }
+    : { type: 'email', videoId, email, name, optIn: agreed }]);
   return json({ ok: true });
 }
 
@@ -124,11 +128,11 @@ export async function deleteViewer(request: Request, env: Env): Promise<Response
 const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 export async function readEmails(env: Env, asCsv: boolean): Promise<Response> {
-  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at, time_zone FROM emails ORDER BY created_at DESC LIMIT 50000')
-    .all<{ email: string; name: string | null; video_id: string; created_at: string; starts_at: string | null; time_zone: string | null }>();
+  const { results } = await env.DB.prepare('SELECT email, name, video_id, created_at, starts_at, time_zone, opt_in FROM emails ORDER BY created_at DESC LIMIT 50000')
+    .all<{ email: string; name: string | null; video_id: string; created_at: string; starts_at: string | null; time_zone: string | null; opt_in: number | null }>();
   if (!asCsv) return json(results);
-  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at, row.starts_at ?? '', row.time_zone ?? ''].map(csvCell).join(','));
-  return new Response(['email,name,video,date,session,time_zone', ...rows].join('\r\n'), {
+  const rows = results.map((row) => [row.email, row.name ?? '', row.video_id, row.created_at, row.starts_at ?? '', row.time_zone ?? '', row.opt_in == null ? '' : row.opt_in === 1 ? 'yes' : 'no'].map(csvCell).join(','));
+  return new Response(['email,name,video,date,session,time_zone,opt_in', ...rows].join('\r\n'), {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="emails.csv"', 'Cache-Control': 'no-store' },
   });
 }

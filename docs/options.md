@@ -119,6 +119,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `allowSkip` | `false` | |
 | `headline` | Enter your email address to watch | |
 | `bottomText` | | |
+| `optInText` | | Label of a checkbox that starts unchecked, for a separate yes such as other emails. Empty: no checkbox. `onEmail` then gets `optIn: true` or `false` |
 | `buttonText` | Play | |
 | `buttonColor`, `buttonTextColor`, `radius` | none, none, `6` | |
 
@@ -155,6 +156,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `headline`, `text` | Register to watch | |
 | `askName` | `true` | Asks for a name as well |
 | `buttonText`, `bottomText` | Register | |
+| `optInText` | | Label of a checkbox that starts unchecked, for a separate yes such as emails about your course. Empty: no checkbox. `onEmail` then gets `optIn: true` or `false` |
 | `schedule` | `date` | `date`: one start for everybody. `choice`: viewers pick a session when they register |
 | `startsAt` | | For `date`. Date and time with time zone, such as `2027-03-01T19:30:00+01:00`. Until then viewers see a countdown and can put it in their calendar |
 | `times`, `timeZone` | `10:00, 19:30`, `UTC` | For `choice`. Start times on the clock of this time zone, such as `Europe/Amsterdam`. Viewers see them in their own |
