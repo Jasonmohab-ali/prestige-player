@@ -16,7 +16,7 @@ const headers = { Authorization: 'Bearer local', 'Content-Type': 'application/js
 const read = async (path) => (await fetch(base + path, { headers })).json();
 let failed = false;
 try {
-  const saved = await fetch(`${base}/api/media/welcome`, { method: 'PUT', headers, body: JSON.stringify({ title: 'Welcome', published: true, config: { src: VIDEO } }) });
+  const saved = await fetch(`${base}/api/media/welcome`, { method: 'PUT', headers, body: JSON.stringify({ title: 'Welcome', published: true, config: { src: VIDEO, options: { behavior: { autoHide: false } } } }) });
   assert.equal(saved.status, 200, await saved.text());
   // The emulator reaches the server on this computer through its own localhost.
   if (platform === 'android') {

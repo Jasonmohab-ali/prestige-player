@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
 import { chapterAt, type ResolvedChapter } from '../core/chapters';
-import { formatTime, percentOf } from '../core/time';
+import { formatTime, percentOf, shownTime } from '../core/time';
 import { useAppPlayer, useAppPlayerState } from './context';
 
 const STEP = 5;
@@ -29,7 +29,7 @@ export function Progress({ chapters, onTouch }: { chapters: ResolvedChapter[]; o
 
   return (
     <View style={styles.area} testID="prestige-progress" accessible accessibilityRole="adjustable" accessibilityLabel={labels.seek}
-      accessibilityValue={{ text: `${formatTime(time)} / ${formatTime(duration)}` }}
+      accessibilityValue={{ text: shownTime(time, duration, 'elapsed') }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={onAction}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       onStartShouldSetResponder={() => duration > 0} onResponderTerminationRequest={() => false}

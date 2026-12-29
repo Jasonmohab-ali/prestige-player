@@ -118,7 +118,7 @@ function StartButton({ title, raised }: { title: string; raised: boolean }): Rea
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.center, raised && styles.raised]}>
       <Pressable testID="prestige-start" accessibilityRole="button" accessibilityLabel={title ? fill(labels.playVideo, { title }) : labels.play} onPress={() => void controller.play()}
-        style={({ pressed }) => [styles.center, { width: style.playShape === 'wide' ? size * 1.45 : size, height: size, borderRadius: radius }, !plain && { backgroundColor: background }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.center, { width: style.playShape === 'wide' ? size * 1.45 : size, height: size, borderRadius: radius }, !plain && { backgroundColor: background, boxShadow: '0 1px 12px rgba(0, 0, 0, 0.35)' }, pressed && styles.pressed]}>
         <Icon name="play" size={size * (plain ? 0.9 : 0.46)} color={color} />
       </Pressable>
     </View>
@@ -232,7 +232,8 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
   return (
     <View style={styles.fill}>
       {player && (
-        <VideoView ref={view} testID="prestige-video" player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" allowsPictureInPicture />
+        <VideoView ref={view} testID="prestige-video" player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain"
+          allowsPictureInPicture allowsVideoFrameAnalysis={false} />
       )}
       {showPoster && <Image accessible={false} source={{ uri: poster, ...(headers && { headers }) }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
       {showPoster && style.posterDim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', opacity: style.posterDim / 100 }]} />}

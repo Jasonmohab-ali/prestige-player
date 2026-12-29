@@ -15,21 +15,25 @@ export default function App() {
   const [example, setExample] = useState<Example>('video');
   const [heard, setHeard] = useState('Nothing yet');
   const onEvent = ({ type, time, watchedPercent }: PlayerEvent) => setHeard(`${type} at ${formatTime(time)}, ${watchedPercent}% watched`);
+  const choose = (name: Example) => {
+    setExample(name);
+    setHeard('Nothing yet');
+  };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <StatusBar style="dark" />
       <Text style={styles.title} accessibilityRole="header">Prestige Player</Text>
       <View style={styles.tabs} accessibilityRole="tablist">
         {Object.entries(EXAMPLES).map(([name, label]) => (
-          <Pressable key={name} testID={`tab-${name}`} accessibilityRole="tab" aria-selected={name === example} onPress={() => setExample(name as Example)}
+          <Pressable key={name} testID={`tab-${name}`} accessibilityRole="tab" aria-selected={name === example} onPress={() => choose(name as Example)}
             style={[styles.tab, name === example && styles.chosen]}>
             <Text style={[styles.tabText, name === example && styles.chosenText]}>{label}</Text>
           </Pressable>
         ))}
       </View>
       {example === 'video' && (
-        <PrestigePlayer src={SAMPLE} videoId="sample" title="Cloudflare Stream" chapters={[{ time: 0, title: 'Start' }, { time: 60, title: 'One minute in' }]}
-          backgroundPlayback onEvent={onEvent} />
+        <PrestigePlayer src={SAMPLE} videoId="sample" title="Cloudflare Stream" chapters={[{ time: 0, title: 'Start' }, { time: 15, title: 'Halfway' }]}
+          options={{ behavior: { onEnd: 'loop' } }} backgroundPlayback onEvent={onEvent} />
       )}
       {SERVER && example === 'server' && <RemotePlayer server={SERVER} id={VIDEO} onEvent={onEvent} />}
       {SERVER && example === 'page' && <RemotePlayer server={SERVER} id={VIDEO} show="page" onEvent={onEvent} />}

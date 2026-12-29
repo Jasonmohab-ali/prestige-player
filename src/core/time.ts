@@ -21,7 +21,7 @@ export function percentOf(time: number, duration: number): number {
 /** The time next to the timeline. */
 export function shownTime(time: number, duration: number, display: 'elapsed' | 'remaining'): string {
   if (duration === 0) return formatTime(time);
-  return display === 'remaining' ? `-${formatTime(Math.max(0, duration - time))}` : `${formatTime(time)} / ${formatTime(duration)}`;
+  return display === 'remaining' ? `-${formatTime(Math.max(0, duration - time))}` : `${formatTime(Math.min(time, duration))} / ${formatTime(duration)}`;
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
