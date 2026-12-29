@@ -2,6 +2,10 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.8.1 (29 December 2026)
+
+- Fixed: in the standalone file, the overview of keys, the search field and the email form did not take the focus when they opened. Escape now closes the overview of keys, and you can type right away in the search field and the email form. The React version already did this
+
 ## 0.8.0 (29 December 2026)
 
 - New: gestures on a touch screen. Double tap the left or right side to skip 10 seconds, keep tapping to add up, swipe sideways to seek, hold for double speed, and double tap the middle for fullscreen. Off with `behavior.touchGestures: false`

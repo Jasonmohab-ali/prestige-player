@@ -10,6 +10,7 @@ import {
 import { Menu, MenuOption } from './Menu';
 import { chapterAt, Progress, type ResolvedChapter } from './Progress';
 import type { FindThumbnail } from './Thumbnail';
+import { useFocus } from './use-focus';
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -92,12 +93,13 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   const caption = usePlayerState((state) => state.caption);
   const [query, setQuery] = useState('');
   const inputId = useId();
+  const input = useFocus<HTMLInputElement>();
   const results = searchCues(controller.getCues(), query, config.search).slice(0, 30);
   const longEnough = query.trim().length >= Math.max(1, config.search.minLength);
   return (
     <div className="pp-search">
       <label className="pp-sr" htmlFor={inputId}>{labels.search}</label>
-      <input id={inputId} type="search" autoFocus value={query} placeholder={config.search.placeholder}
+      <input ref={input} id={inputId} type="search" value={query} placeholder={config.search.placeholder}
         onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation(); }}
         onChange={(event) => setQuery(event.currentTarget.value)} />
       <div className="pp-results" aria-live="polite">
