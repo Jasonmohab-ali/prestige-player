@@ -5,3 +5,4 @@ dist
 node_modules
 test-results
 test/browser/shots
+test/device/shots

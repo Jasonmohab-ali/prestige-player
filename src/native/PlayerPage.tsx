@@ -55,6 +55,8 @@ export function PlayerPage({ id, server, playlist, viewer, headers, analytics, o
     <View style={[styles.page, { aspectRatio: ratioOf(aspectRatio) }, style]}>
       <WebView testID="prestige-page" source={{ uri: page, ...(headers && { headers }) }} style={styles.view}
         injectedJavaScriptObject={packDetails({ platform: phonePlatform(), ...(watching && { viewer: watching }), ...(headers && { headers }) })}
+        // Android only passes the object above to a new page together with a script.
+        injectedJavaScriptBeforeContentLoaded="true;"
         onMessage={onMessage} allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} allowsFullscreenVideo allowsPictureInPictureMediaPlayback
         scrollEnabled={playlist ?? false} bounces={false} setSupportMultipleWindows
         onOpenWindow={({ nativeEvent }) => openOutside(nativeEvent.targetUrl)}

@@ -36,6 +36,13 @@ export function appDetails(): AppDetails | null {
   }
 }
 
+/** On Android the details can arrive just after the page has started. */
+export async function waitForApp(): Promise<AppDetails | null> {
+  const frame = app().ReactNativeWebView;
+  for (let attempt = 0; frame && !frame.injectedObjectJson && attempt < 20; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+  return appDetails();
+}
+
 /** Recognizes an app made with React Native or Capacitor. */
 export function appPlatform(): ViewPlatform {
   const platform = appDetails()?.platform ?? app().Capacitor?.getPlatform?.();

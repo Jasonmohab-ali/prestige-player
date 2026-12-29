@@ -76,7 +76,7 @@ function measurement(embed: boolean, tags: PageTags | null, language: string | u
 }
 
 /** An app that shows this page may send its own headers along and tell who is watching. */
-const APP = `const app = appDetails();
+const APP = `const app = await waitForApp();
 if (app?.headers) sendAppHeaders(app.headers);
 const viewer = app?.viewer && { viewer: app.viewer };
 await claimSeat(location.origin);`;
@@ -88,7 +88,7 @@ export function videoPage(row: MediaRow, config: MediaItem, url: URL, embed: boo
   return htmlPage({
     title, description: config.description, language: config.language, embed,
     head: row.private === 1 ? HIDDEN : embed ? ONLY_EMBEDDED : `<script type="application/ld+json">${scriptJson(schema)}</script>`,
-    script: `import { appDetails, claimSeat, forwardToApp, forwardToPage, mount, pageTags, reportTo, sendAppHeaders } from '/prestige-player.js';
+    script: `import { claimSeat, forwardToApp, forwardToPage, mount, pageTags, reportTo, sendAppHeaders, waitForApp } from '/prestige-player.js';
 const post = async (path, body) => {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error('Request failed: ' + response.status);
@@ -108,7 +108,7 @@ mount('#player', {
 export function playlistPage({ id, title, language }: { id: string; title: string; language: string }, embed: boolean, tags: PageTags | null): Response {
   return htmlPage({
     title, language, embed, head: embed ? ONLY_EMBEDDED : '',
-    script: `import { appDetails, claimSeat, forwardToApp, forwardToPage, mountRemotePlaylist, pageTags, sendAppHeaders } from '/prestige-player.js';
+    script: `import { claimSeat, forwardToApp, forwardToPage, mountRemotePlaylist, pageTags, sendAppHeaders, waitForApp } from '/prestige-player.js';
 ${APP}
 mountRemotePlaylist('#player', { id: ${scriptJson(id)}, server: location.origin, ...viewer, analytics: ${measurement(embed, tags, language)} });`,
   });

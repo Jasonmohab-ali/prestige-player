@@ -1,0 +1,73 @@
+# Plays the example app the way someone with a phone would. Runs on an Android emulator and an iPhone simulator.
+appId: dev.prestigeplayer.example
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: prestige-start
+    timeout: 60000
+- takeScreenshot: 1-poster
+- tapOn:
+    id: prestige-start
+- extendedWaitUntil:
+    visible: Pause
+    timeout: 60000
+- takeScreenshot: 2-playing
+# The buttons hide after three seconds; a tap brings them back and does not pause.
+- extendedWaitUntil:
+    notVisible: Pause
+    timeout: 20000
+- tapOn:
+    id: prestige-surface
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 5000
+- tapOn: Settings
+- assertVisible: 1.5x
+- takeScreenshot: 3-settings
+- tapOn: 1.5x
+- tapOn:
+    id: prestige-surface
+    optional: true
+- tapOn: Fullscreen
+- extendedWaitUntil:
+    visible: Exit fullscreen
+    timeout: 10000
+- takeScreenshot: 4-fullscreen
+- tapOn: Exit fullscreen
+# A video from the admin, in the phone's own player.
+- tapOn:
+    id: tab-server
+- tapOn:
+    id: prestige-start
+- extendedWaitUntil:
+    visible: Pause
+    timeout: 60000
+- extendedWaitUntil:
+    visible: A moment to watch
+    timeout: 9000
+    optional: true
+- takeScreenshot: 5-from-the-admin
+# The same video on the page of the server. Leaving the previous example sends its report.
+- tapOn:
+    id: tab-page
+- extendedWaitUntil:
+    visible:
+      id: prestige-page
+    timeout: 20000
+- extendedWaitUntil:
+    visible: Play video.*
+    timeout: 60000
+- tapOn: Play video.*
+- extendedWaitUntil:
+    visible: A moment to watch
+    timeout: 12000
+    optional: true
+- takeScreenshot: 6-as-a-page
+- tapOn:
+    id: tab-video
+- extendedWaitUntil:
+    visible: A moment to send the report
+    timeout: 4000
+    optional: true

@@ -1,0 +1,124 @@
+name: Apps
+
+# Builds the example app and plays it on an Android emulator and an iPhone simulator.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/apps.yml
+      - examples/expo/**
+      - server/page.ts
+      - src/core/**
+      - src/native/**
+      - test/device/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_PRESTIGE_SERVER: http://localhost:8799
+  EXPO_NO_TELEMETRY: '1'
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npm ci
+        working-directory: examples/expo
+      - run: npm run typecheck:app
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: examples/expo
+      - run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: examples/expo/android
+      - run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      # The emulator needs the virtualization of the machine.
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          script: |
+            adb install -r examples/expo/android/app/build/outputs/apk/release/app-release.apk
+            node test/device/run.mjs android
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android
+          path: test/device/shots
+          if-no-files-found: ignore
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm ci
+        working-directory: examples/expo
+      - run: npx expo prebuild --platform ios --no-install
+        working-directory: examples/expo
+      - run: pod install
+        working-directory: examples/expo/ios
+      - name: Build
+        working-directory: examples/expo/ios
+        run: |
+          set -o pipefail
+          name=$(basename ./*.xcworkspace .xcworkspace)
+          xcodebuild -version
+          xcodebuild -workspace "$name.xcworkspace" -scheme "$name" -configuration Release -sdk iphonesimulator -arch arm64 \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Play on the simulator
+        run: |
+          device=$(xcrun simctl list devices available --json | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const phones = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list).filter(({ name }) => /^iPhone \d+( Pro)?$/.test(name));
+            console.log(phones.at(-1).udid);')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" examples/expo/ios/build/Build/Products/Release-iphonesimulator/*.app
+          node test/device/run.mjs ios
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios
+          path: test/device/shots
+          if-no-files-found: ignore

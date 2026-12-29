@@ -1,4 +1,5 @@
 import { createVideoPlayer, isPictureInPictureSupported, type VideoPlayer, type VideoTrack } from 'expo-video';
+import { Platform } from 'react-native';
 import { CONNECTION_LOST, type Provider, type ProviderOptions } from '../core/providers/types';
 import { cloudflareBase } from '../core/source';
 import type { VideoSource } from '../core/types';
@@ -79,7 +80,8 @@ export async function openVideo(place: VideoPlace, source: VideoSource, options:
   let target: { time: number; until: number } | null = null;
   let isClosed = false;
 
-  const canPip = source.type !== 'audio' && isPictureInPictureSupported();
+  // The example also opens in a browser, where this question cannot be asked.
+  const canPip = source.type !== 'audio' && Platform.OS !== 'web' && isPictureInPictureSupported();
   onChange({ capabilities: { rate: true, quality: false, pip: canPip } });
 
   const showCaption = () => { player.subtitleTrack = player.availableSubtitleTracks[captionIndex] ?? null; };

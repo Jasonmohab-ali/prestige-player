@@ -108,7 +108,7 @@ function Surface({ visible, onWake, onFast }: { visible: boolean; onWake: () => 
   );
 }
 
-function StartButton({ title }: { title: string }): ReactElement {
+function StartButton({ title, raised }: { title: string; raised: boolean }): ReactElement {
   const { controller, config: { style }, labels, look } = useAppPlayer();
   const size = 72 * (style.playSize / 100);
   const plain = style.playShape === 'plain';
@@ -116,7 +116,7 @@ function StartButton({ title }: { title: string }): ReactElement {
   const color = style.playIconColor ?? (plain ? '#ffffff' : look.onBrand);
   const radius = { circle: size / 2, rounded: size * 0.25, square: 0, wide: size * 0.2, plain: 0 }[style.playShape];
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.center]}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.center, raised && styles.raised]}>
       <Pressable testID="prestige-start" accessibilityRole="button" accessibilityLabel={title ? fill(labels.playVideo, { title }) : labels.play} onPress={() => void controller.play()}
         style={({ pressed }) => [styles.center, { width: style.playShape === 'wide' ? size * 1.45 : size, height: size, borderRadius: radius }, !plain && { backgroundColor: background }, pressed && styles.pressed]}>
         <Icon name="play" size={size * (plain ? 0.9 : 0.46)} color={color} />
@@ -249,7 +249,7 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
       <Captions raised={controls !== false} />
       {fast && <Text pointerEvents="none" style={[styles.sound, look.font]}>2x</Text>}
       {buffering && !failed && <Loader />}
-      {!playing && !buffering && !failed && config.controls.largePlay && <StartButton title={title} />}
+      {!playing && !buffering && !failed && config.controls.largePlay && <StartButton title={title} raised={controls !== false} />}
       {controls && <View style={styles.controls}>{controls}</View>}
       {panelView}
       <Failed />
@@ -260,6 +260,8 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
+  /** Clear of the bar with buttons, also on a small video. */
+  raised: { bottom: 78 },
   pressed: { opacity: 0.7 },
   corner: { position: 'absolute' },
   controls: { position: 'absolute', right: 0, bottom: 0, left: 0 },
