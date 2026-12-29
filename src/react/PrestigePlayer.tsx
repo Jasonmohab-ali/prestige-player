@@ -2,18 +2,22 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { OVER_INTERRUPT, PlayerController, type Interrupt } from '../core/controller';
 import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
 import { hasOwnStart, ownTimeZone, sessionStart } from '../core/schedule';
-import { cloudflareBase, defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
+import { defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
 import { hasGivenEmail, loadRegistration, loadTimeZone, saveTimeZone } from '../core/storage';
 import { styleVariables } from '../core/style';
 import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, Registration, VideoSource, Viewer } from '../core/types';
 import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
 import { useCards } from './Cards';
 import { Controls } from './Controls';
-import { CloseIcon, PlayIcon } from './icons';
+import { Glow } from './Glow';
+import { CloseIcon, PlayIcon, ReplayIcon } from './icons';
 import { fill } from './labels';
 import { Loader } from './Loader';
 import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
 import { resolveChapters } from './Progress';
+import { Shortcuts } from './Shortcuts';
+import { Surface } from './Surface';
+import { useThumbnails } from './Thumbnail';
 import { useFocusMode, useFullscreen, useIdle, useSticky } from './use-player-behavior';
 import { LiveNote, REGISTER_INTERRUPT, RegistrationForm, SessionOver, WAIT_INTERRUPT, WaitingRoom } from './Webinar';
 
@@ -212,6 +216,7 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
   const buffering = usePlayerState((state) => state.buffering);
   const interrupt = usePlayerState((state) => state.interrupt);
   const error = usePlayerState((state) => state.error);
+  const reconnecting = usePlayerState((state) => state.reconnecting);
   const needsDirectTap = usePlayerState((state) => state.needsDirectTap);
   const hasProgress = usePlayerState((state) => state.currentTime > 0);
   const mark = usePlayerState((state) => state.mark);
@@ -223,6 +228,10 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
   const cards = useCards(viewer, mode !== 'off');
   const { idle, wake, sleep } = useIdle(behavior.autoHide && playing && !audio);
   useFocusMode(controller, slot, behavior.focusMode, behavior.stickyOnScroll);
+  const findThumbnail = useThumbnails(source, props.thumbnails, props.getToken !== undefined);
+  const [showsKeys, setShowsKeys] = useState(false);
+  /** Space went down while playing; letting go decides between pausing and the end of double speed. */
+  const spaceDown = useRef(false);
 
   const chapters = useMemo(() => resolveChapters(props.chapters), [props.chapters]);
   const title = props.title ?? '';
@@ -230,9 +239,6 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
   const showStart = !playing && !interrupt && !error && !needsDirectTap && !buffering && config.controls.largePlay && !audio;
   // YouTube and Loom show their own buttons while the video is paused; the image in front keeps them hidden.
   const showPoster = poster && !needsDirectTap && !previewing && (!started || !hasProgress);
-  const thumbnail = source.type === 'cloudflare' && !props.getToken
-    ? (time: number) => `${cloudflareBase(source)}/thumbnails/thumbnail.jpg?time=${time}s&height=144`
-    : undefined;
 
   // The start button and screens over the video disappear after use. Without focus on the player the keyboard shortcuts would stop working.
   const focusPlayer = () => root.current?.focus({ preventScroll: true });
@@ -243,9 +249,24 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, .pp-panel')) return;
     if ([' ', 'Enter'].includes(event.key) && target.closest('button, a')) return;
-    const { volume, rate, captions, caption, capabilities } = controller.getState();
+    if (event.key === ' ') {
+      event.preventDefault();
+      wake();
+      if (event.repeat) {
+        if (spaceDown.current) controller.playFast(true);
+      } else if (controller.canPlayFast) spaceDown.current = true;
+      else controller.toggle();
+      return;
+    }
+    const { volume, rate, captions, caption, capabilities, duration } = controller.getState();
+    if (/^[0-9]$/.test(event.key) && duration > 0) {
+      event.preventDefault();
+      wake();
+      controller.seek((duration * Number(event.key)) / 10);
+      return;
+    }
     const actions: Record<string, () => void> = {
-      ' ': () => controller.toggle(),
+      '?': () => setShowsKeys(!showsKeys),
       k: () => controller.toggle(),
       ArrowLeft: () => controller.skip(-5),
       ArrowRight: () => controller.skip(5),
@@ -265,10 +286,15 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
     wake();
     action();
   };
+  const releaseSpace = (pauses: boolean) => {
+    if (!spaceDown.current) return;
+    spaceDown.current = false;
+    if (!controller.playFast(false) && pauses) controller.toggle();
+  };
 
   const controls = (
     <Controls chapters={chapters} audio={audio} fullscreen={mode !== 'off'} onFullscreen={toggleFullscreen}
-      hidden={(!started && !audio) || previewing || interrupt !== null || needsDirectTap || idle} {...(thumbnail && { thumbnail })} />
+      hidden={(!started && !audio) || previewing || interrupt !== null || needsDirectTap || idle} findThumbnail={findThumbnail} popularity={props.popularity} />
   );
   const stacked = config.skin === 'stacked' || audio;
 
@@ -278,10 +304,14 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
         data-fullscreen={mode !== 'off' || undefined} data-page={mode === 'page' || undefined} data-idle={idle || undefined}
         role="region" aria-label={title || controller.videoId} tabIndex={-1}
         style={styleVariables(style) as CSSProperties}
-        onKeyDown={onKeyDown} onContextMenu={(event) => { if (!(event.target as HTMLElement).closest('input, a')) event.preventDefault(); }}
-        onDragStart={(event) => event.preventDefault()} onPointerMove={wake} onFocus={wake} onPointerLeave={sleep}
+        onKeyDown={onKeyDown} onKeyUp={(event) => { if (event.key === ' ') releaseSpace(true); }} onBlur={() => releaseSpace(false)}
+        onContextMenu={(event) => { if (!(event.target as HTMLElement).closest('input, a')) event.preventDefault(); }}
+        onDragStart={(event) => event.preventDefault()} onPointerDown={wake} onPointerMove={wake} onFocus={wake}
+        // A finger that lifts also leaves, and then the buttons would disappear right after the tap that showed them.
+        onPointerLeave={(event) => { if (event.pointerType !== 'touch') sleep(); }}
         onPointerEnter={() => { if (props.performance !== 'extreme' && interrupt !== REGISTER_INTERRUPT && interrupt !== WAIT_INTERRUPT) void controller.load(); }}>
         <div className="pp-stage" style={{ aspectRatio: audio ? undefined : ratioStyle(props.aspectRatio) }}>
+          {style.glow && !audio && !isFrame && <Glow />}
           <div className="pp-video" ref={mediaRef} data-frame={isFrame || undefined} />
           {audio && poster && <img className="pp-cover" src={poster} alt="" />}
           {audio && <p className="pp-audio-title">{title}</p>}
@@ -289,7 +319,7 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
           {!audio && showPoster && style.posterDim > 0 && <div className="pp-dim" />}
           {!audio && showPoster && style.showTitle && title && <p className="pp-title">{title}</p>}
           {!needsDirectTap && !audio && (
-            <div className="pp-surface" onClick={() => controller.toggle()} onDoubleClick={() => { if (config.controls.fullscreen) toggleFullscreen(); }} />
+            <Surface hidden={idle} onFullscreen={toggleFullscreen} findThumbnail={findThumbnail} />
           )}
           {previewing && props.previewImage && <img className="pp-preview" src={props.previewImage} alt="" />}
           {previewing && playing && !props.previewImage && <span className="pp-sound">{labels.tapForSound}</span>}
@@ -312,10 +342,11 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
           {interrupt === CTA_INTERRUPT && <CallToAction />}
           {error && (
             <div className="pp-modal" role="alert">
-              <p className="pp-headline">{labels.errors[error] ?? error}</p>
-              <button type="button" className="pp-cta" onClick={() => controller.retry()}>{labels.retry}</button>
+              <p className="pp-headline">{reconnecting ? labels.reconnecting : (labels.errors[error] ?? error)}</p>
+              <button type="button" className="pp-cta" onClick={() => controller.retry()}><ReplayIcon />{labels.retry}</button>
             </div>
           )}
+          {showsKeys && !interrupt && <Shortcuts audio={audio} onClose={() => { setShowsKeys(false); focusPlayer(); }} />}
           {cards && !interrupt && mode !== 'off' && <div className="pp-floating">{cards}</div>}
           {sticky && <button type="button" className="pp-button pp-dismiss" aria-label={labels.close} onClick={dismiss}><CloseIcon /></button>}
         </div>

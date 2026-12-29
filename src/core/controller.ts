@@ -1,5 +1,5 @@
 import { providers } from './providers';
-import type { Provider } from './providers/types';
+import { CONNECTION_LOST, type Provider } from './providers/types';
 import { cueAt, cleanCueText, parseCaptions } from './captions';
 import { sourceKey } from './source';
 import { loadPosition, loadPreferences, loadReached, savePosition, savePreferences, saveReached } from './storage';
@@ -25,6 +25,10 @@ export interface PlayerState extends MediaState {
   reached: number;
   /** The video follows the clock, so viewers cannot pause or seek. */
   live: boolean;
+  /** Temporarily plays at double speed, for as long as a finger or key is held down. */
+  fast: boolean;
+  /** The connection was lost and the player keeps trying by itself. */
+  reconnecting: boolean;
   /** The browser blocked starting; the viewer has to click in the video itself. */
   needsDirectTap: boolean;
 }
@@ -70,12 +74,15 @@ export interface ControllerOptions {
 const INITIAL: PlayerState = {
   loading: false, started: false, previewing: false, ready: false, playing: false, buffering: false, ended: false,
   currentTime: 0, duration: 0, buffered: 0, volume: 1, muted: false, rate: 1, qualities: [], quality: -1,
-  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, reached: 0, live: false, needsDirectTap: false,
-  capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null,
+  nativeCaptions: [], captions: [], caption: null, cueText: '', interrupt: null, reached: 0, live: false, fast: false, reconnecting: false, needsDirectTap: false,
+  capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null, lostConnection: false,
 };
 const REPORT_INTERVAL = 15000;
 const START_TIMEOUT = 4000;
 const FINISHED_PERCENT = 97;
+const FAST_RATE = 2;
+/** Waiting time before each new attempt after a lost connection, in milliseconds. */
+const RECONNECT_DELAYS = [1500, 4000, 10000, 20000];
 /** Parts of the video, in percent, that count once they were really watched. Google Analytics uses the same steps, up to 75. */
 const WATCHED_STEPS = [10, 25, 50, 75, 90];
 /** Seconds a player may report ahead of the clock before it counts as skipping. */
@@ -118,6 +125,11 @@ export class PlayerController {
   /** Moment of the last position report during playback, to tell watching from skipping. */
   private lastTick = 0;
   private lastAligned = 0;
+  /** Speed to go back to after playing fast. */
+  private normalRate = 1;
+  private reconnectTimer: number | undefined;
+  private attempts = 0;
+  private playAfterReconnect = false;
   /** The viewer watches the recording at their own pace after the live session. */
   private released = false;
   private handled = new Set<string>();
@@ -164,6 +176,7 @@ export class PlayerController {
     this.milestone = 0;
     this.watchedStep = 0;
     this.released = false;
+    this.attempts = 0;
     this.cues = [];
     active.push(this);
     const preferences = loadPreferences();
@@ -180,6 +193,10 @@ export class PlayerController {
     const { signal } = this.lifetime;
     window.addEventListener('pagehide', () => this.leave(), { signal });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.leave(); }, { signal });
+    window.addEventListener('online', () => {
+      this.attempts = 0;
+      if (this.state.error && this.state.lostConnection) this.reconnect();
+    }, { signal });
     this.applyDefaultCaption();
 
     const first = (this.options.interrupts ?? []).find((item) => item.immediate);
@@ -203,6 +220,7 @@ export class PlayerController {
     this.captionLoad?.abort();
     this.stopCueListener?.();
     window.clearTimeout(this.startTimer);
+    window.clearTimeout(this.reconnectTimer);
     window.clearInterval(this.reportTimer);
     this.reportTimer = undefined;
     this.provider?.destroy();
@@ -307,9 +325,26 @@ export class PlayerController {
 
   setRate(wanted: number): void {
     const rate = this.allowedRate(wanted);
-    this.set({ rate });
+    this.set({ rate, fast: false });
     this.provider?.setRate(rate);
     savePreferences({ rate });
+  }
+
+  /** Whether double speed makes sense now; not without skipping ahead, during a live session or with a source that has one speed. */
+  get canPlayFast(): boolean {
+    const { playing, previewing, interrupt, rate, capabilities, fast } = this.state;
+    return fast || (playing && !previewing && !interrupt && capabilities.rate && !this.isLive && !this.options.noSkipAhead && rate < FAST_RATE);
+  }
+
+  /** Plays at double speed until you call it with false, without changing the speed the viewer chose. Tells whether it is, or was, on. */
+  playFast(on: boolean): boolean {
+    if (on && !this.canPlayFast) return false;
+    if (on === this.state.fast) return on;
+    if (on) this.normalRate = this.state.rate;
+    const rate = on ? FAST_RATE : this.normalRate;
+    this.set({ fast: on, rate });
+    this.provider?.setRate(rate);
+    return true;
   }
 
   setQuality(id: number): void {
@@ -480,9 +515,12 @@ export class PlayerController {
       if (this.wantsPlay) this.providerPlay();
     } catch (error) {
       if (!isCurrent()) return;
+      const wanted = this.wantsPlay;
       this.wantsPlay = false;
-      this.set({ loading: false, buffering: false, error: error instanceof Error ? error.message : 'The video could not be loaded.' });
-      this.emit('error', this.state.error ?? undefined);
+      const lostConnection = !navigator.onLine;
+      const message = error instanceof Error ? error.message : 'The video could not be loaded.';
+      this.set({ loading: false, buffering: false, error: lostConnection ? CONNECTION_LOST : message, lostConnection });
+      this.reportError(wanted);
     }
   }
 
@@ -494,13 +532,37 @@ export class PlayerController {
 
   /** Reloads the source after an error, at the same position and with a new token. */
   retry(): void {
+    this.reload();
+    this.startPlayback();
+  }
+
+  private reload(): void {
+    window.clearTimeout(this.reconnectTimer);
     this.generation += 1;
     this.provider?.destroy();
     this.provider = null;
     this.mount?.remove();
     this.loadingPromise = null;
-    this.set({ error: null, ready: false });
-    this.startPlayback();
+    this.set({ error: null, lostConnection: false, reconnecting: false, ready: false });
+  }
+
+  /** A lost connection counts as one error, however many attempts it takes to come back. */
+  private reportError(wanted: boolean): void {
+    if (this.attempts === 0) this.emit('error', this.state.error ?? undefined);
+    if (!this.state.lostConnection) return;
+    if (this.attempts === 0) this.playAfterReconnect = wanted;
+    const delay = RECONNECT_DELAYS[this.attempts];
+    this.set({ reconnecting: !navigator.onLine || delay !== undefined });
+    // Without internet the event "online" starts the next attempt.
+    if (!navigator.onLine || delay === undefined) return;
+    this.attempts += 1;
+    this.reconnectTimer = window.setTimeout(() => this.reconnect(), delay);
+  }
+
+  private reconnect(): void {
+    this.reload();
+    if (this.playAfterReconnect && !this.state.interrupt) this.startPlayback();
+    else void this.load();
   }
 
   private startPlayback(): void {
@@ -556,9 +618,10 @@ export class PlayerController {
       return;
     }
     if (changes.error) {
+      const wanted = this.wantsPlay || before.playing;
       this.wantsPlay = false;
       this.set({ buffering: false });
-      this.emit('error', changes.error);
+      this.reportError(wanted);
     }
     if (!before.playing && state.playing) this.handlePlay();
     if (before.playing && !state.playing) this.handlePause();
@@ -570,6 +633,7 @@ export class PlayerController {
   private receivePreview(changes: Partial<MediaState>): void {
     this.set(changes);
     if (changes.nativeCaptions) this.receiveNativeCaptions(changes.nativeCaptions);
+    if (changes.error) this.reportError(true);
     if (changes.currentTime !== undefined) this.updateCue();
     const { previewSeconds } = this.options;
     if (changes.ended || (previewSeconds && this.state.currentTime >= previewSeconds)) {
@@ -593,6 +657,7 @@ export class PlayerController {
   }
 
   private handlePause(): void {
+    this.playFast(false);
     this.tracker.break();
     this.storePosition();
     if (this.state.ended) return;
@@ -624,7 +689,10 @@ export class PlayerController {
 
   private handleTime(): void {
     const { currentTime, duration, playing, rate } = this.state;
-    if (playing) this.tracker.tick(currentTime, duration, rate);
+    if (playing) {
+      this.tracker.tick(currentTime, duration, rate);
+      this.attempts = 0;
+    }
     if (playing && this.isLive) this.followClock(LIVE_MARGIN);
     this.updateCue();
     if (Math.abs(currentTime - this.lastSaved) > 3) this.storePosition();

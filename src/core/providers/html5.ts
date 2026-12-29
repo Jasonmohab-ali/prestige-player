@@ -2,13 +2,16 @@ import type Hls from 'hls.js';
 import { cloudflareBase } from '../source';
 import type { CaptionOption } from '../types';
 import { openLockedStream } from './locked-stream';
-import type { ProviderFactory } from './types';
+import { CONNECTION_LOST, type ProviderFactory } from './types';
 
 const MEDIA_ERRORS: Record<number, string> = {
-  2: 'The connection was lost while loading.',
+  2: CONNECTION_LOST,
   3: 'This video cannot be played.',
   4: 'This video was not found or is not supported.',
 };
+
+/** A jump inside the part that is loaded also stalls for a moment. */
+const STALL = 1500;
 
 /** Cloudflare Stream, HLS, mp4/webm and audio through the browser's own video element. */
 export const createHtml5: ProviderFactory = async (container, options) => {
@@ -42,6 +45,18 @@ export const createHtml5: ProviderFactory = async (container, options) => {
   const buffered = () => (video.buffered.length > 0 ? video.buffered.end(video.buffered.length - 1) : 0);
   const captionTracks = () => Array.from(video.textTracks).filter((track) => ['subtitles', 'captions'].includes(track.kind));
 
+  let stallTimer: number | undefined;
+  /** Without internet a browser and hls.js keep waiting in silence, so the viewer would only see the loader. */
+  const checkConnection = () => {
+    window.clearTimeout(stallTimer);
+    if (navigator.onLine) return;
+    stallTimer = window.setTimeout(() => {
+      if (!navigator.onLine && !video.paused && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+        onChange({ error: CONNECTION_LOST, lostConnection: true, playing: false });
+      }
+    }, STALL);
+  };
+
   const reportCaptions = () => {
     const nativeCaptions: CaptionOption[] = captionTracks().map((track, index) => ({
       id: `native-${index}`, label: track.label || track.language || `Captions ${index + 1}`, lang: track.language,
@@ -60,13 +75,19 @@ export const createHtml5: ProviderFactory = async (container, options) => {
   on('play', () => onChange({ playing: true, ended: false }));
   on('playing', () => onChange({ playing: true, buffering: false, ended: false }));
   on('pause', () => onChange({ playing: false, buffering: false }));
-  on('waiting', () => onChange({ buffering: true }));
+  on('waiting', () => {
+    onChange({ buffering: true });
+    checkConnection();
+  });
   on('ended', () => onChange({ playing: false, buffering: false, ended: true }));
   on('volumechange', () => onChange({ volume: video.volume, muted: video.muted }));
   on('ratechange', () => onChange({ rate: video.playbackRate }));
   on('error', () => {
     // With HLS, hls.js itself decides about recovery.
-    if (!hls && video.error) onChange({ error: MEDIA_ERRORS[video.error.code] ?? MEDIA_ERRORS[3]!, playing: false });
+    if (hls || !video.error) return;
+    // Without internet a browser reports that the video does not exist.
+    const lostConnection = video.error.code === 2 || (video.error.code === 4 && !navigator.onLine);
+    onChange({ error: lostConnection ? CONNECTION_LOST : (MEDIA_ERRORS[video.error.code] ?? MEDIA_ERRORS[3]!), lostConnection, playing: false });
   });
   for (const type of ['addtrack', 'removetrack']) {
     video.textTracks.addEventListener(type, reportCaptions, { signal: listeners.signal });
@@ -92,16 +113,22 @@ export const createHtml5: ProviderFactory = async (container, options) => {
         });
       });
       instance.on(HlsPlayer.Events.ERROR, (_, data) => {
-        if (!data.fatal) return;
+        if (!data.fatal) {
+          checkConnection();
+          return;
+        }
         if (data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && !recovered) {
           recovered = true;
           instance.recoverMediaError();
           return;
         }
-        const denied = data.response?.code === 401 || data.response?.code === 403;
+        const code = data.response?.code ?? 0;
+        const denied = code === 401 || code === 403;
+        const missing = code === 404 || code === 410;
+        const lostConnection = data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && !denied && !missing;
         onChange({
-          error: denied ? 'You do not have access to this video, or the link has expired.' : MEDIA_ERRORS[data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR ? 2 : 3]!,
-          playing: false,
+          error: denied ? 'You do not have access to this video, or the link has expired.' : lostConnection ? CONNECTION_LOST : MEDIA_ERRORS[missing ? 4 : 3]!,
+          lostConnection, playing: false,
         });
       });
       instance.loadSource(url);
@@ -139,6 +166,7 @@ export const createHtml5: ProviderFactory = async (container, options) => {
     },
     destroy: () => {
       listeners.abort();
+      window.clearTimeout(stallTimer);
       hls?.destroy();
       video.pause();
       video.removeAttribute('src');

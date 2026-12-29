@@ -13,20 +13,24 @@ const FEATURES = {
   watermark: 'Watermark with email address',
   sticky: 'Stick to the corner when scrolling',
   resume: 'Remember position',
+  graph: 'Most watched parts',
+  glow: 'Glow around the video',
 } as const;
 type Feature = keyof typeof FEATURES;
+/** Stands in for the views that the Worker counts. */
+const SAMPLE_VIEWS = [40, 41, 38, 30, 27, 26, 29, 36, 39, 37, 28, 24, 22, 21, 25, 33, 34, 27, 20, 18];
 const COLORS = ['#ffffff', '#1f5fbf', '#1d7a4f', '#b3203f'];
 
 function buildOptions(skin: Skin, brandColor: string, on: ReadonlySet<Feature>): PresetInput {
   return {
     skin,
-    style: { brandColor },
+    style: { brandColor, ...(on.has('glow') && { glow: true }) },
     search: { enabled: true },
     ...(on.has('email') && { emailCapture: { enabled: true, at: 20, allowSkip: true, headline: 'Want to keep watching? Leave your email address' } }),
     ...(on.has('cta') && { callToAction: { enabled: true, headline: 'Ready for the next step?', buttonText: 'See the offer', link: '#aanbod' } }),
     ...(on.has('bar') && { actionBar: { enabled: true, text: 'Read all about it in the guide', button: 'custom', buttonText: 'Open guide', buttonLink: '#handleiding' } }),
     ...(on.has('watermark') && { watermark: { enabled: true } }),
-    ...((on.has('sticky') || on.has('resume')) && { behavior: { stickyOnScroll: on.has('sticky'), savePosition: on.has('resume') } }),
+    ...((on.has('sticky') || on.has('resume') || on.has('graph')) && { behavior: { stickyOnScroll: on.has('sticky'), savePosition: on.has('resume'), mostWatched: on.has('graph') } }),
   };
 }
 
@@ -62,6 +66,7 @@ function Workbench({ onReport }: { onReport: (report: ViewReport) => void }) {
     <div className="workbench">
       <div className="screen">
         <PrestigePlayer {...(ownLink ? { src: ownLink, title: 'Own video' } : { mediaId: source })} options={options}
+          {...(features.has('graph') && { popularity: SAMPLE_VIEWS })} {...(features.has('glow') && { aspectRatio: '4:3' })}
           viewer={{ ...(features.has('watermark') && { email: 'viewer@example.com' }) }} analytics={analytics} onEmail={() => undefined} />
         {!ownLink && source === 'cloudflare' && (
           <p className="moments">Jump to <Timestamp time="0:10" videoId="cloudflare" /> or <Timestamp time="0:22" videoId="cloudflare" />.</p>

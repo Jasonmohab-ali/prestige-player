@@ -72,6 +72,10 @@ export interface BehaviorConfig {
   onEnd: 'stop' | 'restart' | 'loop';
   /** Viewers can go back, but not further than they have watched. Also limits the speed to normal. */
   noSkipAhead: boolean;
+  /** On a touch screen: double tap to skip, swipe to seek and hold for double speed. */
+  touchGestures: boolean;
+  /** Graph above the timeline with the parts that are watched the most. Needs `popularity`, which the Worker fills in by itself. */
+  mostWatched: boolean;
   /** Experimental: crops the YouTube title bar and logo out of view. */
   hideYoutubeUi: boolean;
 }
@@ -81,6 +85,8 @@ export interface StyleConfig {
   /** Text and icons on the brand color. Empty: black or white, whichever reads best. */
   onBrandColor?: string;
   background?: string;
+  /** Fills the empty space next to a video with its own blurred colors. Not for YouTube, Loom and Vimeo. */
+  glow: boolean;
   font: 'page' | 'system' | 'rounded' | 'serif' | 'mono';
   radius: number;
   borderWidth: number;
@@ -323,6 +329,10 @@ export interface MediaItem {
   chapters?: Chapter[];
   captions?: CaptionTrack[];
   overlays?: TimedOverlay[];
+  /** WebVTT file with the pictures above the timeline. Cloudflare makes them by itself. */
+  thumbnails?: string;
+  /** How often every part of the video is watched, in equal parts from start to end. For `behavior.mostWatched`. */
+  popularity?: number[];
   /** For example "16:9", "9:16" or "1:1". */
   aspectRatio?: string;
   preset?: string | PresetInput;
@@ -396,6 +406,8 @@ export interface MediaState {
   /** Mandatory watermark for a video with a copy lock: who is watching and the viewer code. */
   mark: string | null;
   error: string | null;
+  /** The error comes from the connection, so trying again later makes sense. */
+  lostConnection: boolean;
 }
 
 export type PlayerEventType =

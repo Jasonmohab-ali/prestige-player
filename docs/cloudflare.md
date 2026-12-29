@@ -34,6 +34,8 @@ For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the sla
 | Viewers | Who left an email address or was recognized, what they watched, CSV download, and forgetting someone |
 | Settings | Allowed websites, default style, language of the player, sender of the emails, [Google Analytics and Meta Pixel on shareable pages](analytics.md#shareable-pages) and whether to keep what each viewer watches |
 
+The graph of the most watched parts (Styles, Control bar) uses the newest 1,000 views of a video, needs at least 20 and is up to ten minutes behind. It holds totals only, nobody can be recognized in it.
+
 There is one password for everyone who uses the admin. Signing in lasts twelve hours. Change `ADMIN_TOKEN` and everyone is signed out at once. `LOGIN_LIMITER` in `wrangler.jsonc` slows down password guessing.
 
 Uploaded images and captions can be 1 MB and a pdf for a giveaway 1.9 MB. They are stored in D1 and can be opened by anyone with the link.

@@ -5,6 +5,8 @@ export { builtInPresets, defaultTexts, mergePresets, resolvePreset } from './pre
 export { readableOn, styleVariables } from './style';
 export { parseSource, storedAudioId, cloudflareBase, defaultPoster, fetchPoster, sourceKey } from './source';
 export { parseCaptions, searchCues } from './captions';
+export { parseThumbnails } from './thumbnails';
+export type { Thumbnail, TimedThumbnail } from './thumbnails';
 export { calendarFile } from './calendar';
 export { isTimeZone, parseTimes, timeZoneName, timeZones, upcomingSessions } from './schedule';
 export { claimSeat } from './seat';

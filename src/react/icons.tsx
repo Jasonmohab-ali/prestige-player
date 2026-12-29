@@ -23,6 +23,8 @@ export const QualityIcon = () => <Icon><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><ci
 export const PipIcon = () => <Icon><rect x="3" y="5" width="18" height="14" rx="2" /><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor" stroke="none" /></Icon>;
 export const FullscreenIcon = () => <Icon><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></Icon>;
 export const ExitFullscreenIcon = () => <Icon><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /></Icon>;
+export const FastIcon = () => <Icon fill><path d="M3 6.200v11.600c0 .7.800 1.100 1.400.7L12 13v4.800c0 .7.800 1.100 1.400.7l8.200-5.800c.500-.4.500-1.100 0-1.400l-8.200-5.800c-.6-.4-1.400 0-1.400.7V11L4.400 5.500C3.800 5.100 3 5.500 3 6.200Z" /></Icon>;
+export const BackwardIcon = () => <Icon fill><path d="M21 6.200v11.600c0 .7-.8 1.100-1.400.7L12 13v4.800c0 .7-.8 1.100-1.400.7l-8.200-5.800c-.5-.4-.5-1.100 0-1.400l8.200-5.800c.6-.4 1.400 0 1.400.7V11l7.600-5.500c.6-.4 1.400 0 1.400.7Z" /></Icon>;
 export const CloseIcon = () => <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>;
 export const GiftIcon = () => <Icon><rect x="4" y="11" width="16" height="9" rx="1.500" /><path d="M3 7.500h18V11H3zM12 7.500V20M12 7.500C9.500 7.500 7.500 6.500 7.500 5S10.500 2.800 12 7.500c1.500-4.700 4.500-4 4.500-2.500S14.500 7.500 12 7.500Z" /></Icon>;
 export const CheckIcon = () => <Icon><path d="m5 12.5 4.5 4.500L19 7.5" /></Icon>;

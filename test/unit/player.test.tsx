@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlayerController } from '../../src/core/controller';
 import { providers } from '../../src/core/providers';
 import type { ProviderOptions } from '../../src/core/providers/types';
 import { PrestigePlayer } from '../../src/react/PrestigePlayer';
@@ -341,5 +342,87 @@ describe('VideoReport', () => {
     const retention = Array.from({ length: 100 }, (_, index) => (index < 40 ? 10 : 4));
     const { container } = render(<VideoReport stats={{ videoId: 'a', title: 'Lesson', views: 10, secondsWatched: 600, duration: 100, averagePercent: 64, retention }} />);
     expect(container.textContent).toMatch(/40|0:40/);
+  });
+});
+
+describe('keys and gestures', () => {
+  const playing = async (props = {}) => {
+    let controller: PlayerController | null = null;
+    const { container } = render(<PrestigePlayer src="/movie.mp4" title="Movie" onController={(next) => { controller = next ?? controller; }} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Movie' }));
+    await waitFor(() => expect(providers.file).toHaveBeenCalled());
+    await act(async () => send({ ready: true, duration: 100, playing: true, currentTime: 40 }));
+    const surface = container.querySelector<HTMLElement>('.pp-surface')!;
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 225));
+    const finger = { pointerType: 'touch', pointerId: 7, isPrimary: true, clientY: 100 };
+    const down = (clientX: number) => fireEvent.pointerDown(surface, { ...finger, clientX });
+    const move = (clientX: number, clientY = 100) => fireEvent.pointerMove(surface, { ...finger, clientX, clientY });
+    const up = (clientX: number) => { fireEvent.pointerUp(surface, { ...finger, clientX }); fireEvent.click(surface); };
+    return { container, state: () => controller!.getState(), root: container.querySelector<HTMLElement>('.pp')!, down, move, up, tap: (x: number) => { down(x); up(x); } };
+  };
+
+  it('jumps with the number keys and shows the keys with a question mark', async () => {
+    const { root, state } = await playing();
+    fireEvent.keyDown(root, { key: '7' });
+    expect(state().currentTime).toBe(70);
+    fireEvent.keyDown(root, { key: '?' });
+    const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('plays at double speed while space is held down and pauses with a short press', async () => {
+    const { root, state } = await playing();
+    fireEvent.keyDown(root, { key: ' ' });
+    fireEvent.keyDown(root, { key: ' ', repeat: true });
+    expect(state()).toMatchObject({ fast: true, rate: 2 });
+    fireEvent.keyUp(root, { key: ' ' });
+    expect(state()).toMatchObject({ fast: false, rate: 1 });
+    const provider = await vi.mocked(providers.file).mock.results[0]!.value;
+    expect(provider.pause).not.toHaveBeenCalled();
+    fireEvent.keyDown(root, { key: ' ' });
+    fireEvent.keyUp(root, { key: ' ' });
+    expect(provider.pause).toHaveBeenCalledTimes(1);
+  });
+  it('skips with a double tap and adds up further taps', async () => {
+    const { tap, state } = await playing();
+    tap(350); tap(350);
+    expect(state().currentTime).toBe(50);
+    expect(screen.getByText('10 s')).toBeTruthy();
+    tap(350);
+    expect(state().currentTime).toBe(60);
+    expect(screen.getByText('20 s')).toBeTruthy();
+    tap(50); tap(50);
+    expect(state().currentTime).toBe(50);
+  });
+  it('seeks with a sideways swipe and leaves scrolling alone', async () => {
+    const { down, move, up, state } = await playing();
+    down(100); move(200); move(300);
+    expect(screen.getByText('+50 s')).toBeTruthy();
+    expect(state().currentTime).toBe(40);
+    up(300);
+    expect(state().currentTime).toBe(90);
+    down(100); move(105, 180); up(105);
+    expect(state().currentTime).toBe(90);
+  });
+  it('does not swipe past the point someone has watched', async () => {
+    const { down, move, up, state } = await playing({ options: { behavior: { noSkipAhead: true } } });
+    const { reached } = state();
+    down(100); move(390); up(390);
+    expect(state().currentTime).toBeLessThanOrEqual(reached);
+  });
+  it('treats a finger as a click when gestures are off', async () => {
+    const { tap, state } = await playing({ options: { behavior: { touchGestures: false } } });
+    tap(350);
+    expect(state().currentTime).toBe(40);
+    const provider = await vi.mocked(providers.file).mock.results[0]!.value;
+    expect(provider.pause).toHaveBeenCalledTimes(1);
+  });
+  it('shows the graph only when it is on and has something to say', async () => {
+    const popularity = [1, 1, 5, 9, 5, 2];
+    const { container } = await playing({ popularity });
+    expect(container.querySelector('.pp-popularity')).toBeNull();
+    cleanup();
+    const shown = await playing({ popularity, options: { behavior: { mostWatched: true } } });
+    expect(shown.container.querySelector('.pp-popularity path')).toBeTruthy();
   });
 });

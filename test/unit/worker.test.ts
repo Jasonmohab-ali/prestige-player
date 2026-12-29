@@ -649,3 +649,32 @@ describe('webinar emails', () => {
     expect((await call(new URL(url).pathname)).headers.get('Content-Disposition')).toBe('attachment; filename="My checklist.pdf"');
   });
 });
+
+describe('most watched parts', () => {
+  const player = async (id: string) => ((await (await call(`/api/player/${id}`)).json()) as { config: { popularity?: number[]; thumbnails?: string } }).config;
+  const fill = async (videoId: string, count: number) => {
+    for (let index = 0; index < count; index += 1) await view(`${videoId}-viewer-${index}`, index % 2 ? 80 : 40, { videoId });
+  };
+  const src = `https://customer-abc.cloudflarestream.com/${CF}/manifest/video.m3u8`;
+
+  it('sends the counts of enough real views, and only when the graph is on', async () => {
+    const options = { behavior: { mostWatched: true } };
+    await put('graph-on', { title: 'On', published: true, config: { src, options } });
+    await put('graph-off', { title: 'Off', published: true, config: { src } });
+    await put('graph-few', { title: 'Few', published: true, config: { src, options } });
+    await Promise.all([fill('graph-on', 20), fill('graph-off', 20), fill('graph-few', 19)]);
+    const { popularity } = await player('graph-on');
+    expect(popularity).toHaveLength(100);
+    expect([popularity![0], popularity![39], popularity![40], popularity![79], popularity![80]]).toEqual([20, 20, 10, 10, 0]);
+    expect((await player('graph-off')).popularity).toBeUndefined();
+    expect((await player('graph-few')).popularity).toBeUndefined();
+  });
+  it('gives out no loose pictures of a video with a copy lock', async () => {
+    const thumbnails = 'https://site.example.com/thumbs.vtt';
+    await put('open-pictures', { title: 'Open', published: true, config: { src, thumbnails } });
+    await put('locked-pictures', { title: 'Locked', published: true, protected: true, config: { src, thumbnails } });
+    expect((await player('open-pictures')).thumbnails).toBe(thumbnails);
+    const locked = await player('locked-pictures');
+    expect(JSON.stringify(locked)).not.toContain('thumbs.vtt');
+  });
+});

@@ -2,6 +2,23 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.8.0 (29 December 2026)
+
+- New: gestures on a touch screen. Double tap the left or right side to skip 10 seconds, keep tapping to add up, swipe sideways to seek, hold for double speed, and double tap the middle for fullscreen. Off with `behavior.touchGestures: false`
+- New: a graph of the most watched parts above the timeline, with `behavior.mostWatched`. Videos from the admin fill it from real views, and only from 20 views on. Your own numbers go in `popularity`
+- New: `thumbnails` takes a VTT file with pictures for the timeline, also as parts of one sheet. Cloudflare videos keep making their own
+- New: when the internet connection drops, the player says so and continues by itself at the same position once the connection is back. Before, it could show the loading indicator forever
+- New: `style.glow` fills the empty space around a video with its own blurred colors
+- New keys: hold space for double speed, `0` to `9` jump to 0 up to 90 percent, `?` shows all keys
+- Changed: on a touch screen the first tap on a playing video brings back the buttons, and the second one pauses
+- Changed: a lost connection counts as one `error` event, however many attempts it takes to come back
+- Admin: switches for the graph, the gestures and the glow under Styles and with each video, and a field for the pictures on the timeline
+- With the copy lock, `thumbnails` is left out of what viewers receive, because loose pictures would work around the lock
+
+The ideas for the gestures, the graph and the pictures come from studying [xgplayer](https://github.com/bytedance/xgplayer) by ByteDance. The code is our own.
+
+No database migration this time.
+
 ## 0.7.0 (28 December 2026)
 
 - New: `optInText` on `emailCapture` and `webinar` adds a checkbox to the form that starts unchecked, for a separate yes such as emails about your course. Empty, the default, shows no checkbox

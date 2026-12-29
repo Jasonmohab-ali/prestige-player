@@ -1,5 +1,8 @@
 import type { MediaState, Performance, VideoSource } from '../types';
 
+/** Message for an interrupted connection, the only error that can pass by itself. */
+export const CONNECTION_LOST = 'The connection was lost while loading.';
+
 export interface ProviderOptions {
   source: VideoSource;
   token?: string;

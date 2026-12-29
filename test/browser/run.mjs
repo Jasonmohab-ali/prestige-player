@@ -127,6 +127,109 @@ const tests = {
     await page.waitForFunction(() => !document.fullscreenElement);
   },
 
+  'most watched graph, pictures on the timeline and glow': async () => {
+    const { page, player, waitTime, errors, shot } = await open();
+    await page.getByRole('button', { name: 'Mp4', exact: true }).click();
+    for (const name of [/Most watched parts/, /Glow/]) await page.getByRole('checkbox', { name }).check();
+    await player.locator('.pp-start').click();
+    await waitTime(1);
+    await player.getByRole('slider', { name: 'Position in the video' }).hover();
+    await player.locator('.pp-popularity path').first().waitFor();
+    await player.locator('.pp-tip .pp-thumbnail').waitFor();
+    await player.scrollIntoViewIfNeeded();
+    const box = await player.locator('.pp-stage').boundingBox();
+    const side = (await page.screenshot({ clip: { x: box.x, y: box.y + 4, width: box.width / 2, height: 24 } })).toString('base64');
+    const colors = await page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+      context.drawImage(image, 0, 0);
+      return new Set(new Uint32Array(context.getImageData(0, 0, image.width, image.height).data.buffer)).size;
+    }, side);
+    assert.ok(colors > 10, 'the glow has the colors of the video');
+    await player.getByRole('slider', { name: 'Position in the video' }).hover({ position: { x: 260, y: 8 } });
+    await page.waitForTimeout(300);
+    await shot('graph-glow');
+    for (const name of ['Modern', 'Business', 'Stacked', 'Simple', 'Floating']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await player.getByRole('slider', { name: 'Position in the video' }).hover();
+      await page.waitForTimeout(250);
+      await player.screenshot({ path: `${shots}/graph-${name.toLowerCase()}.png` });
+    }
+    assert.deepEqual(errors, []);
+  },
+
+  'lost connection': async () => {
+    const { page, player, waitTime, shot } = await open();
+    await page.getByRole('button', { name: 'HLS', exact: true }).click();
+    await player.locator('.pp-start').click();
+    await waitTime(1);
+    await page.context().setOffline(true);
+    await player.press('8');
+    await player.getByText(/continues by itself/).waitFor({ timeout: 30000 });
+    await shot('offline');
+    await page.context().setOffline(false);
+    await player.getByText(/continues by itself/).waitFor({ state: 'detached' });
+    // The buttons are out of view by now, so ask the video itself.
+    await page.waitForFunction(() => document.querySelector('.screen video')?.currentTime > 509, null, { timeout: 15000 });
+  },
+
+  'shortcut overview and holding the space bar': async () => {
+    const { page, player, time, waitTime, shot } = await open();
+    await player.locator('.pp-start').click();
+    await waitTime(0.6);
+    const rate = () => page.evaluate(() => document.querySelector('.screen video').playbackRate);
+    await page.keyboard.down(' ');
+    await page.keyboard.down(' ');
+    assert.equal(await rate(), 2);
+    await shot('fast');
+    await page.keyboard.up(' ');
+    assert.equal(await rate(), 1);
+    await page.keyboard.press('5');
+    assert.ok(await time() > 10);
+    await page.keyboard.press('?');
+    await player.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+    await shot('shortcuts');
+    await page.keyboard.press('Escape');
+    await player.getByRole('dialog').waitFor({ state: 'detached' });
+  },
+
+  'gestures on a phone': async () => {
+    const { page, player, time, waitTime, shot } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await page.getByRole('checkbox', { name: /Most watched parts/ }).check();
+    await player.locator('.pp-start').tap();
+    await waitTime(1);
+    const box = await player.locator('.pp-surface').boundingBox();
+    const at = (share) => ({ x: box.x + box.width * share, y: box.y + box.height * 0.45 });
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const tap = async (share) => { await touch('touchStart', at(share)); await touch('touchEnd'); };
+    await page.waitForTimeout(600);
+    const before = await time();
+    await tap(0.85);
+    await tap(0.85);
+    await player.locator('.pp-skipped').waitFor();
+    await shot('phone-double-tap');
+    assert.ok(await time() >= before + 9, 'a double tap skips ahead');
+    assert.equal(await page.evaluate(() => document.querySelector('.screen video').paused), false);
+    await page.waitForTimeout(900);
+    const start = await time();
+    await touch('touchStart', at(0.8));
+    for (const share of [0.75, 0.7, 0.65, 0.6]) await touch('touchMove', at(share));
+    await player.locator('.pp-swipe').waitFor();
+    await page.waitForTimeout(700);
+    await shot('phone-swipe');
+    await touch('touchEnd');
+    assert.ok(await time() < start - 5, 'a swipe to the left goes back');
+    await page.waitForTimeout(500);
+    await touch('touchStart', at(0.5));
+    await player.locator('.pp-fast').waitFor();
+    await shot('phone-hold');
+    assert.equal(await page.evaluate(() => document.querySelector('.screen video').playbackRate), 2);
+    await touch('touchEnd');
+    await page.waitForFunction(() => document.querySelector('.screen video').playbackRate === 1);
+    assert.equal(await page.evaluate(() => document.querySelector('.screen video').paused), false);
+  },
+
   'docking on scroll and analytics': async () => {
     const { page, player, waitTime, shot } = await open();
     await page.getByRole('checkbox', { name: /Stick to the corner/ }).check();

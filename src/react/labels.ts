@@ -20,6 +20,8 @@ export const english = {
   measureTitle: 'May we measure how this page is used?', measureText: 'We would like to know which videos people watch and where our visitors come from. This uses cookies from {service}. The page works the same if you say no.', and: ' and ',
   measurePrivacy: 'Privacy statement', measureNo: 'No', measureYes: 'Yes', measureStatistics: 'Statistics only', measureAll: 'Yes, everything', measureChange: 'Privacy choice',
   addToCalendar: 'Add to calendar', days: 'days', hours: 'hours', minutes: 'minutes', seconds: 'seconds',
+  secondsShort: '{seconds} s', fast: 'Double speed while you hold it', reconnecting: 'The connection was lost. The video continues by itself once it is back.',
+  shortcuts: 'Keyboard shortcuts', spaceBar: 'Space', holdSpaceBar: 'Hold space', skipFive: '5 seconds back or forward', skipTen: '10 seconds back or forward', jumpTo: 'To 0 up to 90 percent of the video',
   /** How dates are written. */
   locale: 'en-GB',
   /** Messages from the player core, which are written in English, by their English text. */
@@ -48,6 +50,8 @@ export const dutch: Labels = {
   measureTitle: 'Mogen we meten hoe deze pagina wordt gebruikt?', measureText: 'We willen graag weten welke video\'s mensen bekijken en waar onze bezoekers vandaan komen. Daarvoor zijn cookies van {service} nodig. De pagina werkt hetzelfde als je nee zegt.', and: ' en ',
   measurePrivacy: 'Privacyverklaring', measureNo: 'Nee', measureYes: 'Ja', measureStatistics: 'Alleen statistieken', measureAll: 'Ja, alles', measureChange: 'Privacykeuze',
   addToCalendar: 'Zet in agenda', days: 'dagen', hours: 'uur', minutes: 'minuten', seconds: 'seconden',
+  secondsShort: '{seconds} s', fast: 'Dubbele snelheid zolang je vasthoudt', reconnecting: 'De verbinding viel weg. De video gaat vanzelf verder zodra die terug is.',
+  shortcuts: 'Sneltoetsen', spaceBar: 'Spatie', holdSpaceBar: 'Spatie vasthouden', skipFive: '5 seconden terug of vooruit', skipTen: '10 seconden terug of vooruit', jumpTo: 'Naar 0 tot 90 procent van de video',
   locale: 'nl-NL',
   errors: {
     'The video could not be loaded.': 'De video kon niet worden geladen.',

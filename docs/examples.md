@@ -85,6 +85,38 @@ Works in browsers without built-in HLS as well, through hls.js. That part only l
 />
 ```
 
+### Pictures on the timeline
+
+```tsx
+<PrestigePlayer src="https://example.com/video.mp4" thumbnails="/thumbnails.vtt" />
+```
+
+The file names a picture for each part of the video. With `#xywh=x,y,width,height` many pictures fit in one file, which loads faster:
+
+```
+WEBVTT
+
+00:00.000 --> 00:10.000
+sheet.jpg#xywh=0,0,160,90
+
+00:10.000 --> 00:20.000
+sheet.jpg#xywh=160,0,160,90
+```
+
+ffmpeg makes such a sheet, here with one picture every 10 seconds in rows of 10: `ffmpeg -i video.mp4 -vf "fps=1/10,scale=160:90,tile=10x10" -frames:v 1 sheet.jpg`. If the file is on another domain, that server has to allow it with CORS.
+
+### Most watched parts
+
+```tsx
+<PrestigePlayer
+  src="https://example.com/video.mp4"
+  popularity={[40, 38, 30, 27, 36, 39, 28, 22, 25, 33, 20]}
+  options={{ behavior: { mostWatched: true } }}
+/>
+```
+
+A video from the admin only needs the switch: the Worker counts which parts people watched and adds the numbers from 20 views on.
+
 ## Audio player in React
 
 A link that ends in .mp3 gets the compact audio player. Add `audio` for other links.

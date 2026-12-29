@@ -45,7 +45,16 @@ Compared with the public website and documentation of Presto Player 4.5, Decembe
 | Private video and private audio with [copy lock](cloudflare.md#copy-lock) and viewer code | [Worker](cloudflare.md) |
 | Media library, email list with CSV, shareable page, automatic captions | [Worker](cloudflare.md) |
 
-Loom and Vimeo as full sources, the webinar and the version without React were added for this player.
+Loom and Vimeo as full sources, the webinar, the version without React and the parts below were added for this player.
+
+| Extra | Where |
+| --- | --- |
+| Double tap, swipe and hold on a touch screen | `behavior.touchGestures` |
+| Most watched parts above the timeline, from real views | `behavior.mostWatched`, `popularity` |
+| Pictures on the timeline, from Cloudflare or your own file | `thumbnails` |
+| Continuing by itself after a lost connection | always on |
+| Glow in the colors of the video | `style.glow` |
+| Overview of all keys with `?` | always on |
 
 ## Not available
 

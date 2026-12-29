@@ -1,6 +1,7 @@
 import { parseSource, storedAudioId } from '../src/core/source';
 import type { Language, MediaItem, PresetInput } from '../src/core/types';
 import type { PageTags } from '../src/standalone/page-tags';
+import { readPopularity } from './popularity';
 import { dropUnusedAudio } from './audio';
 import { mergeMails, type MailInput } from './mail-text';
 import { HttpError, json, readJson } from './http';
@@ -78,12 +79,17 @@ export async function resolveMedia(env: Env, row: MediaRow, origin: string) {
   if (media.protected) {
     const audio = storedAudioId(media.config.src) !== null;
     const poster = media.config.poster || (audio ? undefined : `${origin}/poster/${row.id}`);
-    media.config = { ...media.config, src: `${origin}/api/play/${row.id}`, ...(poster && { poster }), ...(audio && { audio }) };
+    // Loose pictures of the video would make the lock pointless.
+    const { thumbnails: _thumbnails, ...rest } = media.config;
+    media.config = { ...rest, src: `${origin}/api/play/${row.id}`, ...(poster && { poster }), ...(audio && { audio }) };
   }
   const chosen = media.config.preset ?? settings.defaultStyle ?? undefined;
-  if (typeof chosen !== 'string') return media;
-  const style = await env.DB.prepare('SELECT * FROM styles WHERE id = ?1').bind(chosen).first<StyleRow>();
-  return { ...media, config: { ...media.config, preset: style ? presentStyle(style).config : chosen } };
+  if (typeof chosen === 'string') {
+    const style = await env.DB.prepare('SELECT * FROM styles WHERE id = ?1').bind(chosen).first<StyleRow>();
+    media.config = { ...media.config, preset: style ? presentStyle(style).config : chosen };
+  }
+  const popularity = await readPopularity(env, row.id, media.config);
+  return { ...media, config: { ...media.config, ...(popularity && { popularity }) } };
 }
 
 export function checkSlug(id: string): void {
