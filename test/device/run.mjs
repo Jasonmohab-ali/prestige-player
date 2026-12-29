@@ -23,6 +23,8 @@ try {
     execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
     // A slow emulator reports that its own home screen hangs, in a window on top of the app. A crash of the app still fails the walk.
     execFileSync('adb', ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1']);
+    // Android only reads that setting again when the look of the phone changes.
+    for (const night of ['yes', 'no']) execFileSync('adb', ['shell', 'cmd', 'uimode', 'night', night]);
   }
   mkdirSync(SHOTS, { recursive: true });
   const walk = spawn('maestro', ['test', '--test-output-dir', SHOTS, 'test/device/flow.yaml'], { stdio: 'inherit' });

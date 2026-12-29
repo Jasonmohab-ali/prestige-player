@@ -3,6 +3,12 @@ appId: dev.prestigeplayer.example
 ---
 - launchApp:
     clearState: true
+# On a slow emulator the home screen may have hung before the app opened.
+- runFlow:
+    when:
+      visible: .*isn't responding
+    commands:
+      - tapOn: Wait
 - extendedWaitUntil:
     visible:
       id: prestige-start
