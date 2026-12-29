@@ -5,5 +5,5 @@
     "typeRoots": [], "types": [],
     "paths": { "react-native": ["./node_modules/react-native/types_generated/index.d.ts"], "*": ["./node_modules/@types/*", "./node_modules/*", "../../node_modules/*"] }
   },
-  "include": ["../../src/native"]
+  "include": ["../../src/native", "../../test/native"]
 }

@@ -39,7 +39,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
       - run: npm ci
       - run: npm ci
         working-directory: examples/expo
