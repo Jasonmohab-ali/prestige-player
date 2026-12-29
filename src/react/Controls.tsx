@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { searchCues } from '../core/captions';
-import { formatTime } from '../core/time';
+import { chapterAt, type ResolvedChapter } from '../core/chapters';
+import { formatTime, shownTime, speedsFor } from '../core/time';
 import type { ControlsConfig } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import {
@@ -8,11 +9,9 @@ import {
   QualityIcon, ReplayIcon, RewindIcon, SearchIcon, VolumeIcon,
 } from './icons';
 import { Menu, MenuOption } from './Menu';
-import { chapterAt, Progress, type ResolvedChapter } from './Progress';
+import { Progress } from './Progress';
 import type { FindThumbnail } from './Thumbnail';
 import { useFocus } from './use-focus';
-
-const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 /** optional: the button disappears when the player is narrow. */
 function Button({ label, onClick, children, optional }: { label: string; onClick: () => void; children: ReactNode; optional?: boolean }) {
@@ -47,12 +46,7 @@ function Time() {
   const { config } = usePlayer();
   const duration = usePlayerState((state) => Math.floor(state.duration));
   const time = usePlayerState((state) => Math.floor(state.currentTime));
-  if (duration === 0) return <span className="pp-time">{formatTime(time)}</span>;
-  return (
-    <span className="pp-time">
-      {config.behavior.timeDisplay === 'remaining' ? `-${formatTime(Math.max(0, duration - time))}` : `${formatTime(time)} / ${formatTime(duration)}`}
-    </span>
-  );
+  return <span className="pp-time">{shownTime(time, duration, config.behavior.timeDisplay)}</span>;
 }
 
 function ChapterMenu({ chapters }: { chapters: ResolvedChapter[] }) {
@@ -119,7 +113,7 @@ function SpeedMenu() {
   const { controller, config, labels } = usePlayer();
   const rate = usePlayerState((state) => state.rate);
   const supported = usePlayerState((state) => state.capabilities.rate);
-  const rates = config.behavior.noSkipAhead ? RATES.filter((value) => value <= 1) : RATES;
+  const rates = speedsFor(config.behavior.noSkipAhead);
   if (!supported) return null;
   return (
     <Menu label={labels.speed} icon={<span className="pp-rate">{rate}x</span>}>

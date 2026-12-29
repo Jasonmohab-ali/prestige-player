@@ -14,7 +14,7 @@ import { isAdmin, signIn, signOut } from './session';
 import { robots, videoSitemap } from './sitemap';
 import type { Context, Env } from './types';
 import { requireStarted } from './webinar';
-import { deleteViewer, listSessions, listViewers, readEmails, readStats, readViewer, saveEmail, saveView } from './viewers';
+import { deleteViewer, listSessions, listViewers, readEmails, readDays, readStats, readViewer, saveEmail, saveView } from './viewers';
 
 type Access = boolean | { viewer: string };
 
@@ -111,7 +111,7 @@ async function route(request: Request, env: Env, context: Context, options: Work
 
   if (area === 'api') {
     if (!(await isAdmin(request, env))) throw new HttpError(401, 'Admin token is missing or incorrect.');
-    if (call === 'GET /api/stats') return readStats(env, url);
+    if (call === 'GET /api/stats') return id === 'days' ? readDays(env, url) : readStats(env, url);
     if (call === 'GET /api/emails') return readEmails(env, false);
     if (call === 'GET /api/emails.csv') return readEmails(env, true);
     if (call === 'GET /api/media') {

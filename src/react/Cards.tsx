@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { parseTime } from '../core/time';
 import type { CardConfig, PlayerEventType, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
-import { buttonStyle, safeHref } from './Overlays';
+import { safeHref } from '../core/links';
+import { buttonStyle } from './Overlays';
 import { REGISTER_INTERRUPT } from './Webinar';
 
 interface CardProps {

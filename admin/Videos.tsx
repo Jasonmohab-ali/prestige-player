@@ -8,7 +8,7 @@ export const SERVICES: Record<SourceType, string> = {
   cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', hls: 'HLS stream', file: 'Video file', audio: 'Audio', protected: 'Protected video',
 };
 const load = async (signal: AbortSignal) => {
-  const [media, stats] = await Promise.all([api.media(signal), api.stats(null, signal)]);
+  const [media, stats] = await Promise.all([api.media(signal), api.stats(null, null, signal)]);
   return { media, stats: new Map(stats.map((item) => [item.videoId, item])) };
 };
 

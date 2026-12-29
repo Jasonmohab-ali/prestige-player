@@ -17,3 +17,14 @@ export function formatTime(seconds: number): string {
 export function percentOf(time: number, duration: number): number {
   return duration > 0 ? Math.min(100, Math.max(0, (time / duration) * 100)) : 0;
 }
+
+/** The time next to the timeline. */
+export function shownTime(time: number, duration: number, display: 'elapsed' | 'remaining'): string {
+  if (duration === 0) return formatTime(time);
+  return display === 'remaining' ? `-${formatTime(Math.max(0, duration - time))}` : `${formatTime(time)} / ${formatTime(duration)}`;
+}
+
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+/** Someone who may not skip ahead cannot play faster than normal either. */
+export const speedsFor = (noSkipAhead: boolean) => (noSkipAhead ? SPEEDS.filter((speed) => speed <= 1) : SPEEDS);

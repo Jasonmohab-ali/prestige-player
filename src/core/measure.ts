@@ -42,21 +42,22 @@ const ACTIONS: Partial<Record<PlayerEvent['type'], Action>> = {
   'action-click': { name: 'video_action_click', text: 'button' },
 };
 
-interface Measured {
+export interface Measured {
   name: Action['name'] | 'video_start' | 'video_progress' | 'video_complete' | 'video_error';
   percent: number;
   milestone?: string;
   action?: string;
 }
 
-const pageLanguage = (): Language => (document.documentElement.lang.toLowerCase().startsWith('nl') ? 'nl' : 'en');
-const titleOf = (event: PlayerEvent) => (event.title ?? event.videoId).slice(0, MAX_TEXT);
+/** An app has no page to follow. */
+const pageLanguage = (): Language => (globalThis.document?.documentElement?.lang?.toLowerCase().startsWith('nl') ? 'nl' : 'en');
+export const titleOf = (event: PlayerEvent) => (event.title ?? event.videoId).slice(0, MAX_TEXT);
 
 /**
  * Turns player events into the steps you measure: every step of a video once per viewing.
  * `send` returns false while the tag is missing, so a step is not lost when permission comes later.
  */
-function measure({ allowed, language }: MeasureOptions, send: (measured: Measured, event: PlayerEvent) => boolean): AnalyticsAdapter {
+export function measure({ allowed, language }: MeasureOptions, send: (measured: Measured, event: PlayerEvent) => boolean): AnalyticsAdapter {
   const done = new Set<string>();
   return {
     onEvent: (event) => {
@@ -138,7 +139,7 @@ export function googleTagManager({ dataLayer = 'dataLayer', ...options }: Measur
 }
 
 /** Meta's own events have a fixed name; the others are custom events. */
-const META_EVENTS: Partial<Record<Measured['name'], { event: string; standard?: true }>> = {
+export const META_EVENTS: Partial<Record<Measured['name'], { event: string; standard?: true }>> = {
   generate_lead: { event: 'Lead', standard: true },
   resource_download: { event: 'ResourceDownload' },
   video_cta_click: { event: 'OfferClick' },

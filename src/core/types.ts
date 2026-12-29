@@ -431,6 +431,9 @@ export interface PlayerEvent {
   fatal?: boolean;
 }
 
+/** Where someone watches: in a browser, or in an app on an iPhone or iPad, or on Android. */
+export type ViewPlatform = 'web' | 'ios' | 'android';
+
 export interface ViewReport {
   sessionId: string;
   videoId: string;
@@ -442,6 +445,7 @@ export interface ViewReport {
   buckets: string;
   /** Email address, id or name, when the website or the email form told the player who is watching. */
   viewer?: string;
+  platform?: ViewPlatform;
 }
 
 export interface AnalyticsAdapter {

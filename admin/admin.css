@@ -265,6 +265,18 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .page .pp-report { padding: 28px clamp(20px, 3vw, 36px); background: var(--wall); --pp-brand: var(--solid); }
 .page .pp-report figcaption strong { font-size: 1.5rem; font-stretch: 85%; line-height: 1.2; }
 .page .pp-chart svg { height: clamp(160px, 26vw, 280px); border-color: var(--edge); }
+.days { display: grid; gap: 14px; margin: 0; }
+.days figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.days figcaption strong { font-size: 1.5rem; font-stretch: 85%; line-height: 1.2; }
+.days-plot { position: relative; display: flex; align-items: stretch; height: clamp(120px, 18vw, 190px); border-bottom: 1px solid var(--edge); border-top: 1px solid var(--line); }
+.days-plot > div { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+.days-plot i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--solid); }
+.days-plot > [data-current] { background: var(--seat); }
+.days-top { position: absolute; top: 2px; left: 0; color: var(--soft); font-size: .8125rem; pointer-events: none; }
+.days-tip { position: absolute; bottom: calc(100% + 6px); z-index: 2; width: max-content; padding: 6px 10px; border-radius: 6px; background: var(--solid); color: var(--on-solid); font-size: .875rem; pointer-events: none; }
+.days-axis { display: flex; justify-content: space-between; margin-top: -8px; color: var(--soft); font-size: .8125rem; }
+.days summary { width: fit-content; min-height: 24px; cursor: pointer; font-size: .9375rem; text-decoration: underline; text-underline-offset: 3px; }
+.stats-filters { display: flex; flex-wrap: wrap; gap: 14px 28px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; overflow-wrap: anywhere; }
 thead th { color: var(--soft); font-size: .875rem; font-weight: 600; }

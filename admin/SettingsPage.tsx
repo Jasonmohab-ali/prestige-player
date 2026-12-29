@@ -42,7 +42,7 @@ function Form({ settings, styles }: { settings: Settings; styles: SavedStyle[] }
   };
   return (
     <div className="stack">
-      <Text label="Websites allowed to use the player" value={sites} multiline onChange={setSites} help="One address per line, for example https://yourdomain.com. With and without www are two addresses. For the iframe you only need this for videos with a copy lock." />
+      <Text label="Websites allowed to use the player" value={sites} multiline onChange={setSites} help="One address per line, for example https://yourdomain.com. With and without www are two addresses. For an app made with Capacitor: capacitor://localhost and https://localhost. For the iframe you only need this for videos with a copy lock." />
       <div className="field"><label htmlFor="default-style">Default style</label>
         <select id="default-style" value={defaultStyle} onChange={(event) => setDefaultStyle(event.currentTarget.value)}><option value="">None</option>{styles.map((style) => <option key={style.id} value={style.id}>{style.name}</option>)}</select>
       </div>

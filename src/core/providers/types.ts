@@ -28,6 +28,8 @@ export interface Provider {
   setNativeCaption(id: string | null): void;
   /** Only for your own videos; YouTube, Vimeo and Loom do not expose this element. */
   readonly video: HTMLVideoElement | null;
+  /** Plays in the app itself, where starting never needs a tap in the video. */
+  readonly native?: boolean;
   destroy(): void;
 }
 

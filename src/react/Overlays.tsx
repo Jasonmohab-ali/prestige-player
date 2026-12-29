@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent,
 import { rememberEmailGiven } from '../core/storage';
 import { readableOn } from '../core/style';
 import { parseTime, percentOf } from '../core/time';
-import { fillTemplate } from '../core/watermark';
+import { fillTemplate, watermarkPlace } from '../core/watermark';
+import { safeHref } from '../core/links';
 import type { Registration, TimedOverlay, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { ReplayIcon } from './icons';
@@ -11,11 +12,6 @@ import { useFocus } from './use-focus';
 export const EMAIL_INTERRUPT = 'email';
 export const CTA_INTERRUPT = 'cta';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-/** Only lets regular links through, so no javascript: addresses from a database. */
-export function safeHref(link: string | undefined): string | undefined {
-  return link && /^(https?:|mailto:|tel:|\/|#|\.)/i.test(link.trim()) ? link.trim() : undefined;
-}
 
 export const buttonStyle = (color?: string, text?: string, radius?: number): CSSProperties => ({
   ...(color && { background: color, color: text || readableOn(color) }), ...(!color && text && { color: text }), ...(radius !== undefined && { borderRadius: radius }),
@@ -189,7 +185,6 @@ export function ActionBar() {
 
 /** A mandatory watermark stays readable, even if the style makes it almost transparent. */
 const MIN_MARK_OPACITY = 40;
-const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
 
 /** Stops the video as soon as someone removes or hides a mandatory watermark. */
 function useGuardedMark(element: RefObject<HTMLDivElement | null>, mark: string | null) {
@@ -213,8 +208,8 @@ export function Watermark({ viewer, mark }: { viewer: Viewer | undefined; mark: 
   const { config } = usePlayer();
   const element = useRef<HTMLDivElement>(null);
   useGuardedMark(element, mark);
-  const { text, image, position, interval, size, color, background, opacity } = config.watermark;
-  const place = usePlayerState((state) => (position === 'alternate' ? CORNERS[Math.floor(state.currentTime / Math.max(1, interval)) % CORNERS.length] : position));
+  const { text, image, size, color, background, opacity } = config.watermark;
+  const place = usePlayerState((state) => watermarkPlace(config.watermark, state.currentTime));
   const own = config.watermark.enabled ? fillTemplate(text, viewer) : '';
   const content = mark ? [mark.includes(own) ? '' : own, mark].filter(Boolean).join(' ') : own;
   if (!content && !image) return null;

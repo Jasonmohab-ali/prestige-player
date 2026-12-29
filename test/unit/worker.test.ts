@@ -44,7 +44,7 @@ async function openPlay(id: string, headers = {}, extra = {}, target = worker): 
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false });
   const db = platform.env.DB;
-  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails', '0008_opt_in'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
+  for (const statement of ['0001_start', '0002_admin', '0003_copy_lock', '0004_viewers_playlists_audio', '0005_webinar', '0006_sessions', '0007_mails', '0008_opt_in', '0009_platform'].flatMap((name) => readFileSync(`migrations/${name}.sql`, 'utf8').split(';')).filter((part) => part.trim())) await db.prepare(statement).run();
   env = {
     DB: db, ADMIN_TOKEN: 'secret', ALLOWED_ORIGINS: SITE,
     STREAM: { ...stream, video: () => ({ generateToken, update, captions: { generate: async (language) => ({ language, status: 'inprogress' }) } }) },
@@ -81,6 +81,23 @@ describe('analytics', () => {
   it('filters by date', async () => {
     expect(await (await call('/api/stats?to=2000-01-01', { headers: admin })).json()).toEqual([]);
   });
+  it('tells apps and websites apart', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const read = async (path: string) => (await call(path, { headers: admin })).json();
+    const [web] = (await read('/api/stats?videoId=lesson')) as Array<{ views: number }>;
+    await view('phone-aaaaaaaa', 40, { platform: 'ios' });
+    await view('phone-bbbbbbbb', 60, { platform: 'android' });
+    await view('phone-bbbbbbbb', 80, { platform: 'android' });
+    await view('odd-aaaaaaaaaa', 10, { platform: 'toaster' });
+    expect(await read('/api/stats?videoId=lesson&platform=ios')).toMatchObject([{ views: 1, averagePercent: 40 }]);
+    expect(await read('/api/stats?videoId=lesson&platform=android')).toMatchObject([{ views: 1, averagePercent: 80 }]);
+    expect(await read('/api/stats?videoId=lesson&platform=web')).toMatchObject([{ views: web!.views + 1 }]);
+    expect(await read('/api/stats?videoId=lesson')).toMatchObject([{ views: web!.views + 3 }]);
+    expect(await read('/api/stats/days?videoId=lesson')).toEqual([{ day, web: web!.views + 1, ios: 1, android: 1 }]);
+    expect(await read('/api/stats/days?to=2000-01-01')).toEqual([]);
+    expect((await call('/api/stats/days')).status).toBe(401);
+    await env.DB.prepare("DELETE FROM views WHERE session_id LIKE 'phone-%' OR session_id LIKE 'odd-%'").run();
+  });
   it('refuses nonsense and other websites', async () => {
     expect((await view('viewer-cc', 10, { buckets: 'x' })).status).toBe(400);
     expect((await view('viewer-cc', 10, { duration: -5 })).status).toBe(400);
@@ -103,7 +120,7 @@ describe('measurement on shareable pages', () => {
     await put('measured', { title: 'Measured', published: true, config: { src: CF } });
     expect(await page('/v/measured')).toContain('await pageTags({"measurementId":"G-TEST1234"');
     const embedded = await page('/embed/measured');
-    expect(embedded).toContain('[forwardToPage()]');
+    expect(embedded).toContain('[forwardToPage(), forwardToApp()]');
     expect(embedded).not.toContain('G-TEST1234');
     await save({});
     expect(await page('/v/measured')).not.toContain('await pageTags');
@@ -268,6 +285,14 @@ describe('admin in the browser', () => {
       expect((await call('/api/emails', { headers: { Cookie: forged } })).status).toBe(401);
     }
     expect((await call('/api/emails', { headers: { Cookie: cookie, Origin: SITE } })).status).toBe(401);
+  });
+  it('accepts the address of an app, but no other odd address', async () => {
+    const save = (site: string) => call('/api/settings', { method: 'PUT', headers: admin, body: JSON.stringify({ sites: [site], defaultStyle: null }) });
+    for (const site of ['capacitor://localhost', 'ionic://localhost', 'https://localhost']) {
+      expect(((await (await save(site)).json()) as { sites: string[] }).sites).toEqual([site]);
+    }
+    for (const site of ['capacitor://evil.example.com', 'javascript:alert(1)', 'file:///etc']) expect((await save(site)).status).toBe(400);
+    await call('/api/settings', { method: 'PUT', headers: admin, body: '{"sites":[],"defaultStyle":null}' });
   });
   it('stops after too many attempts', async () => {
     const limited = { ...env, LOGIN_LIMITER: { limit: async () => ({ success: false }) } };
