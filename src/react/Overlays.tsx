@@ -6,6 +6,7 @@ import { fillTemplate } from '../core/watermark';
 import type { Registration, TimedOverlay, Viewer } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
 import { ReplayIcon } from './icons';
+import { useFocus } from './use-focus';
 
 export const EMAIL_INTERRUPT = 'email';
 export const CTA_INTERRUPT = 'cta';
@@ -59,6 +60,7 @@ export function ContactForm({ settings, intro, frame, askName, takesFocus, known
   const [isSending, setSending] = useState(false);
   const [error, setError] = useState<{ field: 'name' | 'email' | null; text: string } | null>(null);
   const id = useId();
+  const emailInput = useFocus<HTMLInputElement>(takesFocus ?? false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -102,7 +104,7 @@ export function ContactForm({ settings, intro, frame, askName, takesFocus, known
           {!known && (
             <>
               <label className="pp-sr" htmlFor={`${id}-email`}>{labels.email}</label>
-              <input {...field('email')} type="email" autoComplete="email" autoFocus={takesFocus ?? false} />
+              <input {...field('email')} ref={emailInput} type="email" autoComplete="email" />
             </>
           )}
           {settings.optInText && (

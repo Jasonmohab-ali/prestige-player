@@ -1,5 +1,6 @@
 import { usePlayer, usePlayerState } from './context';
 import { CloseIcon } from './icons';
+import { useFocus } from './use-focus';
 
 type Row = [keys: string[], meaning: string];
 const row = (shown: boolean, keys: string[], meaning: string): Row[] => (shown ? [[keys, meaning]] : []);
@@ -7,6 +8,7 @@ const row = (shown: boolean, keys: string[], meaning: string): Row[] => (shown ?
 /** Overview of the keys, opened with a question mark. */
 export function Shortcuts({ audio, onClose }: { audio: boolean; onClose: () => void }) {
   const { config, labels } = usePlayer();
+  const close = useFocus<HTMLButtonElement>();
   const live = usePlayerState((state) => state.live);
   const hasRate = usePlayerState((state) => state.capabilities.rate);
   const free = !live && !config.behavior.noSkipAhead;
@@ -28,7 +30,7 @@ export function Shortcuts({ audio, onClose }: { audio: boolean; onClose: () => v
       event.preventDefault();
       onClose();
     }}>
-      <button type="button" className="pp-button pp-dismiss" aria-label={labels.close} autoFocus onClick={onClose}><CloseIcon /></button>
+      <button ref={close} type="button" className="pp-button pp-dismiss" aria-label={labels.close} onClick={onClose}><CloseIcon /></button>
       <dl>
         {rows.map(([keys, meaning]) => (
           <div key={meaning}><dt>{keys.map((key) => <kbd key={key}>{key}</kbd>)}</dt><dd>{meaning}</dd></div>

@@ -20,6 +20,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
   await page.goto(`${base}/v/welcome`);
   await page.locator('.pp-start').click();
+  await page.waitForFunction(() => document.activeElement?.matches('input[type=email]'), null, { timeout: 20000 });
   await page.getByRole('textbox', { name: 'Email address' }).fill('viewer@example.com');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 5, null, { timeout: 20000 });
@@ -203,6 +204,10 @@ try {
   await page.goto(`${base}/plain.html`);
   await page.getByRole('link', { name: '0:10' }).click();
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 10, null, { timeout: 20000 });
+  await page.locator('prestige-player .pp').press('?');
+  await page.waitForFunction(() => document.activeElement?.matches('.pp-shortcuts .pp-dismiss'));
+  await page.keyboard.press('Escape');
+  await page.locator('.pp-shortcuts').waitFor({ state: 'detached' });
   await page.evaluate(() => document.querySelector('prestige-player').remove());
   assert.equal(await page.locator('video').count(), 0);
   console.log('ok     plain HTML without React');
