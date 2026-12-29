@@ -23,6 +23,8 @@ env:
   EXPO_PUBLIC_PRESTIGE_SERVER: http://localhost:8799
   EXPO_NO_TELEMETRY: '1'
   MAESTRO_CLI_NO_ANALYTICS: '1'
+  # On a busy machine the iPhone simulator needs minutes before it answers.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
 
 jobs:
   android:
