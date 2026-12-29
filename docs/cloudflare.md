@@ -30,7 +30,7 @@ For audio, run `npx wrangler r2 bucket create prestige-audio` and remove the sla
 | Playlists | Put videos in order, set the countdown and get the code to place it |
 | Styles | Shape, color, start button, loading indicator, control bar, buttons, logo and watermark, with a live preview |
 | Security | Which videos are locked, and looking up a viewer code from a leaked recording |
-| Analytics | Per video and per period, with the point where viewers drop off |
+| Analytics | Views per day, per video and per period, for websites, iPhone and Android apart, with the point where viewers drop off |
 | Viewers | Who left an email address or was recognized, what they watched, CSV download, and forgetting someone |
 | Settings | Allowed websites, default style, language of the player, sender of the emails, [Google Analytics and Meta Pixel on shareable pages](analytics.md#shareable-pages) and whether to keep what each viewer watches |
 
@@ -114,7 +114,8 @@ Set `WEBHOOK_SECRET` as well, and each message carries `X-Prestige-Signature`: t
 | `POST /api/play/:id` | viewer with access | Open a locked video: ticket for ten minutes, viewer code |
 | `POST /api/part` | player with a ticket | One encrypted piece |
 | `GET /api/plays/:code` | admin | Who belongs to a viewer code |
-| `GET /api/stats?videoId=&from=&to=` | admin | Analytics, fits `VideoReport` |
+| `GET /api/stats?videoId=&from=&to=&platform=` | admin | Analytics, fits `VideoReport`. `platform` is `web`, `ios` or `android` |
+| `GET /api/stats/days`, same filters | admin | Views per day and platform |
 | `GET`, `DELETE /api/viewers`, `GET /api/viewers?viewer=` | admin | Viewers, one viewer, forgetting a viewer |
 | `GET /api/emails`, `/api/emails.csv` | admin | Email addresses |
 | `GET`, `PUT`, `DELETE /api/media/:id` | admin | Media library |

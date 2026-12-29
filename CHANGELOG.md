@@ -2,6 +2,20 @@
 
 All notable changes per version. Versions follow [Semantic Versioning](https://semver.org); until 1.0 a minor version can change how something works.
 
+## 0.9.0 (29 December 2026)
+
+- New: the player in iOS and Android apps, for React Native and Expo, from `prestige-player/react-native`. It plays Cloudflare Stream, HLS, mp4 and audio with the video player of the phone, with the same options, styles, chapters, captions, gestures and events as the website. [Apps](docs/apps.md)
+- New: `RemotePlayer` in an app shows a video from the admin. YouTube, Vimeo, Loom, copy-locked videos, webinars, forms and offers open in the player page of the server, inside the app
+- New: view reports from apps. Without internet they wait on the phone and go along later
+- New: `firebaseAnalytics` and `metaAppEvents` pass the same events as on a website to the packages an app already uses
+- New in the admin: views per day, and a choice between websites, iPhone and iPad, and Android
+- New: `GET /api/stats/days`, and `platform` as a filter on `GET /api/stats`
+- New: `examples/expo`, an app to start from
+- Changed: the admin accepts `capacitor://localhost` and `ionic://localhost` as websites, for apps made with Capacitor or Ionic
+- Opening a web page for what the phone cannot play is an idea from [bunny-stream-react-native](https://github.com/BunnyWay/bunny-stream-react-native) by Bunny. The code is our own
+
+Run `npx wrangler d1 migrations apply prestige-player --remote` before you deploy: `0009_platform.sql` adds a column. Older views count as websites.
+
 ## 0.8.1 (29 December 2026)
 
 - Fixed: in the standalone file, the overview of keys, the search field and the email form did not take the focus when they opened. Escape now closes the overview of keys, and you can type right away in the search field and the email form. The React version already did this

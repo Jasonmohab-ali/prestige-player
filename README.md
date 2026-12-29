@@ -29,7 +29,8 @@ Prestige Player is a React video player component, also available as a `<prestig
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
 | **Playlists** | A list next to the player with a countdown to the next video |
 | **Copy lock** | Encrypted delivery without a video link, and a viewer code to trace leaks, for Cloudflare Stream videos and uploaded mp3 files |
-| **Analytics** | Where viewers drop off, and per person which parts they saw |
+| **Analytics** | Views per day, on websites, iPhone or Android, where viewers drop off, and per person which parts they saw |
+| **Apps** | iOS and Android with React Native or Expo, through the phone's own video player. [Set it up](docs/apps.md) |
 | **Languages** | English and Dutch, or your own texts |
 
 ### Every look is yours
@@ -149,6 +150,17 @@ Download the zip from the [latest release](https://github.com/Jasonmohab-ali/pre
 
 More settings go in the `config` attribute as JSON, or through `import { mount } from '/prestige-player.js'`.
 
+## iOS and Android apps
+
+```tsx
+import { PrestigePlayer, RemotePlayer } from 'prestige-player/react-native';
+
+<PrestigePlayer src="https://example.com/video.m3u8" title="Lesson 1" />
+<RemotePlayer server="https://video.yourdomain.com" id="lesson-1" />
+```
+
+Plays with AVPlayer on an iPhone and ExoPlayer on Android, with the same options, styles and events as the website. YouTube, copy-locked videos, webinars and forms open in the player page of your server, inside your app. The admin shows what was watched in the app, also after someone was offline. [Install it and see what works where](docs/apps.md)
+
 ## Google Analytics, Tag Manager and Meta Pixel
 
 See per video how many people start, reach 10, 25, 50, 75 and 90 percent, finish, register and click your offer. The player uses the tag that is already on your page and counts what was really watched, not where someone skipped to.
@@ -251,7 +263,7 @@ The last two use Playwright. Install it once with `npm install --no-save playwri
 
 ## Status
 
-Tested in Chromium with public sample videos and a simulated Cloudflare Stream connection. Not tested yet: a real Stream account with signed videos, and Safari on iPhone. Reports are welcome.
+Tested in Chromium with public sample videos and a simulated Cloudflare Stream connection. The app version is played on an Android emulator and an iPhone simulator with each change. Not tested yet: a real Stream account with signed videos, Safari on iPhone, and the app version on real phones. Reports are welcome.
 
 ## Questions
 
@@ -303,6 +315,7 @@ Not promises, but the list to choose from. Want one of these? [Open a request](h
 
 - [ ] Test with a real Cloudflare Stream account and signed videos
 - [ ] Test Safari on iPhone and iPad
+- [ ] Test the app version on real phones
 - [ ] Publish on npm
 - [ ] An admin screen for popups
 - [ ] Several admin users with their own permissions

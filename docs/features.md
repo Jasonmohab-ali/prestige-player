@@ -55,6 +55,8 @@ Loom and Vimeo as full sources, the webinar, the version without React and the p
 | Continuing by itself after a lost connection | always on |
 | Glow in the colors of the video | `style.glow` |
 | Overview of all keys with `?` | always on |
+| iOS and Android apps with React Native or Expo | [Apps](apps.md) |
+| Views per day, and per website, iPhone or Android | [`/admin`](cloudflare.md#admin) |
 
 ## Not available
 
