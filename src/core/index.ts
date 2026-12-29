@@ -15,3 +15,5 @@ export { formatTime, parseTime } from './time';
 export { reportTo } from './analytics';
 export { forwardToPage, measureFrames } from './frames';
 export { googleAnalytics, googleTagManager, metaPixel, type MeasureOptions } from './measure';
+export { firebaseAnalytics, metaAppEvents, type LogEvent } from './app-measure';
+export { appDetails, appPlatform, forwardToApp, sendAppHeaders, waitForApp, type AppDetails } from './app-frame';

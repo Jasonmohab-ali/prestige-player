@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2023", "DOM"], "module": "ESNext", "moduleResolution": "bundler", "customConditions": ["react-native"], "jsx": "react-jsx",
+    "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "noEmit": true,
+    "typeRoots": [], "types": [],
+    "paths": { "react-native": ["./node_modules/react-native/types_generated/index.d.ts"], "*": ["./node_modules/@types/*", "./node_modules/*", "../../node_modules/*"] }
+  },
+  "include": ["../../src/native", "../../test/native"]
+}

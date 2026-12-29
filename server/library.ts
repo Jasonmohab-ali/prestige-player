@@ -207,6 +207,8 @@ export async function saveSettings(request: Request, env: Env): Promise<Response
   const { sites, defaultStyle, language, trackViewers, mail, tags } = await readJson(request);
   if (!Array.isArray(sites) || (defaultStyle !== null && typeof defaultStyle !== 'string')) throw new HttpError(400, 'Incomplete settings.');
   const origins = sites.map((site: unknown) => {
+    // An iPhone app made with Capacitor or Ionic has an address of its own.
+    if (typeof site === 'string' && /^(capacitor|ionic):\/\/localhost$/.test(site.trim())) return site.trim();
     const url = typeof site === 'string' ? URL.parse(/^https?:\/\//.test(site.trim()) ? site.trim() : `https://${site.trim()}`) : null;
     if (!url?.hostname.match(/\.|^localhost$/)) throw new HttpError(400, `"${String(site)}" is not a valid web address.`);
     return url.origin;

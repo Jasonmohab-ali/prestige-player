@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MailInput, MailKind } from '../server/mail-text';
-import { storedAudioId, type Language, type MediaItem, type PresetInput, type VideoStats } from '../src';
+import { storedAudioId, type Language, type MediaItem, type PresetInput, type VideoStats, type ViewPlatform } from '../src';
 
 export interface Media {
   id: string;
@@ -37,6 +37,9 @@ export interface Settings {
   tags: { measurementId: string; pixelId: string; privacyUrl: string };
   connections: { stream: boolean; audio: boolean; webhook: boolean; email: boolean };
 }
+/** Views on one day, per platform. Days without views are not in the list. */
+export type DayViews = { day: string } & Record<ViewPlatform, number>;
+
 export interface Viewer {
   viewer: string;
   videos: number;
@@ -116,7 +119,8 @@ export const api = {
   deleteStyle: (id: string) => call<void>('DELETE', path('styles', id)),
   settings: (signal?: AbortSignal) => call<Settings>('GET', '/api/settings', undefined, signal),
   saveSettings: ({ connections: _connections, ...settings }: Settings | (Omit<Settings, 'connections'> & { connections?: undefined })) => call<Settings>('PUT', '/api/settings', settings),
-  stats: (from: string | null, signal?: AbortSignal) => call<VideoStats[]>('GET', `/api/stats${from ? `?from=${from}` : ''}`, undefined, signal),
+  stats: (from: string | null, platform: ViewPlatform | null, signal?: AbortSignal) => call<VideoStats[]>('GET', `/api/stats?${new URLSearchParams({ ...(from && { from }), ...(platform && { platform }) })}`, undefined, signal),
+  days: (from: string | null, signal?: AbortSignal) => call<DayViews[]>('GET', `/api/stats/days${from ? `?from=${from}` : ''}`, undefined, signal),
   viewers: (signal?: AbortSignal) => call<Viewer[]>('GET', '/api/viewers', undefined, signal),
   sessions: (signal?: AbortSignal) => call<WebinarSession[]>('GET', '/api/sessions', undefined, signal),
   viewer: (viewer: string, signal?: AbortSignal) => call<ViewerHistory>('GET', `/api/viewers?viewer=${encodeURIComponent(viewer)}`, undefined, signal),

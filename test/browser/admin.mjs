@@ -187,7 +187,11 @@ try {
 
   await page.getByRole('link', { name: 'Analytics' }).click();
   await page.getByRole('row', { name: /Welcome to the course/ }).waitFor();
+  await page.getByRole('group', { name: /Views per day/ }).press('ArrowLeft');
+  await page.getByText(/1 view \d+ \w+/).waitFor();
   await shot('admin-analytics');
+  await page.getByRole('radio', { name: 'Android' }).check();
+  await page.getByText('Nobody watched on this platform in this period.').waitFor();
   await page.getByRole('link', { name: 'Viewers' }).click();
   await page.getByRole('link', { name: 'visitor@example.com' }).waitFor();
   await shot('admin-viewers');

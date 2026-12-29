@@ -2,6 +2,7 @@ import { createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { findPlayer } from '../core/controller';
 import { reportTo } from '../core/analytics';
+import { forwardToApp, sendAppHeaders, waitForApp } from '../core/app-frame';
 import { forwardToPage, measureFrames } from '../core/frames';
 import { googleAnalytics, googleTagManager, metaPixel } from '../core/measure';
 import { claimSeat } from '../core/seat';
@@ -45,7 +46,7 @@ export const mountPlaylist = (target: Element | string, props: PlaylistProps) =>
 export const mountRemotePlaylist = (target: Element | string, props: RemotePlaylistProps) => render(target, RemotePlaylist, props);
 export const mountPopup = (target: Element | string, props: Omit<PopupProps, 'children'>) => render(target, Popup, props);
 export const mountReport = (target: Element | string, props: Parameters<typeof VideoReport>[0]) => render(target, VideoReport, props);
-export { claimSeat, findPlayer, forwardToPage, googleAnalytics, googleTagManager, measureFrames, metaPixel, pageTags, reportTo };
+export { claimSeat, findPlayer, forwardToApp, forwardToPage, googleAnalytics, googleTagManager, measureFrames, metaPixel, pageTags, reportTo, sendAppHeaders, waitForApp };
 
 /** Names for the "analytics" attribute. */
 const TAGS: Record<string, AnalyticsAdapter> = { 'google-analytics': googleAnalytics(), 'google-tag-manager': googleTagManager(), 'meta-pixel': metaPixel() };

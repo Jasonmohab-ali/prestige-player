@@ -1,23 +1,9 @@
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatTime, parseTime, percentOf } from '../core/time';
-import type { Chapter } from '../core/types';
+import { chapterAt, type ResolvedChapter } from '../core/chapters';
+import { formatTime, percentOf } from '../core/time';
 import { usePlayer, usePlayerState } from './context';
 import { Popularity } from './Popularity';
 import { ThumbnailImage, type FindThumbnail } from './Thumbnail';
-
-export interface ResolvedChapter {
-  time: number;
-  title: string;
-}
-
-export function resolveChapters(chapters: Chapter[] | undefined): ResolvedChapter[] {
-  return (chapters ?? [])
-    .map(({ time, title }) => ({ time: parseTime(time), title }))
-    .filter((chapter): chapter is ResolvedChapter => chapter.time !== null)
-    .sort((a, b) => a.time - b.time);
-}
-
-export const chapterAt = (chapters: ResolvedChapter[], time: number) => chapters.filter((chapter) => chapter.time <= time).at(-1);
 
 interface ProgressProps {
   chapters: ResolvedChapter[];

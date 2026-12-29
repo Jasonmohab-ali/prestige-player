@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { packDetails } from '../../src/core/app-frame';
 import { PlayerController, type ControllerOptions } from '../../src/core/controller';
 import { providers } from '../../src/core/providers';
 import type { Provider, ProviderOptions } from '../../src/core/providers/types';
@@ -367,5 +368,26 @@ describe('lost connection', () => {
     await vi.advanceTimersByTimeAsync(60000);
     expect(providers.file).toHaveBeenCalledTimes(1);
     expect(controller.getState().reconnecting).toBe(false);
+  });
+});
+
+describe('how often a view is reported', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { Reflect.deleteProperty(window, 'ReactNativeWebView'); vi.useRealTimers(); });
+  const reportsAfterSixSeconds = async () => {
+    const { controller, reports } = await start();
+    void controller.play();
+    send({ playing: true });
+    watch(0, 4);
+    await vi.advanceTimersByTimeAsync(6000);
+    return reports.length;
+  };
+
+  it('is sooner on a page in an app, which closes without warning', async () => {
+    Object.assign(window, { ReactNativeWebView: { postMessage: vi.fn(), injectedObjectJson: () => JSON.stringify(packDetails({ platform: 'android' })) } });
+    expect(await reportsAfterSixSeconds()).toBe(1);
+  });
+  it('is not needed that often on a website', async () => {
+    expect(await reportsAfterSixSeconds()).toBe(0);
   });
 });

@@ -9,6 +9,8 @@ Everything you can set on a player. The types with short explanations are in [sr
 - [Controlling the player from code](#controlling-the-player-from-code)
 - [Events](#events)
 
+The player for [iOS and Android apps](apps.md) takes the same options.
+
 ## The video
 
 Props of `PrestigePlayer`, items of `Playlist` and entries of `media` in `PrestigeProvider`.

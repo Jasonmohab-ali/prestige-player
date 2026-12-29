@@ -1,5 +1,5 @@
 import { isTimeZone, ownTimeZone } from './schedule';
-import type { Registration } from './types';
+import type { Registration, ViewReport } from './types';
 
 export interface Preferences {
   volume?: number;
@@ -8,10 +8,25 @@ export interface Preferences {
   captionLang?: string | null;
 }
 
+/** Where the player remembers things. Reading has to be immediate, so an app fills a copy in memory first. */
+export interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+let ownStore: Store | null = null;
+const store = (): Store => ownStore ?? window.localStorage;
+
+/** Replaces localStorage, which does not exist in an app. */
+export function setStore(replacement: Store): void {
+  ownStore = replacement;
+}
+
 // Storage can be refused (private mode, blocked cookies). The player then works on without remembering.
 function read(key: string): unknown {
   try {
-    const raw = window.localStorage.getItem(`prestige:${key}`);
+    const raw = store().getItem(`prestige:${key}`);
     return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
@@ -20,8 +35,8 @@ function read(key: string): unknown {
 
 function write(key: string, value: unknown): void {
   try {
-    if (value === null) window.localStorage.removeItem(`prestige:${key}`);
-    else window.localStorage.setItem(`prestige:${key}`, JSON.stringify(value));
+    if (value === null) store().removeItem(`prestige:${key}`);
+    else store().setItem(`prestige:${key}`, JSON.stringify(value));
   } catch {
     return;
   }
@@ -78,3 +93,16 @@ export const savePreferences = (changes: Preferences) => write('preferences', { 
 export const hasGivenEmail = () => read('email-given') === true;
 export const rememberEmailGiven = () => write('email-given', true);
 export const forgetEmailGiven = () => write('email-given', null);
+
+/** A view report that has not arrived yet, in an app that was without internet. */
+export interface Unsent {
+  url: string;
+  report: ViewReport;
+}
+
+export function loadOutbox(): Unsent[] {
+  const value = read('outbox');
+  return Array.isArray(value) ? (value as Unsent[]) : [];
+}
+
+export const saveOutbox = (unsent: Unsent[]) => write('outbox', unsent.length > 0 ? unsent : null);

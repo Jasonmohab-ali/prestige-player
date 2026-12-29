@@ -1,5 +1,6 @@
 import { HttpError, json, readJson } from './http';
 import { isTimeZone } from '../src/core/schedule';
+import type { ViewPlatform } from '../src/core/types';
 import { allowedSites, findMedia, readSettings } from './library';
 import { confirmRegistration } from './mail';
 import type { Context, Env } from './types';
@@ -10,6 +11,10 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const ID = /^[\w:./?=&%-]{1,300}$/;
 /** Really watched, so skipping ahead does not count. The last seconds are often missed, hence 95 instead of 100. */
 const MARKS = [25, 50, 75, 95] as const;
+
+const PLATFORMS = ['web', 'ios', 'android'] as const;
+const PLATFORM = "COALESCE(platform, 'web')";
+const isPlatform = (value: unknown): value is ViewPlatform => PLATFORMS.some((platform) => platform === value);
 
 const number = (value: unknown, max: number) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
@@ -35,11 +40,11 @@ export async function saveView(request: Request, env: Env, context: Context, con
   const viewer = (await readSettings(env)).trackViewers ? cleanViewer((await confirmed(videoId)) ?? body.viewer) : null;
   const before = env.WEBHOOK_URL ? await env.DB.prepare('SELECT buckets FROM views WHERE session_id = ?1').bind(sessionId).first<{ buckets: string }>() : null;
   // Reports only grow; an older report that arrives late must not overwrite a newer one.
-  await env.DB.prepare(`INSERT INTO views (session_id, video_id, title, duration, seconds_watched, percent_reached, buckets, viewer)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+  await env.DB.prepare(`INSERT INTO views (session_id, video_id, title, duration, seconds_watched, percent_reached, buckets, viewer, platform)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
     ON CONFLICT (session_id) DO UPDATE SET duration = ?4, seconds_watched = ?5, percent_reached = ?6, buckets = ?7, viewer = COALESCE(?8, viewer)
     WHERE video_id = ?2 AND seconds_watched <= ?5`)
-    .bind(sessionId, videoId, title, duration, Math.round(seconds), Math.round(percent), buckets, viewer).run();
+    .bind(sessionId, videoId, title, duration, Math.round(seconds), Math.round(percent), buckets, viewer, isPlatform(body.platform) ? body.platform : 'web').run();
   const [from, to] = [before ? watched(before.buckets) : -1, watched(buckets)];
   const event = (type: 'start' | 'progress' | 'complete', reached: number): HookEvent => ({ type, videoId, title, sessionId, viewer, percent: reached });
   notify(env, context, [
@@ -82,20 +87,38 @@ export async function saveEmail(request: Request, env: Env, context: Context): P
   return json({ ok: true });
 }
 
-export async function readStats(env: Env, url: URL): Promise<Response> {
-  const videoId = url.searchParams.get('videoId');
+/** What to count: one video or all of them, in a period, on one platform or everywhere. */
+function readFilter(url: URL): { where: string; values: string[] } {
   const day = (name: string, fallback: string) => {
     const value = url.searchParams.get(name);
     return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback;
   };
-  const range = [day('from', '0000-01-01'), `${day('to', '9999-12-31')} 23:59:59`];
-  const filter = videoId ? 'AND video_id = ?3' : '';
-  const values = videoId ? [...range, videoId] : range;
+  const values = [day('from', '0000-01-01'), `${day('to', '9999-12-31')} 23:59:59`];
+  const conditions = ['created_at BETWEEN ?1 AND ?2'];
+  const videoId = url.searchParams.get('videoId');
+  if (videoId) conditions.push(`video_id = ?${values.push(videoId)}`);
+  const platform = url.searchParams.get('platform');
+  if (isPlatform(platform)) conditions.push(`${PLATFORM} = ?${values.push(platform)}`);
+  return { where: conditions.join(' AND '), values };
+}
+
+/** Views per day and platform, for the days that have any. */
+export async function readDays(env: Env, url: URL): Promise<Response> {
+  const { where, values } = readFilter(url);
+  const { results } = await env.DB.prepare(`SELECT date(created_at) AS day, ${PLATFORM} AS platform, COUNT(*) AS views FROM views WHERE ${where} GROUP BY 1, 2 ORDER BY 1`)
+    .bind(...values).all<{ day: string; platform: ViewPlatform; views: number }>();
+  const days = new Map<string, { day: string } & Record<ViewPlatform, number>>();
+  for (const { day, platform, views } of results) days.set(day, { ...(days.get(day) ?? { day, web: 0, ios: 0, android: 0 }), [platform]: views });
+  return json([...days.values()]);
+}
+
+export async function readStats(env: Env, url: URL): Promise<Response> {
+  const { where, values } = readFilter(url);
   const [totals, patterns] = await Promise.all([
     env.DB.prepare(`SELECT video_id, MAX(title) AS title, COUNT(*) AS views, SUM(seconds_watched) AS seconds, MAX(duration) AS duration
-      FROM views WHERE created_at BETWEEN ?1 AND ?2 ${filter} GROUP BY video_id ORDER BY views DESC LIMIT 200`)
+      FROM views WHERE ${where} GROUP BY video_id ORDER BY views DESC LIMIT 200`)
       .bind(...values).all<{ video_id: string; title: string | null; views: number; seconds: number; duration: number }>(),
-    env.DB.prepare(`SELECT video_id, buckets, COUNT(*) AS count FROM views WHERE created_at BETWEEN ?1 AND ?2 ${filter} GROUP BY video_id, buckets`)
+    env.DB.prepare(`SELECT video_id, buckets, COUNT(*) AS count FROM views WHERE ${where} GROUP BY video_id, buckets`)
       .bind(...values).all<{ video_id: string; buckets: string; count: number }>(),
   ]);
   const retention = new Map<string, number[]>();

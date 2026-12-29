@@ -1,7 +1,7 @@
 {
   "name": "prestige-player",
-  "version": "0.8.1",
-  "description": "React video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4. Open source, with its own admin, analytics and copy lock.",
+  "version": "0.9.0",
+  "description": "React video player for Cloudflare Stream, YouTube, Loom, Vimeo, HLS and mp4, on the web and in iOS and Android apps. Open source, with its own admin, analytics and copy lock.",
   "license": "MIT",
   "author": {
     "name": "Jason Mohab-Ali",
@@ -12,6 +12,11 @@
     "video-player",
     "react-player",
     "react",
+    "react-native",
+    "react-native-video-player",
+    "expo",
+    "ios",
+    "android",
     "typescript",
     "javascript",
     "html5-video-player",
@@ -42,7 +47,8 @@
   "type": "module",
   "sideEffects": [
     "**/*.css",
-    "./dist/standalone/*"
+    "./dist/standalone/*",
+    "./dist/native/*"
   ],
   "files": [
     "dist",
@@ -57,6 +63,10 @@
       "types": "./dist/types/src/core/index.d.ts",
       "import": "./dist/core.js"
     },
+    "./react-native": {
+      "types": "./dist/types/src/native/index.d.ts",
+      "import": "./dist/native/index.js"
+    },
     "./server": {
       "types": "./dist/types/server/index.d.ts",
       "import": "./dist/server.js"
@@ -68,17 +78,43 @@
     "prepare": "npm run build",
     "dev": "vite demo --config vite.demo.config.ts",
     "dev:admin": "vite admin --config vite.admin.config.ts",
-    "build": "vite build && vite build --config vite.standalone.config.ts && vite build admin --config vite.admin.config.ts && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.standalone.config.ts && vite build --config vite.native.config.ts && vite build admin --config vite.admin.config.ts && tsc -p tsconfig.build.json && tsc -p tsconfig.native.json",
     "build:demo": "vite build demo --config vite.demo.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "node test/browser/run.mjs",
     "test:worker": "npm run build && node test/browser/worker.mjs && node test/browser/measure.mjs && node test/browser/attack.mjs && node test/browser/admin.mjs",
-    "worker:dev": "npm run build && wrangler d1 migrations apply prestige-player --local && wrangler dev"
+    "worker:dev": "npm run build && wrangler d1 migrations apply prestige-player --local && wrangler dev",
+    "typecheck:app": "tsc -p examples/expo/tsconfig.player.json"
   },
   "peerDependencies": {
+    "@react-native-async-storage/async-storage": ">=2",
+    "expo-video": ">=58",
     "react": ">=18",
-    "react-dom": ">=18"
+    "react-dom": ">=18",
+    "react-native": ">=0.81",
+    "react-native-svg": ">=15",
+    "react-native-webview": ">=13.8"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-async-storage/async-storage": {
+      "optional": true
+    },
+    "expo-video": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    },
+    "react-native-webview": {
+      "optional": true
+    }
   },
   "dependencies": {
     "hls.js": "^1.7.5"

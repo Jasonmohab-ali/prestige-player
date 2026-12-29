@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { tellAppFullscreen } from '../core/app-frame';
+import { resolveChapters } from '../core/chapters';
+import { safeHref } from '../core/links';
 import { OVER_INTERRUPT, PlayerController, type Interrupt } from '../core/controller';
-import { defaultTexts, mergePresets, resolvePreset } from '../core/presets';
 import { hasOwnStart, ownTimeZone, sessionStart } from '../core/schedule';
-import { defaultPoster, fetchPoster, parseSource, sourceKey } from '../core/source';
+import { defaultPoster, fetchPoster, sourceKey } from '../core/source';
 import { hasGivenEmail, loadRegistration, loadTimeZone, saveTimeZone } from '../core/storage';
 import { styleVariables } from '../core/style';
 import type { AnalyticsAdapter, Language, MediaItem, OverlayPosition, Performance, PlayerEvent, PresetConfig, Registration, VideoSource, Viewer } from '../core/types';
-import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings, type PrestigeSettings } from './context';
+import { PlayerContext, usePlayer, useLabels, usePlayerState, usePrestigeSettings } from './context';
 import { useCards } from './Cards';
 import { Controls } from './Controls';
 import { Glow } from './Glow';
 import { CloseIcon, PlayIcon, ReplayIcon } from './icons';
 import { fill } from './labels';
 import { Loader } from './Loader';
-import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, safeHref, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
-import { resolveChapters } from './Progress';
+import { ActionBar, CallToAction, Captions, CTA_INTERRUPT, EMAIL_INTERRUPT, EmailCapture, type OnEmail, TimedOverlayView, Watermark } from './Overlays';
+import { parseRatio, resolveProps, type Resolved } from './resolve';
 import { Shortcuts } from './Shortcuts';
 import { Surface } from './Surface';
 import { useThumbnails } from './Thumbnail';
@@ -46,26 +48,6 @@ export interface PrestigePlayerProps extends Partial<MediaItem> {
 
 const SERVICE: Partial<Record<VideoSource['type'], string>> = { cloudflare: 'Cloudflare', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom' };
 
-interface Resolved {
-  props: PrestigePlayerProps;
-  source: VideoSource;
-  config: PresetConfig;
-}
-
-function resolveProps(props: PrestigePlayerProps, settings: PrestigeSettings): Resolved | string {
-  const media = props.mediaId ? settings.media[props.mediaId] : undefined;
-  if (props.mediaId && !media && !props.src) return `Video "${props.mediaId}" is not in the media library.`;
-  const given = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
-  const merged: PrestigePlayerProps = { ...media, ...given };
-  if (!merged.src) return 'Provide a src or mediaId.';
-  try {
-    const preset = resolvePreset(merged.preset ?? 'default', settings.presets);
-    return { props: merged, source: parseSource(merged.src), config: mergePresets(defaultTexts(merged.language), settings.defaults, preset, merged.options) };
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-}
-
 export function PrestigePlayer(props: PrestigePlayerProps) {
   const settings = usePrestigeSettings();
   const [accepted, setAccepted] = useState(false);
@@ -78,8 +60,8 @@ export function PrestigePlayer(props: PrestigePlayerProps) {
 }
 
 function ratioStyle(aspectRatio: string | undefined): string | undefined {
-  const match = aspectRatio?.match(/^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/);
-  return match ? `${match[1]} / ${match[2]}` : undefined;
+  const [width, height] = parseRatio(aspectRatio) ?? [];
+  return width ? `${width} / ${height}` : undefined;
 }
 
 function Consent({ source, language, aspectRatio, onAccept }: { source: VideoSource; language: Language | undefined; aspectRatio: string | undefined; onAccept: () => void }) {
@@ -109,7 +91,7 @@ function buildInterrupts(config: PresetConfig, viewer: Viewer | undefined, start
   ];
 }
 
-function Player({ props, source, config }: Resolved) {
+function Player({ props, source, config }: Resolved<PrestigePlayerProps>) {
   const settings = usePrestigeSettings();
   const videoId = props.videoId ?? props.mediaId;
   const [registration, setRegistration] = useState(() => (config.webinar.enabled ? loadRegistration(videoId ?? sourceKey(source)) : null));
@@ -225,6 +207,7 @@ function Shell({ props, source, viewer, start, mediaRef, onEmail, onRegistered }
   const audio = source.type === 'audio' || props.audio === true;
   const { sticky, dismiss } = useSticky(controller, slot, behavior.stickyOnScroll);
   const { mode, toggle: toggleFullscreen } = useFullscreen(controller, root);
+  useEffect(() => tellAppFullscreen(mode !== 'off'), [mode]);
   const cards = useCards(viewer, mode !== 'off');
   const { idle, wake, sleep } = useIdle(behavior.autoHide && playing && !audio);
   useFocusMode(controller, slot, behavior.focusMode, behavior.stickyOnScroll);

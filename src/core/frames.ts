@@ -1,6 +1,5 @@
+import { EVENT_MESSAGE } from './app-frame';
 import type { AnalyticsAdapter, PlayerEvent } from './types';
-
-const MESSAGE = 'prestige-player:event';
 
 /** For a player in an iframe: tells the page around it what happens. Email addresses, links and other details stay inside. */
 export function forwardToPage(): AnalyticsAdapter {
@@ -8,7 +7,7 @@ export function forwardToPage(): AnalyticsAdapter {
     onEvent: ({ detail, ...event }) => {
       if (window.parent === window) return;
       // The percentage is the only detail the measurement needs. The page around the player may be on any website.
-      window.parent.postMessage({ type: MESSAGE, event: event.type === 'watched' ? { ...event, detail } : event }, '*');
+      window.parent.postMessage({ type: EVENT_MESSAGE, event: event.type === 'watched' ? { ...event, detail } : event }, '*');
     },
   };
 }
@@ -16,7 +15,7 @@ export function forwardToPage(): AnalyticsAdapter {
 const TEXT_FIELDS = ['type', 'videoId', 'sessionId'] as const;
 const NUMBER_FIELDS = ['time', 'duration', 'percent', 'watchedPercent'] as const;
 
-function isPlayerEvent(value: unknown): value is PlayerEvent {
+export function isPlayerEvent(value: unknown): value is PlayerEvent {
   if (typeof value !== 'object' || value === null) return false;
   const event = value as Record<string, unknown>;
   return TEXT_FIELDS.every((field) => typeof event[field] === 'string') && NUMBER_FIELDS.every((field) => Number.isFinite(event[field]))
@@ -32,7 +31,7 @@ export function measureFrames(server: string, analytics: AnalyticsAdapter[]): ()
   const receive = ({ origin: sender, data }: MessageEvent<unknown>) => {
     if (sender !== origin || typeof data !== 'object' || data === null) return;
     const { type, event } = data as { type?: unknown; event?: unknown };
-    if (type !== MESSAGE || !isPlayerEvent(event)) return;
+    if (type !== EVENT_MESSAGE || !isPlayerEvent(event)) return;
     for (const adapter of analytics) adapter.onEvent?.(event);
   };
   window.addEventListener('message', receive);

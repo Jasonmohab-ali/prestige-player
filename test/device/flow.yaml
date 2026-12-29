@@ -1,0 +1,68 @@
+# Plays the example app the way someone with a phone would. Runs on an Android emulator and an iPhone simulator.
+# The line under the player repeats what the app hears. A tap can take ten seconds here, longer than the buttons stay visible.
+appId: dev.prestigeplayer.example
+---
+- launchApp:
+    clearState: true
+# On a slow emulator the home screen may have hung before the app opened.
+- runFlow:
+    when:
+      visible: .*isn't responding
+    commands:
+      - tapOn: Wait
+- extendedWaitUntil:
+    visible:
+      id: prestige-start
+    timeout: 60000
+- takeScreenshot: 1-poster
+- tapOn:
+    id: prestige-start
+- extendedWaitUntil:
+    visible: (milestone|watched|complete|ended) at .*
+    timeout: 90000
+- takeScreenshot: 2-playing
+# A video from the admin, in the phone's own player. Its buttons stay visible.
+- tapOn:
+    id: tab-server
+- extendedWaitUntil:
+    visible:
+      id: prestige-start
+    timeout: 60000
+- tapOn:
+    id: prestige-start
+- extendedWaitUntil:
+    visible: (milestone|watched|complete|ended) at .*
+    timeout: 90000
+- takeScreenshot: 3-from-the-admin
+- tapOn: Settings
+- assertVisible: 1.5x
+- takeScreenshot: 4-settings
+- tapOn: 1.5x
+- tapOn: Fullscreen
+- extendedWaitUntil:
+    visible: Exit fullscreen
+    timeout: 20000
+- takeScreenshot: 5-fullscreen
+- tapOn: Exit fullscreen
+# The same video on the page of the server. Leaving the previous example sends its report.
+- tapOn:
+    id: tab-page
+- extendedWaitUntil:
+    visible: Play video.*
+    timeout: 60000
+- tapOn: Play video.*
+- extendedWaitUntil:
+    visible: (milestone|watched|complete|ended) at .*
+    timeout: 90000
+- takeScreenshot: 6-as-a-page
+# The page reports every five seconds, because an app closes it without warning.
+- extendedWaitUntil:
+    visible: A moment to send the report
+    timeout: 8000
+    optional: true
+- tapOn:
+    id: tab-video
+- extendedWaitUntil:
+    visible: A moment to send the report
+    timeout: 4000
+    optional: true

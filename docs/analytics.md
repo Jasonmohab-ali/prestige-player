@@ -50,6 +50,8 @@ The names are `google-analytics`, `google-tag-manager` and `meta-pixel`.
 
 Only messages from that address count. The iframe passes on no email addresses or links.
 
+**App.** See [Analytics in apps](apps.md#analytics) for Firebase and Meta.
+
 Always give a video a `title`. Without one, your reports show the `videoId`.
 
 ## What is measured

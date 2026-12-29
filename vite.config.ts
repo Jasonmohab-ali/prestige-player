@@ -16,5 +16,5 @@ export default defineConfig({
     rollupOptions: { external: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client', 'hls.js'] },
     minify: false,
   },
-  test: { environment: 'jsdom', include: ['test/unit/**/*.test.{ts,tsx}'] },
+  test: { environment: 'jsdom', include: ['test/{unit,native}/**/*.test.{ts,tsx}'] },
 });

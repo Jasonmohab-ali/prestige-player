@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PlayerController } from '../core/controller';
-import type { Language, PlayerEvent } from '../core/types';
+import type { Language, PlayerEvent, Viewer } from '../core/types';
 import { useLabels } from './context';
 import { CheckIcon, PlayIcon } from './icons';
 import { fill } from './labels';
@@ -28,12 +28,14 @@ export interface PlaylistProps {
   textColor?: string;
   borderWidth?: number;
   borderRadius?: number;
+  /** Who is watching, for every video in the list. */
+  viewer?: Viewer;
   onItemChange?: (item: PlaylistItem) => void;
 }
 
 export function Playlist({
   items, heading = '', language, singular, plural, transitionDuration = 5, autoAdvance = true,
-  highlightColor, backgroundColor, textColor, borderWidth, borderRadius, onItemChange,
+  highlightColor, backgroundColor, textColor, borderWidth, borderRadius, viewer, onItemChange,
 }: PlaylistProps) {
   const labels = useLabels(language);
   const many = plural ?? labels.videos;
@@ -94,7 +96,7 @@ export function Playlist({
   return (
     <section className="pp-playlist" style={style} aria-label={heading || many}>
       <div className="pp-playlist-player">
-        <PrestigePlayer key={id} videoId={playerProps.mediaId ?? id} {...playerProps} autoplay={playOnLoad || (playerProps.autoplay ?? false)}
+        <PrestigePlayer key={id} videoId={playerProps.mediaId ?? id} {...(viewer && { viewer })} {...playerProps} autoplay={playOnLoad || (playerProps.autoplay ?? false)}
           onEvent={handleEvent} onController={(value) => { controller.current = value; onController?.(value); }} />
         {countdown !== null && next && (
           <div className="pp-next" role="status">

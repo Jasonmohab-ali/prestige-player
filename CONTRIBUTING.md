@@ -27,6 +27,7 @@ If you change playback, also run `npm run test:browser`; for the Worker or the a
 | --- | --- |
 | `src/core` | The player without a user interface: sources, state, captions, analytics |
 | `src/react` | The interface and all texts (`labels.ts`) |
+| `src/native` | The version for iOS and Android apps. Check it with `npm install` in `examples/expo` and `npm run typecheck:app`; the Apps workflow plays it on an emulator and a simulator |
 | `src/standalone` | The version for plain HTML |
 | `server` | The Cloudflare Worker |
 | `admin` | The admin |
