@@ -1,7 +1,8 @@
 // Starts a Prestige server, plays the installed example app on a phone and checks what the admin then knows.
 // Usage: node test/device/run.mjs android|ios
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { startWorker, VIDEO } from '../browser/start-worker.mjs';
 
@@ -18,9 +19,14 @@ try {
   const saved = await fetch(`${base}/api/media/welcome`, { method: 'PUT', headers, body: JSON.stringify({ title: 'Welcome', published: true, config: { src: VIDEO } }) });
   assert.equal(saved.status, 200, await saved.text());
   // The emulator reaches the server on this computer through its own localhost.
-  if (platform === 'android') execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
+  if (platform === 'android') {
+    execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
+    // A slow emulator reports that its own home screen hangs, in a window on top of the app. A crash of the app still fails the walk.
+    execFileSync('adb', ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1']);
+  }
   mkdirSync(SHOTS, { recursive: true });
-  const { status } = spawnSync('maestro', ['test', '--test-output-dir', SHOTS, 'test/device/flow.yaml'], { stdio: 'inherit' });
+  const walk = spawn('maestro', ['test', '--test-output-dir', SHOTS, 'test/device/flow.yaml'], { stdio: 'inherit' });
+  const [status] = await once(walk, 'exit');
   const days = await read('/api/stats/days');
   const videos = await read(`/api/stats?platform=${platform}`);
   console.log(JSON.stringify(days), JSON.stringify(videos.map(({ videoId, views, secondsWatched }) => ({ videoId, views, secondsWatched }))));
