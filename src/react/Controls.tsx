@@ -9,6 +9,7 @@ import {
 } from './icons';
 import { Menu, MenuOption } from './Menu';
 import { chapterAt, Progress, type ResolvedChapter } from './Progress';
+import type { FindThumbnail } from './Thumbnail';
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -167,10 +168,11 @@ interface ControlsProps {
   audio: boolean;
   fullscreen: boolean;
   onFullscreen: () => void;
-  thumbnail?: (time: number) => string;
+  findThumbnail: FindThumbnail | undefined;
+  popularity: number[] | undefined;
 }
 
-export function Controls({ chapters, hidden, audio, fullscreen, onFullscreen, thumbnail }: ControlsProps) {
+export function Controls({ chapters, hidden, audio, fullscreen, onFullscreen, findThumbnail, popularity }: ControlsProps) {
   const { controller, config, labels } = usePlayer();
   const live = usePlayerState((state) => state.live);
   const playing = usePlayerState((state) => state.playing);
@@ -178,7 +180,7 @@ export function Controls({ chapters, hidden, audio, fullscreen, onFullscreen, th
   const show = live ? { ...config.controls, ...LIVE_CONTROLS, play: config.controls.play && !playing } : config.controls;
   return (
     <div className="pp-controls" data-hidden={hidden || undefined}>
-      {show.progress && <Progress chapters={chapters} {...(thumbnail && { thumbnail })} />}
+      {show.progress && <Progress chapters={chapters} findThumbnail={findThumbnail} popularity={popularity} />}
       <div className="pp-buttons">
         {show.rewind && <Button optional label={labels.rewind} onClick={() => controller.skip(-10)}><RewindIcon /></Button>}
         {show.play && <PlayButton />}

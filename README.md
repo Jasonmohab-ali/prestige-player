@@ -23,7 +23,7 @@ Prestige Player is a React video player component, also available as a `<prestig
 
 | | |
 | --- | --- |
-| **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off |
+| **Player** | Chapters, searchable captions that forgive typos, speed, quality, picture in picture, muted previews, resume where you left off, gestures on phones, most watched parts, and continuing by itself after a lost connection |
 | **Marketing** | Email form, offer with a button, action bar and overlays, each at the moment you choose |
 | **Webinar** | Registration with name and email, one start or a choice of times, countdown, time zones, watching along with the clock, no skipping ahead, reminders by email, a giveaway, an offer at your moment and an upsell, all in your own brand. [Example](docs/examples.md#webinar-with-registration) |
 | **Styling** | Five control layouts, corner radius, colors, start button, loading indicator, logo and watermark |
@@ -232,7 +232,9 @@ It is not DRM. Screen recordings and software written to imitate the player are 
 
 ## Keyboard shortcuts
 
-Space or `k` plays and pauses, the left and right arrows skip 5 seconds, `j` and `l` skip 10, the up and down arrows change the volume, `m` mutes, `f` opens fullscreen, `c` turns captions on, `<` and `>` change the speed.
+Space or `k` plays and pauses, holding space plays at double speed, the left and right arrows skip 5 seconds, `j` and `l` skip 10, the up and down arrows change the volume, `m` mutes, `f` opens fullscreen, `c` turns captions on, `<` and `>` change the speed, `0` to `9` jump to 0 up to 90 percent, and `?` shows this list in the player.
+
+On a touch screen: double tap the left or right side to skip 10 seconds, swipe sideways to seek, hold for double speed, and double tap the middle for fullscreen.
 
 ## Develop
 

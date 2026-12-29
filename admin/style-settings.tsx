@@ -27,6 +27,7 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
     setting('style', 'borderColor', 'Border color', { kind: 'color' }, { when: ({ style }) => style.borderWidth > 0 }),
     setting('style', 'shadow', 'Shadow', { kind: 'choice', options: { none: 'None', soft: 'Soft', strong: 'Strong' } }),
     setting('style', 'background', 'Background behind the video', auto),
+    setting('style', 'glow', 'Glow in the empty space', { kind: 'toggle' }, { help: 'Fills the space next to an upright or wide video with its own blurred colors. Not for YouTube, Loom and Vimeo.' }),
     setting('style', 'font', 'Font', { kind: 'choice', options: { page: 'Same as website', system: 'Sharp', rounded: 'Round', serif: 'Serif', mono: 'Typewriter' } }),
   ] },
   { title: 'Start screen', settings: [
@@ -65,6 +66,7 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
     setting('style', 'progressHeight', 'Progress thickness', { kind: 'range', min: 2, max: 14, unit: 'px' }),
     setting('style', 'controlSize', 'Button size', scale(80, 140)),
     setting('style', 'controlsRadius', 'Corner radius of buttons and menus', { kind: 'range', min: 0, max: 24, unit: 'px' }),
+    setting('behavior', 'mostWatched', 'Most watched parts', { kind: 'toggle' }, { help: 'A graph above the timeline, made from real views. Shows from 20 views on.' }),
     setting('behavior', 'timeDisplay', 'Time', { kind: 'choice', options: { remaining: 'Remaining', elapsed: 'Elapsed' } }),
   ] },
   { title: 'Buttons', settings: Object.entries(BUTTONS).map(([key, label]) => setting('controls', key as keyof ControlsConfig, label, { kind: 'toggle' })) },
@@ -98,6 +100,7 @@ export const styleSections: Array<{ title: string; settings: Setting[] }> = [
   ] },
   { title: 'Behavior', settings: [
     setting('behavior', 'autoHide', 'Hide buttons while watching', { kind: 'toggle' }),
+    setting('behavior', 'touchGestures', 'Gestures on a touch screen', { kind: 'toggle' }, { help: 'Double tap to skip, swipe to seek, hold for double speed.' }),
     setting('behavior', 'savePosition', 'Resume where the viewer left off', { kind: 'toggle' }),
     setting('behavior', 'stickyOnScroll', 'Stay visible in the corner when scrolling', { kind: 'toggle' }),
     setting('behavior', 'focusMode', 'Pause when the player is out of view', { kind: 'toggle' }),

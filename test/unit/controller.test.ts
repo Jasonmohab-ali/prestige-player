@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayerController, type ControllerOptions } from '../../src/core/controller';
 import { providers } from '../../src/core/providers';
 import type { Provider, ProviderOptions } from '../../src/core/providers/types';
@@ -19,6 +19,8 @@ beforeEach(() => {
   });
 });
 
+const started: PlayerController[] = [];
+afterEach(() => { started.splice(0).forEach((controller) => controller.detach()); });
 async function start(options: Partial<ControllerOptions> = {}) {
   const events: PlayerEvent[] = [];
   const reports: ViewReport[] = [];
@@ -26,6 +28,7 @@ async function start(options: Partial<ControllerOptions> = {}) {
     source: { type: 'file', id: '/film.mp4' }, onEvent: (event) => events.push(event),
     analytics: [{ onReport: (report) => reports.push(report) }], ...options,
   });
+  started.push(controller);
   controller.attach(document.createElement('div'));
   await controller.load();
   send({ ready: true, duration: 100 });
@@ -273,5 +276,96 @@ describe('live session', () => {
     send({ playing: false, currentTime: 100, ended: true });
     expect(types()).toEqual(expect.arrayContaining(['ended', 'complete']));
     expect(controller.getState().interrupt).toBe('over');
+  });
+});
+
+describe('double speed while holding', () => {
+  it('goes back to the chosen speed and does not remember the double one', async () => {
+    const { controller } = await start();
+    controller.setRate(1.25);
+    void controller.play();
+    send({ playing: true });
+    expect(controller.playFast(true)).toBe(true);
+    send({ rate: 2 });
+    expect(provider.setRate).toHaveBeenLastCalledWith(2);
+    expect(controller.playFast(false)).toBe(true);
+    expect(provider.setRate).toHaveBeenLastCalledWith(1.25);
+    expect(controller.getState()).toMatchObject({ rate: 1.25, fast: false });
+    expect(localStorage.getItem('prestige:preferences') ?? '').not.toContain('"rate":2');
+  });
+  it('stops when the video pauses', async () => {
+    const { controller } = await start();
+    void controller.play();
+    send({ playing: true });
+    controller.playFast(true);
+    send({ playing: false });
+    expect(controller.getState()).toMatchObject({ rate: 1, fast: false });
+  });
+  it.each<[string, Partial<ControllerOptions>]>([['no skipping ahead', { noSkipAhead: true }], ['a live session', { liveStart: Date.now() - 5000 }]])('is not possible with %s', async (_, options) => {
+    const { controller } = await start(options);
+    void controller.play();
+    send({ playing: true });
+    expect(controller.playFast(true)).toBe(false);
+    expect(controller.getState().fast).toBe(false);
+  });
+  it('is not possible for a source with one speed', async () => {
+    const { controller } = await start();
+    send({ playing: true, capabilities: { rate: false, pip: false, quality: false } });
+    expect(controller.playFast(true)).toBe(false);
+  });
+});
+
+describe('lost connection', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const lost = { error: 'The connection was lost while loading.', lostConnection: true, playing: false };
+
+  it('tries again by itself, at the same position, and reports one error', async () => {
+    const { controller, types } = await start();
+    void controller.play();
+    send({ playing: true, currentTime: 42 });
+    send(lost);
+    expect(controller.getState()).toMatchObject({ reconnecting: true, error: lost.error });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(providers.file).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(providers.file).mock.calls[1]![1].startAt).toBe(42);
+    expect(controller.getState().error).toBeNull();
+    send(lost);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(providers.file).toHaveBeenCalledTimes(3);
+    expect(types().filter((type) => type === 'error')).toHaveLength(1);
+  });
+  it('gives up after a while and leaves the choice to the viewer', async () => {
+    const { controller } = await start();
+    void controller.play();
+    send({ playing: true });
+    for (const wait of [1500, 4000, 10000, 20000]) {
+      send(lost);
+      await vi.advanceTimersByTimeAsync(wait);
+    }
+    send(lost);
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(providers.file).toHaveBeenCalledTimes(5);
+    expect(controller.getState()).toMatchObject({ reconnecting: false, error: lost.error });
+  });
+  it('waits for the internet and does not start a paused video', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { controller } = await start();
+    send(lost);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(providers.file).toHaveBeenCalledTimes(1);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(providers.file).toHaveBeenCalledTimes(2);
+    expect(controller.getState().error).toBeNull();
+    expect(provider.play).not.toHaveBeenCalled();
+  });
+  it('does not repeat an error that will not pass', async () => {
+    const { controller } = await start();
+    send({ error: 'This video cannot be played.', lostConnection: false, playing: false });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(providers.file).toHaveBeenCalledTimes(1);
+    expect(controller.getState().reconnecting).toBe(false);
   });
 });

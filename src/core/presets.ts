@@ -11,9 +11,10 @@ const BASE: PresetConfig = {
   behavior: {
     autoHide: true, timeDisplay: 'remaining', savePosition: false, captionsOnByDefault: false,
     focusMode: false, stickyOnScroll: false, onEnd: 'stop', noSkipAhead: false, hideYoutubeUi: false,
+    touchGestures: true, mostWatched: false,
   },
   style: {
-    font: 'page', radius: 8, borderWidth: 0, borderColor: '#ffffff', shadow: 'none',
+    glow: false, font: 'page', radius: 8, borderWidth: 0, borderColor: '#ffffff', shadow: 'none',
     playShape: 'circle', playSize: 100, playPulse: false, posterDim: 0, showTitle: false,
     controlsOpacity: 85, controlsRadius: 6, controlSize: 100, progressHeight: 5,
     loader: 'ring', loaderSize: 100,

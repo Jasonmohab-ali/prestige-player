@@ -20,6 +20,8 @@ Props of `PrestigePlayer`, items of `Playlist` and entries of `media` in `Presti
 | `poster` | link | Image before the video starts. YouTube, Cloudflare, Vimeo and Loom fill it in by themselves |
 | `chapters` | `{ time, title }[]` | `time` is seconds or text such as `'1:20'` |
 | `captions` | `{ src, label, lang }[]` | VTT or SRT |
+| `thumbnails` | link | VTT file with pictures for the timeline. Cloudflare makes its own. [Example](examples.md#pictures-on-the-timeline). Ignored with the copy lock |
+| `popularity` | `number[]` | How often each part was watched, in equal steps from start to end, for `behavior.mostWatched`. Videos from the admin fill it in by themselves |
 | `overlays` | `TimedOverlay[]` | Text, link or image with `from`, `to` and `position` |
 | `aspectRatio` | text | For example `'16:9'`, `'9:16'` or `'1:1'` |
 | `preset` | name or options | See [Presets](#presets) |
@@ -78,6 +80,8 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | `stickyOnScroll` | `false` | Moves to the corner when the viewer scrolls past |
 | `onEnd` | `stop` | Or `restart` (back to the start) or `loop` |
 | `noSkipAhead` | `false` | Viewers can go back, but not past the point they have watched. Also limits the speed to normal |
+| `touchGestures` | `true` | On a touch screen: double tap to skip, swipe to seek, hold for double speed. `noSkipAhead` and a live session limit them |
+| `mostWatched` | `false` | Graph of the most watched parts above the timeline. Needs `popularity`, or a video from the admin with at least 20 views |
 | `hideYoutubeUi` | `false` | Experimental: crops the YouTube title bar and logo |
 
 ### `style`
@@ -86,6 +90,7 @@ Add your own with `presets` in `PrestigeProvider`. Settings stack in this order,
 | --- | --- | --- |
 | `brandColor`, `onBrandColor` | white, black | The second is for text on the brand color; empty picks black or white |
 | `background` | | Behind the video |
+| `glow` | `false` | Fills the space around a video that does not fit the frame with its own blurred colors. Not for YouTube, Loom and Vimeo |
 | `font` | `page` | `page`, `system`, `rounded`, `serif`, `mono` |
 | `radius` | `8` | Corners of the player in pixels |
 | `borderWidth`, `borderColor` | `0`, `#ffffff` | |

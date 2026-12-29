@@ -313,6 +313,9 @@ function VideoEditor({ saved, styles, settings }: { saved: Media; styles: SavedS
         { title: 'Picture', content: (
           <>
             <ImageField label="Poster image" value={base.poster} help="Empty: the image from the video service." onChange={(poster) => patch({ poster })} />
+            {source.type !== 'audio' && !isProtected && (
+              <Text label="Pictures on the timeline" value={base.thumbnails ?? ''} help={source.type === 'cloudflare' ? 'Empty: Cloudflare makes them.' : 'Link to a VTT file with thumbnails.'} onChange={(thumbnails) => patch({ thumbnails: thumbnails.trim() || undefined })} />
+            )}
             <Toggle label="Play muted as a preview" checked={base.mutedPreview ?? false} help="A click starts the video from the beginning, with sound." onChange={(mutedPreview) => patch({ mutedPreview })} />
             {base.mutedPreview && (
               <>

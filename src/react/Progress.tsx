@@ -2,6 +2,8 @@ import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type
 import { formatTime, parseTime, percentOf } from '../core/time';
 import type { Chapter } from '../core/types';
 import { usePlayer, usePlayerState } from './context';
+import { Popularity } from './Popularity';
+import { ThumbnailImage, type FindThumbnail } from './Thumbnail';
 
 export interface ResolvedChapter {
   time: number;
@@ -19,10 +21,11 @@ export const chapterAt = (chapters: ResolvedChapter[], time: number) => chapters
 
 interface ProgressProps {
   chapters: ResolvedChapter[];
-  thumbnail?: (time: number) => string;
+  findThumbnail: FindThumbnail | undefined;
+  popularity: number[] | undefined;
 }
 
-export function Progress({ chapters, thumbnail }: ProgressProps) {
+export function Progress({ chapters, findThumbnail, popularity }: ProgressProps) {
   const { controller, config, labels } = usePlayer();
   const { noSkipAhead } = config.behavior;
   const limit = usePlayerState((state) => (noSkipAhead ? state.reached : state.duration));
@@ -62,7 +65,7 @@ export function Progress({ chapters, thumbnail }: ProgressProps) {
   const tipTime = drag ?? hover;
 
   return (
-    <div className="pp-progress" data-limited={noSkipAhead || undefined} ref={bar} role="slider" tabIndex={0} aria-label={labels.seek} aria-valuemin={0}
+    <div className="pp-progress" data-limited={noSkipAhead || undefined} data-dragging={drag !== null || undefined} ref={bar} role="slider" tabIndex={0} aria-label={labels.seek} aria-valuemin={0}
       aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(shown)} aria-valuetext={`${formatTime(shown)} / ${formatTime(duration)}`}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
@@ -83,6 +86,7 @@ export function Progress({ chapters, thumbnail }: ProgressProps) {
       }}
       onPointerCancel={() => setDrag(null)}
       onPointerLeave={() => setHover(null)}>
+      {config.behavior.mostWatched && <Popularity values={popularity} />}
       <div className="pp-track">
         {segments.map(({ from, to }) => (
           <span key={from} className="pp-segment" style={{ flexGrow: to - from }}>
@@ -94,7 +98,7 @@ export function Progress({ chapters, thumbnail }: ProgressProps) {
       <span className="pp-thumb" style={{ left: `${percentOf(shown, duration)}%` }} />
       {tipTime !== null && (
         <span className="pp-tip" style={{ left: `clamp(48px, ${percentOf(tipTime, duration)}%, calc(100% - 48px))` }}>
-          {thumbnail && <img src={thumbnail(Math.floor(tipTime / 5) * 5)} alt="" width={128} height={72} />}
+          <ThumbnailImage thumbnail={findThumbnail?.(tipTime)} />
           <span>{chapterAt(chapters, tipTime)?.title}</span>
           <span>{formatTime(tipTime)}</span>
         </span>
