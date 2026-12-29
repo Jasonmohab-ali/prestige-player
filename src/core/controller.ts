@@ -1,4 +1,4 @@
-import { appPlatform } from './app-frame';
+import { appDetails, appPlatform } from './app-frame';
 import { BaseController, findActive, type ControllerOptions } from './base-controller';
 import type { Platform } from './platform';
 import { providers } from './providers';
@@ -15,6 +15,7 @@ const browser = (source: VideoSource): Platform<HTMLElement> => ({
     container.append(mount);
     return { provider: (options) => providers[source.type](mount, options), remove: () => mount.remove() };
   },
+  closesSilently: () => appDetails() !== null,
   isOnline: () => navigator.onLine,
   newId: () => crypto.randomUUID(),
   watch: ({ leave, online }) => {

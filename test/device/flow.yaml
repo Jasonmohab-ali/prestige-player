@@ -55,6 +55,11 @@ appId: dev.prestigeplayer.example
     visible: (milestone|watched|complete|ended) at .*
     timeout: 90000
 - takeScreenshot: 6-as-a-page
+# The page reports every five seconds, because an app closes it without warning.
+- extendedWaitUntil:
+    visible: A moment to send the report
+    timeout: 8000
+    optional: true
 - tapOn:
     id: tab-video
 - extendedWaitUntil:

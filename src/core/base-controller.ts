@@ -78,6 +78,7 @@ const INITIAL: PlayerState = {
   capabilities: { rate: true, pip: false, quality: false }, mark: null, error: null, lostConnection: false,
 };
 const REPORT_INTERVAL = 15000;
+const REPORT_INTERVAL_IN_APP = 5000;
 const START_TIMEOUT = 4000;
 const FINISHED_PERCENT = 97;
 const FAST_RATE = 2;
@@ -652,7 +653,7 @@ export class BaseController<Place = unknown> {
       return;
     }
     this.wantsPlay = true;
-    this.reportTimer ??= setInterval(() => this.report(false), REPORT_INTERVAL);
+    this.reportTimer ??= setInterval(() => this.report(false), this.platform.closesSilently?.() ? REPORT_INTERVAL_IN_APP : REPORT_INTERVAL);
     this.emit('play');
   }
 

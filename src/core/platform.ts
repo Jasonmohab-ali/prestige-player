@@ -12,6 +12,8 @@ export interface Opening {
 export interface Platform<Place> {
   name(): ViewPlatform;
   open(place: Place): Opening;
+  /** An app can close a page without warning, so a page in an app reports more often. */
+  closesSilently?(): boolean;
   isOnline(): boolean;
   newId(): string;
   /** `leave` when the viewer may not come back, `online` when the connection returns. Gives back a function that stops it. */

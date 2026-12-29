@@ -192,12 +192,14 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
   const view = useRef<VideoView>(null);
   const [panel, setPanel] = useState<PanelName | null>(null);
   const [fast, setFast] = useState(false);
+  const [drawn, setDrawn] = useState(false);
   const reader = useScreenReader();
   const playing = useAppPlayerState((state) => state.playing);
   const started = useAppPlayerState((state) => state.started);
   const previewing = useAppPlayerState((state) => state.previewing);
   const buffering = useAppPlayerState((state) => state.buffering || (state.loading && state.started));
   const failed = useAppPlayerState((state) => state.error !== null);
+  const ended = useAppPlayerState((state) => state.ended);
   const hasProgress = useAppPlayerState((state) => state.currentTime > 0);
   const { visible, wake } = useButtons(behavior.autoHide && playing && !audio && !panel && !reader);
 
@@ -208,7 +210,8 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
       controller.emit('error', error instanceof Error ? error.message : labels.pip);
     }
   };
-  const showPoster = poster !== null && !previewing && (!started || !hasProgress);
+  // Going to or from the large screen moves the video, and a video that is over stays black in its new place.
+  const showPoster = poster !== null && !previewing && (!started || !hasProgress || (ended && !drawn));
   const showControls = (started || audio) && !previewing && !failed;
   const controls = showControls && (audio || visible) && (
     <Controls chapters={chapters} fullscreen={fullscreen} audio={audio} onFullscreen={onFullscreen} onPanel={setPanel} onTouch={wake} />
@@ -233,9 +236,9 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
     <View style={styles.fill}>
       {player && (
         <VideoView ref={view} testID="prestige-video" player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain"
-          allowsPictureInPicture allowsVideoFrameAnalysis={false} />
+          allowsPictureInPicture allowsVideoFrameAnalysis={false} onFirstFrameRender={() => setDrawn(true)} />
       )}
-      {showPoster && <Image accessible={false} source={{ uri: poster, ...(headers && { headers }) }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+      {showPoster && <Image accessible={false} source={{ uri: poster, ...(headers && { headers }) }} resizeMode={fullscreen ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} />}
       {showPoster && style.posterDim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', opacity: style.posterDim / 100 }]} />}
       {showPoster && style.showTitle && title !== '' && <Text pointerEvents="none" style={[styles.title, look.font]}>{title}</Text>}
       {previewing && previewImage && <Image accessible={false} source={{ uri: previewImage }} resizeMode="cover" style={StyleSheet.absoluteFill} />}

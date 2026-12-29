@@ -71,7 +71,7 @@ In the phone's own player the loading indicator is your own image or the spinner
 
 ## Analytics
 
-`RemotePlayer` reports to the admin which parts were watched. Under Analytics you see the views per day and choose between websites, iPhone and iPad, and Android. Without internet the report waits on the phone and goes along later.
+`RemotePlayer` reports to the admin which parts were watched. Under Analytics you see the views per day and choose between websites, iPhone and iPad, and Android. Without internet the report waits on the phone and goes along later. The page of the server reports every five seconds, so when someone closes the screen at most the last seconds are missing.
 
 For a video with only a link, add the report yourself:
 
