@@ -250,8 +250,8 @@ export function Stage({ title, player, audio, poster, headers, viewer, previewIm
       <Captions raised={controls !== false} />
       {fast && <Text pointerEvents="none" style={[styles.sound, look.font]}>2x</Text>}
       {buffering && !failed && <Loader />}
-      {!playing && !buffering && !failed && config.controls.largePlay && <StartButton title={title} raised={controls !== false} />}
-      {controls && <View style={styles.controls}>{controls}</View>}
+      {!panel && !playing && !buffering && !failed && config.controls.largePlay && <StartButton title={title} raised={controls !== false} />}
+      {controls && !panel && <View style={styles.controls}>{controls}</View>}
       {panelView}
       <Failed />
     </View>

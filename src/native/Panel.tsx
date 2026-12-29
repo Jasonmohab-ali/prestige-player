@@ -36,6 +36,17 @@ export function Option({ label, detail, selected, onSelect }: { label: string; d
   );
 }
 
+/** A short choice next to the others, so that a small player shows them all without scrolling. */
+export function Choice({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }): ReactElement {
+  const { look } = useAppPlayer();
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onSelect}
+      style={({ pressed }) => [styles.choice, { borderColor: selected ? look.icons : 'transparent' }, pressed && styles.pressed]}>
+      <Text style={[styles.choiceText, look.font, { color: look.icons }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   panel: { zIndex: 3 },
   head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
@@ -46,6 +57,8 @@ const styles = StyleSheet.create({
   option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 6 },
   pressed: { opacity: 0.6 },
   tick: { width: 20 },
+  choice: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderWidth: 1, borderRadius: 6 },
+  choiceText: { fontSize: 15, fontVariant: ['tabular-nums'] },
   label: { flex: 1, fontSize: 15 },
   detail: { fontSize: 14, opacity: 0.8, fontVariant: ['tabular-nums'] },
 });

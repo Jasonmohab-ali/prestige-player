@@ -6,7 +6,7 @@ import type { IconName } from '../core/icon-shapes';
 import { formatTime, shownTime, speedsFor } from '../core/time';
 import { useAppPlayer, useAppPlayerState } from './context';
 import { Icon } from './Icon';
-import { Option, Panel, Section } from './Panel';
+import { Choice, Option, Panel, Section } from './Panel';
 import { Progress } from './Progress';
 
 /** Below this width the buttons to skip make room; a double tap does the same. */
@@ -115,9 +115,11 @@ function Settings({ audio, onPip, onClose }: { audio: boolean; onPip: () => void
       {show.speed && can.rate && (
         <>
           <Section title={labels.speed} />
-          {speedsFor(behavior.noSkipAhead).map((value) => (
-            <Option key={value} label={value === 1 ? labels.normal : `${value}x`} selected={value === rate} onSelect={() => { controller.setRate(value); onClose(); }} />
-          ))}
+          <View style={styles.speeds}>
+            {speedsFor(behavior.noSkipAhead).map((value) => (
+              <Choice key={value} label={value === 1 ? labels.normal : `${value}x`} selected={value === rate} onSelect={() => { controller.setRate(value); onClose(); }} />
+            ))}
+          </View>
         </>
       )}
       {show.quality && can.quality && (
@@ -144,6 +146,7 @@ const styles = StyleSheet.create({
   button: { alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   dot: { position: 'absolute', bottom: 6, width: 14, height: 2, borderRadius: 1 },
+  speeds: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 1 },
   time: { paddingHorizontal: 6, fontSize: 13, fontVariant: ['tabular-nums'] },
   space: { flex: 1 },
 });
